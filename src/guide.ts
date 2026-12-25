@@ -1,133 +1,34 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { statSync } from "node:fs";
 import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
-import { CLAIMS, digest, join, replaceFact } from "./facts.ts";
+import { digest, join, replaceFact } from "./facts.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
 import type { Project } from "./project.ts";
 import { checkShape, describe, isObject, readAnswer, toJsonSchema, type Field, type Json, type Shape } from "./schema.ts";
 import { FIELD_TYPES, columnsOf, label, singular, type FieldType, type Layer, type PageSpec, type TableSpec, snake } from "./spec.ts";
 import { inOrder } from "./tables.ts";
+import { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
+import { an, listOf, listSchema, menu, pick, short } from "./guide/schema.ts";
+import { ALIAS, FIRST_CONTACT, HAPPENS, PEOPLE, RESERVED, forTeam, inboxes, isPrivate, plural } from "./guide/tables.ts";
+import { NO_FORM, anchors, fits, opens } from "./guide/content.ts";
+
+export { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
 
 // The whole conversation with a model. One small question at a time; every answer is checked before anything is written.
 // There is one piece of state: which step is open, and which are done. Everything else is read from the project.
 
 interface State { at: string | null; done: string[] }
 export interface Step { id: string; title: string; ask: () => string; take: (answer: string) => string[]; /** the only shape an answer can have, for model servers that can enforce it */ schema?: () => Json }
-const listSchema = (key: string, properties: Json, max: number, required = Object.keys(properties)): Json => ({ type: "object", properties: { [key]: { type: "array", minItems: 1, maxItems: max, items: { type: "object", properties, required, additionalProperties: false } } }, required: [key], additionalProperties: false });
-const short = (maxLength: number, minLength = 1): Json => ({ type: "string", minLength, maxLength });
 export interface Turn { ok: boolean; text: string }
 
-const ALIAS: Record<string, FieldType> = { str: "string", varchar: "string", char: "string", name: "string", url: "string", address: "string", longtext: "text", textarea: "text", markdown: "text", description: "text", int: "integer", number: "integer", count: "integer", float: "decimal", double: "decimal", money: "decimal", price: "decimal", currency: "decimal", bool: "boolean", checkbox: "boolean", datetime: "date", timestamp: "date", time: "string", enum: "choice", select: "choice", status: "choice", tel: "phone", telephone: "phone", mail: "email" };
-const RESERVED = new Set(["user", "users", "session", "sessions", "account", "accounts", "verification", "settings", "admin", "api", "pages", "order", "orders_by", "group", "select", "table", "index", "values", "vbs_settings", "vbs_hits", "d1_migrations"]);
-const plural = (name: string): string => (singular(name) !== name || /(?:data|staff|news|equipment)$/.test(name) ? name : /[^aeiou]y$/.test(name) ? `${name.slice(0, -1)}ies` : /(?:s|sh|ch|x)$/.test(name) ? `${name}es` : `${name}s`);
-
-/** "2", "2.", "warm", "I choose warm" and {"choice": 2} all mean the same. */
-function pick(answer: string, all: readonly string[], what: string): string {
-  let text = answer.trim();
-  if (/^\s*[{["]/.test(text)) { const v = readJson(text); text = String(isObject(v) ? Object.values(v)[0] : Array.isArray(v) ? v[0] : v); }
-  const number = /^\D{0,12}?(\d+)\b/.exec(text)?.[1];
-  if (number !== undefined && all[Number(number) - 1] !== undefined) return all[Number(number) - 1]!;
-  const named = all.filter((x) => new RegExp(`\\b${x}\\b`, "i").test(text));
-  return named.length === 1 ? named[0]! : choose(text.slice(0, 40), all, what);
-}
-const readJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return readAnswer(text); } };
-const menu = (items: Record<string, string>): string => Object.entries(items).map(([k, says], i) => `${i + 1}. ${k}: ${says}`).join("\n");
-const an = (word: string): string => `${/^[aeio]|^u(?!s|ni)/i.test(word) ? "an" : "a"} ${word}`;
-/** Details of people and money are never shown to everyone by answering a question. Only a person can open them. */
-const isPrivate = (t: TableSpec): boolean => t.fields.some((f) => f.type === "email" || f.type === "phone" || /address|birth|salary|password|passport/.test(f.name)) || /payment|invoice|salar|loan|order|enquir|inquir|message|member|customer|client|patient|student|person|people|user|lead|request|application/.test(t.name);
-/** Things that happen, and the people they happen to. A payment is of a member; a member is never of a payment. */
-const HAPPENS = /payment|invoice|order|enquir|inquir|message|visit|booking|loan|request|application|review|note|attendance|purchase|sale|ticket|lead|question|comment|report|donation|subscription/;
-const PEOPLE = /member|customer|client|patient|student|person|people|user|reader|coach|teacher|trainer|staff|guest|employee|visitor/;
-const FIRST_CONTACT = /enquir|inquir|lead|application/;
 /** Sections a page can have twice: another list of offers, another text with a picture. */
 const REPEAT = new Set(["split", "features"]);
-/** What only the team knows: never asked of a stranger. */
-const forTeam = (t: TableSpec, field: string): boolean => /status|(?:^|_)paid|payment|total|cost|_since$|^notes?$|^is_member|assigned/.test(field) || field === `${singular(t.name)}_date`;
-const inboxes = (p: Project): TableSpec[] => (p.config.mode === "web" ? p.tables.filter((t) => FIRST_CONTACT.test(t.name) || /message|question|request/.test(t.name)) : []);
-const listOf = (answer: string, key: string): unknown[] => { const v = readAnswer(answer); const list = Array.isArray(v) ? v : isObject(v) ? v[key] : undefined; if (!Array.isArray(list)) throw new ScootError("answer.shape", `The answer has no list "${key}".`, `Send {"${key}": [ … ]}.`); return list; };
-
-/** How many numbers in the notes count something. Phones, prices, ages, times and dates do not. */
-export function counts(notes: string): number {
-  const rest = notes.replace(/\S+@\S+|https?:\S+|#[0-9a-f]{3,6}\b/gi, " ").replace(/\+?\d[\d ()-]{6,}\d/g, " ")
-    .replace(/(?:[$€£₹]|\b[A-Z]{3}\b|\bDhs?\.?)\s?\d[\d.,]*|\d[\d.,]*\s?(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?)\b)/g, " ")
-    .replace(/\bage[sd]?\b[^.]*?\d+(?:\s*(?:to|-|–|and)\s*\d+)?/gi, " ").replace(/\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\d{1,2}:\d\d/gi, " ").replace(/\b(?:19|20)\d\d\b/g, " ");
-  return new Set(rest.match(/(?<![\w-])\d[\d,.]*\+?%?(?=\s*[a-z%])/gi) ?? []).size;
-}
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** Every full date in the notes, as "14 March 2027". One that can be read in two ways, such as 3/4/2027, is not taken. */
-export function datesIn(notes: string): string[] {
-  const out = new Set<string>(), month = `(${MONTHS.map((m) => `${m.slice(0, 3)}(?:${m.slice(3)})?`).join("|")})`;
-  const add = (d: unknown, m: number, y: unknown): void => { const at = new Date(Date.UTC(Number(y), m, Number(d))); if (at.getUTCMonth() === m && at.getUTCDate() === Number(d)) out.add(`${Number(d)} ${MONTHS[m]} ${String(y)}`); };
-  const named = (word: string): number => MONTHS.findIndex((m) => m.slice(0, 3).toLowerCase() === word.slice(0, 3).toLowerCase());
-  for (const [, d, m, y] of notes.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${month}\\.?,? (\\d{4})\\b`, "gi"))) add(d, named(m!), y);
-  for (const [, m, d, y] of notes.matchAll(new RegExp(`\\b${month}\\.? (\\d{1,2})(?:st|nd|rd|th)?,? (\\d{4})\\b`, "gi"))) add(d, named(m!), y);
-  for (const [, y, m, d] of notes.matchAll(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g)) add(d, Number(m) - 1, y);
-  for (const [, a, b, y] of notes.matchAll(/\b(\d{1,2})[./](\d{1,2})[./](\d{4})\b/g)) { const [d, m] = [Number(a), Number(b)]; if (d === m || d > 12) add(d, m - 1, y); else if (m > 12) add(m, d - 1, y); }
-  return [...out];
-}
-/** Words that say what a thing is, not which one. They need not come from the user. */
-const COMMON = /^(?:branch|shop|store|main|city|centre|center|street|road|near|next|award|prize|winner|best|certif|medal|first|second|third|place|with|from|your|this|that|every|class|event|worksh)/;
-/** The words of a name that the user never used. */
-const strange = (text: string, plain: string): string[] => (text.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !COMMON.test(w) && !plain.includes(w.slice(0, 5)));
-/** Names in the newer sections. "all": every word must come from the user; "half": the model may word it, but it must be about what the user named. */
-const NAMED: Record<string, Record<string, "all" | "half">> = { places: { name: "all", address: "all" }, area: { names: "all" }, awards: { title: "half", from: "all" }, events: { title: "half", place: "all" }, products: { name: "half" }, promise: { points: "half" } };
-const letters = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-/** Numbers, addresses and names in a text must come from the user. This is what stops a model from making things up. */
-export function checkFacts(notes: string, section: string, content: unknown, where: string): void {
-  const plain = notes.toLowerCase().replace(/(\d)[ ,](?=\d)/g, "$1");
-  const phones = new Set((notes.match(/\+?\d[\d ()-]*\d/g) ?? []).map((x) => x.replace(/\D/g, "")));
-  const walk = (v: unknown, at: string, field: string): void => {
-    if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${at}[${i}]`, field));
-    if (isObject(v)) return Object.entries(v).forEach(([k, x]) => walk(x, `${at}.${k}`, k));
-    if (typeof v !== "string" || ["to", "image", "image2", "image3", "table", "columns", "icon", "side", "style", "form", "video", "file"].includes(field) || (section === "countdown" && field === "day")) return;
-    const invented = (what: string): never => { throw new ScootError("fact.unknown", `${JSON.stringify(what)} is not something the user told us.`, "Leave it out, or ask the user. When they answer, save it first, then send this again.", { where: at, why: "Made-up facts on a real website can hurt the business.", run: `vbs say "<what the user said>"` }); };
-    for (const mail of v.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? []) if (!plain.includes(mail.toLowerCase().replace(/\.$/, ""))) invented(mail);
-    for (const cut of v.match(/[\w.+-]+@[\w-]*(?![\w.-]*\.\w)/g) ?? []) invented(cut);
-    if (section === "stats" && field === "value" && (/@|https?:/.test(v) || v.replace(/\D/g, "").length > 7)) throw new ScootError("stats.value", `${JSON.stringify(v)} is not a quantity.`, 'A number here counts something, such as "250 members". Phone and email belong in the contact section. With fewer than two real numbers, answer: drop', { where: at });
-    // Opening hours may be written another way: 6 pm is 18:00.
-    const timed = section === "hours" || (["places", "events", "countdown"].includes(section) && /\d:\d\d/.test(v));
-    const hour = (n: string): boolean => timed && (Number(n) === 0 || (Number(n) > 12 && Number(n) <= 24 && new RegExp(`(?<!\\d)${Number(n) - 12}(?!\\d)`).test(plain)) || new RegExp(`(?<!\\d)0?${Number(n)}(?!\\d)`).test(plain));
-    for (const [number] of v.matchAll(/\+?\d[\d ,.()-]*\d|\d/g)) {
-      const bare = number.replace(/\D/g, "");
-      const small = bare.length === 1 && !/[%$€£]|\b(?:aed|usd|eur|years?|stars?)\b/i.test(v) && !["price", "value", "per", "cells", "year"].includes(field);
-      // A long number is one phone number; a short one can be a range such as 20-45, whose parts count one by one.
-      const told = bare.length > 6 ? phones.has(bare) : (number.replace(/(\d)[ ,](?=\d{3})/g, "$1").match(/\d+/g) ?? []).every((n) => hour(n) || new RegExp(`(?<!\\d)${n}(?!\\d)`).test(plain));
-      if (!small && !told) invented(number.trim());
-    }
-    for (const [claim, told] of CLAIMS) for (const [words] of v.matchAll(claim)) if (!plain.includes(words.toLowerCase()) && told?.test(plain) !== true) invented(words);
-    if (section === "promise") for (const [claim] of v.matchAll(/\b(?:refund|lifetime|for life|warrant|risk[- ]free|no questions|replace|repair|return|free)\w*/gi)) if (!plain.includes(claim.toLowerCase().slice(0, 6))) invented(claim);
-    // A day or a month in a list of dates is as much a fact as a number.
-    if (["events", "posts"].includes(section) && field === "when") for (const [day] of v.matchAll(/\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)\b/gi)) if (!(plain.match(/[a-z]{3,}/g) ?? []).some((w) => day.toLowerCase().replace(/days$/, "day").startsWith(w.replace(/days$/, "day"))) && !datesIn(notes).some((x) => x.toLowerCase().includes(day.toLowerCase()))) invented(day);
-    const named = NAMED[section]?.[field], odd = named === undefined ? [] : strange(v, plain);
-    if (odd.length > 0 && (named === "all" || odd.length * 2 > (v.match(/\p{L}{4,}/gu) ?? []).length)) invented(v);
-    if (section === "owner" && field === "quote") for (const x of v.split(/(?<=[.!?])\s+/)) if (!letters(notes).includes(letters(x))) invented(x);
-    if (["team", "owner"].includes(section) && field === "name" && !new RegExp(`(?<!\\w)${v.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(notes)) invented(v);
-    if (["testimonials", "team"].includes(section) && ["name", "quote"].includes(field) && !plain.includes(v.toLowerCase().slice(0, 40).replace(/[."“”]+$/, ""))) invented(v);
-  };
-  walk(content, where, "");
-}
-
-/** A price belongs to the thing the user named with it. A price put on something else is taken off. */
-export function ownPrices(notes: string, content: Json): string[] {
-  const sentences = notes.toLowerCase().split(/[.;\n](?!\d)/), off: string[] = [];
-  for (const group of (content["groups"] ?? [content]) as Json[]) for (const item of (group["items"] ?? []) as Json[]) {
-    const number = /\d[\d.,]*/.exec(String(item["price"] ?? ""))?.[0];
-    if (number === undefined) continue;
-    const words = (String(item["name"]).toLowerCase().match(/[\p{L}]{3,}/gu) ?? []).map((w) => w.slice(0, 5));
-    if (!sentences.some((x) => new RegExp(`(?<!\\d)${number.replace(/[.,]/g, "\\$&")}(?!\\d)`).test(x) && words.some((w) => x.includes(w)))) { delete item["price"]; off.push(String(item["name"])); }
-  }
-  return off.length === 0 ? [] : [`The user gave no price for ${off.join(", ")}, so none is shown. Ask them, then change it.`];
-}
-
 const CORRECT = 'vbs correct "<old words>" "<right words>"';
-/** The user does not want a form. */
-const NO_FORM = /\b(?:no|not|without|don'?t|doesn'?t|never)\b[^.;\n]{0,24}\bforms?\b(?! of)/i;
 
 export class Guide {
   readonly p: Project;
@@ -557,65 +458,15 @@ export class Guide {
       const plain = (x: unknown): string => String(x ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const twin = page.sections.find((x) => x.id !== s.id && plain(content["title"]) !== "" && plain(p.content(page.name, x.id)?.["title"]) === plain(content["title"]));
       if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write another title, about what is in "${s.id}": ${kind!.says}.`, { where: `${s.id}.title` });
-      const notes = this.#anchors(page, content);
+      const notes = anchors(p, page, content);
       if (s.section === "menu" || s.section === "products") notes.push(...ownPrices(p.notes, content));
-      this.#fits(s.section, content, s.id);
-      if (s.section === "form" || s.section === "records") notes.push(...this.#opens(page, s.section, content));
+      fits(p, s.section, content, s.id);
+      if (s.section === "form" || s.section === "records") notes.push(...opens(p, page, s.section, content));
       const before = p.content(page.name, s.id)?.["style"];
       const style = s.design ?? (designsOf(s.section).length === 0 ? undefined : typeof before === "string" ? before : decideDesign(p, page, s.id, content));
       p.save(`src/data/${page.name}/${s.id}.json`, style === undefined || style === null ? content : { ...content, style });
       return notes;
     } };
-  }
-  /** What a shape alone cannot say about the newer kinds. */
-  #fits(section: string, content: Json, id: string): void {
-    const items = (content["items"] ?? []) as Json[];
-    if (section === "specs") {
-      const heads = (content["heads"] as string[]).length, row = (content["rows"] as Json[]).findIndex((r) => (r["cells"] as string[]).length !== heads);
-      if (row >= 0) throw new ScootError("specs.cells", `There are ${heads} columns, but this row has ${((content["rows"] as Json[])[row]!["cells"] as string[]).length} cells.`, "Give every row one cell for each column.", { where: `${id}.rows[${row}]` });
-    }
-    if (section === "countdown" && content["time"] !== undefined && !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(String(content["time"]))) throw new ScootError("countdown.time", `${JSON.stringify(content["time"])} is not a time.`, 'Write it as hours and minutes, such as "18:00", or leave it out.', { where: `${id}.time` });
-    // Cloudflare takes files of up to 25 MB.
-    for (const file of [content["video"], ...items.map((x) => x["file"])]) if (typeof file === "string" && file.startsWith("/") && this.p.has(`public${file}`) && statSync(this.p.path(`public${file}`)).size > 25 * 1024 * 1024) throw new ScootError("file.heavy", `${file} is larger than 25 MB, and Cloudflare does not take such files.`, section === "video" ? "Ask the user for a shorter one, or to put it on YouTube and send the address." : "Ask the user for a smaller file.", { where: id });
-    // The chat opens with a first sentence, so the shop knows what it is about.
-    if (section === "products") for (const x of items) { const link = x["action"]; if (isObject(link) && /^https:\/\/wa\.me\/\d+$/.test(String(link["to"]))) link["to"] = `${String(link["to"])}?text=${encodeURIComponent(`Hello, I would like to ask about: ${String(x["name"])}`)}`; }
-  }
-  /** Links to a part of a page must lead somewhere. */
-  #anchors(page: PageSpec, content: Json): string[] {
-    const walk = (v: unknown): void => {
-      if (Array.isArray(v)) return v.forEach(walk);
-      if (!isObject(v)) return;
-      const to = v["to"];
-      if (typeof to === "string" && /^[/#]/.test(to) && to.includes("#")) {
-        const [path, id] = to.split("#");
-        const goal = path === "" ? page : this.p.pages.find((x) => x.path === path);
-        if (goal !== undefined && !goal.sections.some((s) => s.id === id)) throw new ScootError("content.link", `The page "${goal.name}" has no section "${id}".`, `Use one of: ${goal.sections.map((s) => `${goal.path}#${s.id}`).join(", ") || this.p.pages.map((x) => x.path).join(", ")}.`, { where: to });
-      }
-      Object.values(v).forEach(walk);
-    };
-    walk(content);
-    return [];
-  }
-  /** A form or a list must be allowed to do its work. */
-  #opens(page: PageSpec, section: string, content: Json): string[] {
-    const t = this.p.table(String(content["table"]))!;
-    if (section === "form") {
-      const columns = content["columns"] as string[];
-      const notes: string[] = [];
-      // A visitor cannot know which member or order a record belongs to. The team fills that in later.
-      const hidden = page.access === "guest" ? t.belongsTo.filter((b) => this.p.table(b.table)?.public !== "read").map((b) => b.field).concat(t.fields.filter((f) => !f.required && forTeam(t, f.name)).map((f) => f.name)) : [];
-      const missing = [...t.fields.filter((f) => f.required).map((f) => f.name), ...(page.access === "guest" ? [] : t.belongsTo.map((b) => b.field))].filter((f) => !columns.includes(f));
-      const fixed = [...columns.filter((c) => !hidden.includes(c)), ...missing];
-      if (missing.length > 0) notes.push(`Added to the form, because every ${label(singular(t.name)).toLowerCase()} needs it: ${missing.join(", ")}.`);
-      if (columns.some((c) => hidden.includes(c))) notes.push(`Not on the form, because visitors cannot know it: ${hidden.join(", ")}. Your team can fill it in.`);
-      if (fixed.length === 0) throw new ScootError("form.empty", "This form would ask for nothing.", `Add a field to "${t.name}" first.`, { where: "columns", run: `vbs go table:${t.name}` });
-      if (fixed.length > 8) throw new ScootError("form.long", `This form would ask ${fixed.length} questions; 8 is the most.`, missing.length > 0 ? `Ask only for what is needed: ${t.fields.filter((f) => f.required).map((f) => f.name).slice(0, 8).join(", ")}.` : "Leave some out.", { where: "columns" });
-      content["columns"] = fixed;
-      if (page.access === "guest" && t.public === "nothing") { this.p.save(`context/db/${t.name}.json`, { ...t, public: "add" }); notes.push(`Visitors may now add to "${t.name}" with this form. They cannot read it.`); }
-      if (page.access === "guest" && t.public === "read") throw new ScootError("form.closed", `Everyone can read "${t.name}", so visitors should not send their details into it.`, "Use another table for this form, or answer: drop", { where: "table" });
-      return notes;
-    } else if (page.access === "guest" && t.public !== "read") throw new ScootError("records.closed", `Visitors may not read "${t.name}", so this list would stay empty for them.`, `Ask the user: may EVERYONE on the internet see all ${label(t.name).toLowerCase()}? If yes, allow it. If no, choose another table or answer: drop`, { where: "table", run: `vbs set public:${t.name} read` });
-    return [];
   }
   #logo(): Step {
     return { id: "logo", title: "The logo", ask: () => `Ask the user: "Do you have a logo? Any picture file works: PNG, JPG, SVG or WebP. A square one is best for the small icon."\n\nIf yes, run: vbs logo <file>\nIf they have none, answer: none`, take: () => (this.p.has("src/assets/brand/logo.png") ? [] : ["The first letter of the name is the icon for now."]) };
