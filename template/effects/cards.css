@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Copyright 2026 V and Bruno LLC */
-/* Use translate, scale and rotate here, never transform: appearing (data-reveal) uses transform on the same element. */
+/* Use translate, scale and rotate here, never the transform property (data-reveal uses it on the same element). */
 /* Everything lies behind the words or lets clicks through, and waits for a real mouse or the keyboard, so nothing gets stuck on touch screens. */
 @layer base { [data-card] { position: relative; } }
 @media (hover: hover) {
