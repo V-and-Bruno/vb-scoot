@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Art from "@/views/components/base/Art.scoot";
+const { id, title, text, items, top, turn, seed } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid gap-8 sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">{items.map((item, i) => <li key={item.title} data-reveal><a href={item.action.to} data-event={item.action.event} class="group flex h-full flex-col"><span class="block h-48 overflow-hidden rounded-xl lg:h-64"><span class="block size-full transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none"><Art seed={seed + i * 3} /></span></span><strong class="mt-6 text-h3 break-words">{item.title}</strong><span class="mt-2 text-muted-foreground">{item.text}</span><span class="mt-4 font-semibold text-link group-hover:underline">{item.action.label} <span aria-hidden="true">→</span></span></a></li>)}</ul>
+</Band>

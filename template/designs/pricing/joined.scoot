@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, plans, top, turn } = props;
+// With three plans the middle one stands out of the frame, with two the second one.
+const best = Math.min(1, plans.length - 1);
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ul class={`mx-auto grid max-w-lg gap-4 lg:auto-cols-fr lg:grid-flow-col lg:gap-0 lg:py-6 ${plans.length < 3 ? "lg:max-w-3xl" : "lg:max-w-none"}`}>{plans.map((plan, i) => <li key={plan.name} data-reveal class={i === best ? "relative z-10 lg:-my-6" : ""}><div class={`flex h-full flex-col gap-6 p-6 md:p-8 ${i === best ? "rounded-xl shadow-xl on-main lg:py-16" : `rounded-xl border bg-card ${i < best ? "lg:rounded-r-none lg:border-r-0" : "lg:rounded-l-none lg:border-l-0"}`}`}><h3 class="text-h3 break-words">{plan.name}</h3><p><strong class="block text-h1">{plan.price}</strong>{plan.per && <span class="text-muted-foreground">{plan.per}</span>}</p><ul class="grid flex-1 content-start gap-3">{plan.points.map((p) => <li key={p} class="flex gap-3"><span class="mt-1 text-link"><Icon name="check" /></span>{p}</li>)}</ul><Action link={plan.action} variant={i === best ? "default" : "outline"} /></div></li>)}</ul>
+</Band>

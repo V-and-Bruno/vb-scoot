@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+const wide = items.length === 4 ? "md:basis-[40%]" : "md:basis-[30%]";
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <!-- One frame with thin lines between the fields. A soft light follows the pointer behind the words. -->
+  <ul data-move="list-light" class="flex flex-wrap gap-px overflow-hidden rounded-xl border bg-border">{items.map((item) => <li key={item.title} class={`relative isolate w-full grow overflow-hidden bg-card p-6 md:w-auto md:p-8 ${wide}`}><Icon name={item.icon} box /><h3 class="mt-8 text-h3 break-words">{item.title}</h3><p class="mt-2 max-w-md text-muted-foreground">{item.text}</p></li>)}</ul>
+</Band>
