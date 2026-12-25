@@ -69,7 +69,7 @@ Every mistake a 4B model made in our test runs became a rule or a simpler questi
 ## What you get
 
 - **A website that looks designed:** 36 page tops, 26 kinds of sections, 64 colour palettes, 8 font styles, 10 moving backgrounds, 6 headers with a phone menu, 5 footers. The words stay readable on every palette, and a test checks that.
-- **Ready-made forms:** ten of them, from one field to six. Messages go to WhatsApp, to Web3Forms, to a form service you already use, or into your own database in a web app.
+- **Ready-made forms:** ten of them, from one field to six. Messages go to your email, to WhatsApp, to Web3Forms, to a form service you already use, or into your own database in a web app.
 - **A preview you can click:** press the scooter in the corner to try other colours and page tops, see the name of each section, name a click for your visitor reports, or add a picture right where one is missing.
 - **A web app, if you need one:** sign-in, records that belong to each other, forms, and up to three levels of access.
 - **A panel for your team** at `/admin`: records, people, a page editor with a live preview, redirects and maintenance mode. No code.
@@ -90,6 +90,8 @@ Every mistake a 4B model made in our test runs became a rule or a simpler questi
 vbs set                       every setting, what it is now and what it can be
 vbs set palette sage          other colours
 vbs set hero:home collage     another top for the home page
+vbs correct "10 to 4" "9 to 5"  put a wrong fact right, and see where the site still says it
+vbs set forms email           where forms are sent
 vbs pictures                  where a photo is missing
 vbs image photo.jpg --at home/hero
 ```

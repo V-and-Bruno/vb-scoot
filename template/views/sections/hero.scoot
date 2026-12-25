@@ -26,9 +26,9 @@ const Words = ({ center = middle }) => <div data-reveal class={center ? "mx-auto
   {!over && <Background kind={background} />}
   {over && <div class="absolute inset-0 -z-10" aria-hidden={image ? undefined : "true"}>{image ? <img src={image.src} srcSet={image.srcset} sizes="100vw" width={image.width} height={image.height} alt={image.alt} fetchPriority="high" class="size-full object-cover" /> : <div class="size-full" data-empty="image"><Art seed={seed} /></div>}<span class={`absolute inset-0 ${place === "cover" ? "bg-background/72" : "bg-linear-to-t from-background via-background/75 to-background/20"}`}></span></div>}
   {place === "half" ? (
-    <div class="grid md:min-h-[36rem] md:grid-cols-2"><div class="flex items-center px-4 py-16 md:justify-end md:px-8"><div class="w-full max-w-xl"><Words /></div></div><div data-reveal class="relative md:h-full"><div class="md:absolute md:inset-0"><Media images={images} kind="edge" seed={seed} first /></div></div></div>
+    <div class="grid md:min-h-[36rem] md:grid-cols-2"><div class="flex items-center px-4 py-16 md:justify-end md:pr-0 md:pl-8"><div class="w-full max-w-xl md:pr-8"><Words /></div></div><div data-reveal class="relative md:h-full"><div class="md:absolute md:inset-0"><Media images={images} kind="edge" seed={seed} first /></div></div></div>
   ) : (
-    <div class={`mx-auto max-w-6xl px-4 md:px-8 ${over ? "flex min-h-[32rem] py-16 md:min-h-[42rem]" : "py-16 md:py-24"} ${place === "cover" ? "items-center justify-center" : place === "bottom" ? "items-end" : ""}`}>
+    <div class={`wrap ${over ? "flex min-h-[32rem] py-16 md:min-h-[42rem]" : "py-16 md:py-24"} ${place === "cover" ? "items-center justify-center" : place === "bottom" ? "items-end" : ""}`}>
       {place === "bento" ? (
         <div class="grid gap-4 md:grid-cols-3"><div class="rounded-xl border bg-card p-8 md:col-span-2 md:row-span-2"><Words /></div><div data-reveal class="aspect-square overflow-hidden rounded-xl md:aspect-auto md:min-h-64"><Media images={images} kind="edge" seed={seed} first /></div>{points.slice(0, 3).map((p, i) => <p key={p} data-reveal class={`flex min-h-32 items-end rounded-xl p-6 text-h3 ${i === 0 ? "on-main" : i === 1 ? "on-deep md:col-span-2" : "bg-second text-second-foreground"}`}>{p}</p>)}</div>
       ) : place === "card" ? (

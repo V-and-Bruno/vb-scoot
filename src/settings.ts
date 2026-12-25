@@ -28,7 +28,7 @@ export const SETTINGS: Record<string, Setting> = {
   background: from("background", "what moves softly behind the big words", BACKGROUNDS),
   motion: from("motion", "how things appear", MOTIONS),
   ...Object.fromEntries(EFFECT_KINDS.map((k) => [k, from(k, EFFECTS[k].says, EFFECTS[k].all)])),
-  forms: { says: "where ready-made forms are sent", now: (c) => c.forms === null ? "decided by itself" : c.forms.to, options: () => SENDS, example: "whatsapp +971501234567, web3forms <key>, other https://formspree.io/f/abc, database", set: (p, v) => setForms(p, v) },
+  forms: { says: "where ready-made forms are sent", now: (c) => c.forms === null ? "decided by itself" : c.forms.to, options: () => SENDS, example: "email, whatsapp +971501234567, web3forms <key>, other https://formspree.io/f/abc, database", set: (p, v) => setForms(p, v) },
   url: { says: "the address of the real site", now: (c) => c.url ?? "none yet", example: "https://my-site.com", set: (p, v) => { if (!/^https:\/\/[\w-]+(\.[\w-]+)+\/?$/.test(v)) throw new ScootError("url.form", `${JSON.stringify(v)} is not the address of a site.`, "Write it like https://my-site.com"); p.setConfig({ url: v.replace(/\/$/, "") }); } },
   stage: { says: "development while you work, production for the real site", now: (c) => c.stage, options: () => ({ development: "for working on it", production: "for the real site" }), set: (p, v) => p.setConfig({ stage: choose(v, ["development", "production"] as const, "stage") }) },
   gtm: { says: "Google Tag Manager, to count visits and clicks", now: (c) => c.gtm ?? "none", example: "GTM-ABC1234, or none", set: (p, v) => { if (v !== "none" && !/^GTM-[A-Z0-9]{4,12}$/.test(v)) throw new ScootError("gtm.form", `${JSON.stringify(v)} is not a Google Tag Manager ID.`, "It looks like GTM-ABC1234. Find it at the top right in Tag Manager."); p.setConfig({ gtm: v === "none" ? null : v }); } },
@@ -38,11 +38,13 @@ export const SETTINGS: Record<string, Setting> = {
   hash: { says: "how passwords are stored", now: (c) => c.hash, options: () => ({ scrypt: "about 90 ms for each sign-in", argon2id: "about 155 ms for each sign-in" }), set: (p, v) => { p.setConfig({ hash: choose(v, ["scrypt", "argon2id"] as const, "way to hash") }); return "Saved. Old passwords keep working."; } },
 };
 
+const EMAIL = /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/;
 function setForms(p: Project, given: string): string {
   const [word = "", ...rest] = given.trim().split(/\s+/);
   const to = choose(word, Object.keys(SENDS) as Send[], "place");
   const value = rest.join(" ") || null;
-  if (to === "database" && p.config.mode !== "web") throw new ScootError("forms.database", "This site has no database.", "Send forms to WhatsApp or a form service, or make it a web app.", { run: "vbs set mode web" });
+  if (to === "database" && p.config.mode !== "web") throw new ScootError("forms.database", "This site has no database.", "Send forms to your email, to WhatsApp or a form service, or make it a web app.", { run: "vbs set mode web" });
+  if (to === "email" && value !== null && !EMAIL.test(value)) throw new ScootError("forms.email", `${JSON.stringify(value)} is not an email address.`, "Write it like hello@my-site.com.");
   if (to === "whatsapp" && value !== null && !/^\+?[\d ()-]{8,20}$/.test(value)) throw new ScootError("forms.number", `${JSON.stringify(value)} is not a phone number.`, "Write it with the country code, such as +971501234567.");
   if (to === "web3forms" && value !== null && !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)) throw new ScootError("forms.key", "This is not a Web3Forms key.", "Get a free one at https://web3forms.com with your email. It looks like 1a2b3c4d-….");
   if (to === "other" && value !== null && !/^https:\/\/[\w-]+(?:\.[\w-]+)+\/[\w\-./?=&]*$/.test(value)) throw new ScootError("forms.url", `${JSON.stringify(value)} is not the address of a form.`, "Copy it from your form service. It starts with https://");
@@ -52,6 +54,7 @@ function setForms(p: Project, given: string): string {
 }
 /** What a person must still do before forms work. */
 export const missingForForms = (to: Send): string => ({
+  email: "Add the email address that gets the messages: vbs set forms email hello@my-site.com",
   whatsapp: "Add the WhatsApp number with its country code: vbs set forms whatsapp +971501234567",
   web3forms: "Get a free key at https://web3forms.com (it is made to be public), then: vbs set forms web3forms <key>",
   other: "Copy the address of your form from the service, then: vbs set forms other https://…",

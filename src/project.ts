@@ -70,7 +70,7 @@ export class Project {
   content(page: string, id: string): Json | null { const c = this.json<unknown>(`src/data/${page}/${id}.json`, null); return isObject(c) ? c : null; }
   get images(): Record<string, { file: string; alt: string }> { return this.json("src/data/images.json", {}); }
   get events(): Record<string, string> { return this.json("src/data/events.json", {}); }
-  get known(): Known { return { images: Object.keys(this.images), tables: Object.fromEntries(this.tables.map((t) => [t.name, columnsOf(t)])), paths: this.pages.map((p) => p.path) }; }
+  get known(): Known { return { images: Object.keys(this.images), tables: Object.fromEntries(this.tables.map((t) => [t.name, columnsOf(t)])), paths: this.pages.map((p) => p.path), said: this.notes }; }
 
   #made: Record<string, string> | null = null;
   get made(): Record<string, string> { return (this.#made ??= this.json("context/generated.json", {})); }

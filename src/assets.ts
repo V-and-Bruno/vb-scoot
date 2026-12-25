@@ -140,13 +140,15 @@ const TOKENS = `@theme inline {
   --radius-sm: calc(var(--radius) * 0.6); --radius-md: calc(var(--radius) * 0.8); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4);
   --font-sans: var(--font-body), system-ui, sans-serif;
 }
+/* The one width of the page. Header, page top, sections and footer all stand in it, so their edges line up. */
+@utility wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; @media (width >= 48rem) { width: min(100% - 4rem, 72rem); } }
 @utility text-mega { font: var(--weight, 700) clamp(2.75rem, 1.4rem + 6vw, 6rem) / 1 var(--font-heading), system-ui, sans-serif; letter-spacing: -0.03em; text-wrap: balance; }
 @utility text-h1 { font: var(--weight, 700) clamp(2.25rem, 1.6rem + 2.8vw, 3.75rem) / 1.08 var(--font-heading), system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
 @utility text-h2 { font: var(--weight, 700) clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem) / 1.15 var(--font-heading), system-ui, sans-serif; letter-spacing: -0.015em; text-wrap: balance; }
 @utility text-h3 { font: 600 1.25rem / 1.3 var(--font-heading), system-ui, sans-serif; }
 @utility text-lead { font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem); line-height: 1.6; text-wrap: pretty; }
 @utility text-small { font-size: 0.875rem; line-height: 1.5; }
-@layer base { * { border-color: var(--border); } html { scroll-behavior: smooth; scroll-padding-top: 5rem; } body { background: var(--background); color: var(--foreground); font-family: var(--font-body), system-ui, sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; } :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; } summary::-webkit-details-marker { display: none; } @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } } }`;
+@layer base { * { border-color: var(--border); } html { scroll-behavior: smooth; scroll-padding-top: 4rem; } html[data-header="floating"] { scroll-padding-top: 5.5rem; } @media (width >= 48rem) { html[data-header="center"] { scroll-padding-top: 7rem; } } body { background: var(--background); color: var(--foreground); font-family: var(--font-body), system-ui, sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; } :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; } summary::-webkit-details-marker { display: none; } @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } } }`;
 const IMPORTS = '@import "tailwindcss" source(none);\n@import "tw-animate-css";\n@custom-variant dark (&:is(.dark *));\n';
 
 async function tailwind(css: string, folders: string[]): Promise<string> {
