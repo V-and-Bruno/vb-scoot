@@ -2,6 +2,12 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.5.0
+
+- Put it online: a step-by-step flow in the scooter menu and `vbs deploy`, for websites on Cloudflare Pages and web apps on Cloudflare Workers with D1. It stops safely, goes on from where it stopped, and can make the first admin of the panel.
+- Tables in the panel: a page to see and change records, and to add fields. Values keep their kinds, lists and dates stay right, and a list can be downloaded as CSV.
+- `vbs pull` brings changes made in the panel into the files of the project. A deploy stops before building or sending anything when the live site's tables were changed in the panel and the project does not have those changes yet.
+
 ## 0.4.0
 
 - A redrawn scooter in the logo, and SCOOT under it in the icon.
