@@ -4,11 +4,12 @@ import FormFields from "@/views/components/base/FormFields.scoot";
 // A ready-made form. `form` and `send` are filled in by the framework: vbs set forms
 const { id, form, send, thanks } = props;
 ---
-<form method="post" action={send.action} data-vbs-form data-send={send.to} data-number={send.number} data-title={form.title} data-thanks={thanks} class="grid gap-6">
+<form method="post" action={send.action} encType={send.to === "email" ? "text/plain" : undefined} data-vbs-form data-send={send.to} data-number={send.number} data-title={form.title} data-thanks={thanks} class="grid gap-6">
   <FormFields id={id} inputs={form.fields} />
   {Object.entries(send.hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
   <p hidden aria-hidden="true"><label>Leave this empty <input name="website_url" tabIndex={-1} autoComplete="off" /></label></p>
   <div><Button type="submit" size="lg" class="w-full sm:w-auto" data-event={`submit_${form.kind}`}>{form.button}</Button></div>
+  {send.to === "email" && <p class="text-small text-muted-foreground">This opens your email program with the message written out.</p>}
   <p data-says role="status" class="empty:hidden"></p>
   {send.to === "whatsapp" && <noscript><a class="underline" href={send.action}>Write to us on WhatsApp</a></noscript>}
 </form>

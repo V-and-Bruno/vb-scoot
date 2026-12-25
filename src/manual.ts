@@ -24,7 +24,7 @@ const listed = (all: Record<string, string | { says: string }>): string => Objec
 
 const COMMANDS: Record<string, string> = {
   "new <folder> --mode static|web": "make a project", next: "show the question to answer now", "answer '<text>'": "answer it; --file <path> for a long answer",
-  "back, forward, go <step>": "move between the questions", where: "all steps, and which are done", "say '<facts>'": "save something the user told you",
+  "back, forward, go <step>": "move between the questions", where: "all steps, and which are done", "say '<facts>'": "save something the user told you", "correct '<old words>' '<right words>'": "put a wrong fact right, and see where the site still says it",
   "image <file> --alt \"…\"": "add a picture in any format; a folder adds all of them", "image <file> --at home/hero": "add a picture and put it in its place", pictures: "every place that still waits for a picture", "logo <file> [--icon <file>]": "add the logo and make every icon",
   "set": "every setting, what it is now, and how to change it", "set <name> [value]": "without a value: everything it can be. Also hero:<page> and public:<table>", "secret set|make|list": "keep keys and passwords; values are never shown",
   build: "build the site into dist/", dev: "look at the site on this computer", doctor: "find every problem and its fix; --prompt writes a question for a stronger model", "fix": "do every repair that is safe to do by itself",
@@ -34,7 +34,7 @@ const COMMANDS: Record<string, string> = {
 const TOPICS: Record<string, string> = {
   start: "VB Scoot asks small questions and writes the code. Loop: `vbs next`, `vbs answer '…'`, until it says the site is ready. Then `vbs build`. A wrong answer changes nothing and says what to correct. Never write files yourself.",
   commands: Object.entries(COMMANDS).map(([k, v]) => `- vbs ${k}: ${v}`).join("\n"),
-  about: "Ask the user, then send their words. Every number, price, name, phone and email on the site must come from them. If they tell you more later: vbs say '…'.",
+  about: "Ask the user, then send their words. Every number, price, name, phone and email on the site must come from them. If they tell you more later: vbs say '…'. What they said is never overwritten. A wrong fact is put right with: vbs correct '<old words>' '<right words>'",
   brand: "The name, a short tagline and a description. Used in the header, for search engines and in link previews.",
   mode: "static: pages only, runs on Cloudflare Pages for free. web: also keeps records and lets people sign in, runs on Cloudflare Workers with a D1 database. Change later with: vbs set mode web",
   tables: "One table for each kind of thing the site keeps, in plural: members, classes, enquiries. Not for people who sign in: the panel has those.",
@@ -48,7 +48,7 @@ const HoursController = () => import("@/controllers/hours_controller");
 router.get("/api/hours/:day", [HoursController, "show"]).as("hours.show").access("guest");
 Make the file first: vbs make controller hours`,
   pages: 'Each page has a name, a title (at most 60 characters) and a description (50 to 160). "home" is the first. The panel at /admin already exists.',
-  page: "Choose 2 to 7 sections from the numbered list. Start with hero, end with cta or contact. Leave out sections that need facts the user did not give.",
+  page: "Choose 2 to 7 sections from the numbered list. Start with hero, end with cta or contact. Leave out sections that need facts the user did not give. A section you take away keeps its words: choose it again and they are back.",
   section: `Fill in the fields exactly as listed. Help for one kind: vbs docs <name>. Kinds: ${SECTION_NAMES.join(", ")}. If it does not fit: vbs answer drop`,
   look: listed(LOOKS),
   palette: `${PALETTE_NAMES.length} palettes in ${Object.keys(MOODS).length} moods. Words can be read on every one.

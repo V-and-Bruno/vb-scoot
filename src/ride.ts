@@ -42,6 +42,7 @@ export async function rideAlong(guide: Guide, ride: Ride, tries: number, tellSte
   for (;;) {
     const step = guide.current;
     if (step === null) return { stuck: null, steps, retries };
+    if (step.id === "about" && guide.p.notes.trim().length >= 40) { guide.answer("done"); continue; }
     if (step.id === "about") throw new ScootError("ride.about", "First say what the site is for.", "Answer the first question yourself.", { run: "vbs next" });
     if (step.id === "pictures") { guide.answer("done"); continue; }
     if (step.id === "logo") { guide.answer("none"); continue; }

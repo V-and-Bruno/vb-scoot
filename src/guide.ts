@@ -4,6 +4,7 @@
 import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, palettesOf, sendingOf, type Hero, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
+import { CLAIMS, digest, join, replaceFact } from "./facts.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
 import type { Project } from "./project.ts";
@@ -42,6 +43,8 @@ const isPrivate = (t: TableSpec): boolean => t.fields.some((f) => f.type === "em
 const HAPPENS = /payment|invoice|order|enquir|inquir|message|visit|booking|loan|request|application|review|note|attendance|purchase|sale|ticket|lead|question|comment|report|donation|subscription/;
 const PEOPLE = /member|customer|client|patient|student|person|people|user|reader|coach|teacher|trainer|staff|guest|employee|visitor/;
 const FIRST_CONTACT = /enquir|inquir|lead|application/;
+/** Sections a page can have twice: another list of offers, another text with a picture. */
+const REPEAT = new Set(["split", "features"]);
 /** What only the team knows: never asked of a stranger. */
 const forTeam = (t: TableSpec, field: string): boolean => /status|(?:^|_)paid|payment|total|cost|_since$|^notes?$|^is_member|assigned/.test(field) || field === `${singular(t.name)}_date`;
 const inboxes = (p: Project): TableSpec[] => (p.config.mode === "web" ? p.tables.filter((t) => FIRST_CONTACT.test(t.name) || /message|question|request/.test(t.name)) : []);
@@ -75,7 +78,7 @@ export function checkFacts(notes: string, section: string, content: unknown, whe
       const told = bare.length > 6 ? phones.has(bare) : (number.replace(/(\d)[ ,](?=\d{3})/g, "$1").match(/\d+/g) ?? []).every((n) => hour(n) || new RegExp(`(?<!\\d)${n}(?!\\d)`).test(plain));
       if (!small && !told) invented(number.trim());
     }
-    for (const [claim] of v.matchAll(/\b(?:dozens|hundreds|thousands|millions) of\b|\baward[- ]winning\b|\bguaranteed?\b|\bcertified\b|\bunlimited\b|\bno (?:commitment|contract|hidden fees)\b|\bcancel any ?time\b|\bfree (?:trial|delivery|shipping|parking|consultation|wi-?fi)\b|\bmoney[- ]back\b|\b24\/7\b|\bno\. ?1\b/gi)) if (!plain.includes(claim.toLowerCase())) invented(claim);
+    for (const [claim, told] of CLAIMS) for (const [words] of v.matchAll(claim)) if (!plain.includes(words.toLowerCase()) && told?.test(plain) !== true) invented(words);
     if (section === "team" && field === "name" && !new RegExp(`(?<!\\w)${v.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(notes)) invented(v);
     if (["testimonials", "team"].includes(section) && ["name", "quote"].includes(field) && !plain.includes(v.toLowerCase().slice(0, 40).replace(/[."“”]+$/, ""))) invented(v);
   };
@@ -94,6 +97,10 @@ export function ownPrices(notes: string, content: Json): string[] {
   return off.length === 0 ? [] : [`The user gave no price for ${off.join(", ")}, so none is shown. Ask them, then change it.`];
 }
 
+const CORRECT = 'vbs correct "<old words>" "<right words>"';
+/** The user does not want a form. */
+const NO_FORM = /\b(?:no|not|without|don'?t|doesn'?t|never)\b[^.;\n]{0,24}\bforms?\b(?! of)/i;
+
 export class Guide {
   readonly p: Project;
   constructor(p: Project) { this.p = p; }
@@ -104,7 +111,7 @@ export class Guide {
   get steps(): Step[] {
     const p = this.p;
     const web = p.config.mode === "web";
-    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" ? [this.#mode()] : []), this.#brand(), this.#mood(), this.#palette(), this.#look(), this.#header(), this.#footer(), this.#background(), this.#motion(), ...(p.config.mode === "static" && !(/whats\s?app/i.test(p.notes) && p.brand?.phone) ? [this.#forms()] : [])];
+    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" ? [this.#mode()] : []), this.#brand(), this.#mood(), this.#palette(), this.#look(), this.#header(), this.#footer(), this.#background(), this.#motion(), ...(p.config.mode === "static" && (this.#ways().length > 1 || this.#ways().some((x) => x === "web3forms" || x === "other")) ? [this.#forms()] : [])];
     if (web) {
       out.push(this.#layers(), this.#auth(), this.#tables());
       // Parents first, so a child can point to them.
@@ -180,20 +187,36 @@ export class Guide {
   say(text: string): string {
     const fact = text.trim();
     if (fact.length < 3) throw new ScootError("say.empty", "There is nothing to save.", "Write what the user said, in their words.");
-    this.p.write("context/notes.md", `${this.p.notes.trimEnd()}\n\n${fact.slice(0, 6000)}\n`.trimStart());
-    return "Saved. You may use these facts now.";
+    const { notes, added } = join(this.p.notes, fact, true);
+    if (added.length === 0) return "This was saved before. You may use it.";
+    this.p.write("context/notes.md", `${notes}\n`);
+    return `Saved. You may use these facts now.\nDoes this replace something said before? Then take the old one out: ${CORRECT}`;
+  }
+  /** Put a wrong fact right, and name every place on the site that still says it. */
+  correct(wrong: string, right: string): string {
+    if (right.trim() === "") throw new ScootError("correct.right", "The right words are missing.", 'Write them after the old ones. To take a fact out, write "none".', { run: CORRECT });
+    const before = this.p.notes, now = replaceFact(before, wrong, /^none$/i.test(right.trim()) ? "" : right);
+    const holds = (notes: string, section: string, content: unknown): boolean => { try { checkFacts(notes, section, content, ""); return true; } catch (e) { if (e instanceof ScootError) return false; throw e; } };
+    const stale = (section: string, content: unknown): boolean => JSON.stringify(content).toLowerCase().includes(wrong.trim().toLowerCase()) || (holds(before, section, content) && !holds(now, section, content));
+    this.p.write("context/notes.md", `${now.trim()}\n`);
+    const steps = [...(this.p.has("src/data/brand.json") && stale("brand", this.p.brand) ? ["brand"] : []), ...(this.p.pages.some((x) => stale("page", { title: x.title, description: x.description })) ? ["pages"] : []), ...this.p.pages.flatMap((x) => x.sections.filter((s) => { const c = this.p.content(x.name, s.id); return c !== null && stale(s.section, c); }).map((s) => `section:${x.name}/${s.id}`))];
+    return `Saved: ${JSON.stringify(wrong.trim())} is now ${JSON.stringify(right.trim())} in what the user said.${steps.length === 0 ? "" : `\n\nThe site still says it the old way here. Answer these again:\n${steps.map((x) => `- vbs go ${x}`).join("\n")}`}`;
   }
 
-  #facts(max = 1600): string { const n = this.p.notes.trim(); return `What the user said:\n"""\n${n.length > max ? `${n.slice(0, max)} …` : n}\n"""`; }
+  #facts(max = 1600, want?: RegExp): string { return `What the user said:\n"""\n${digest(this.p.notes, max, want)}\n"""`; }
   #choice(id: string, title: string, why: string, items: Record<string, string>, save: (name: string) => string[] | void): Step {
     return { id, title, ask: () => `${id === "mode" || id === "layers" || id === "auth" ? `${this.#facts(700)}\n\n` : ""}${why}\n\n${menu(items)}\n\nAnswer with one number.`, take: (a) => save(pick(a, Object.keys(items), "choice")) ?? [] };
   }
 
   #notes(): Step {
-    return { id: "about", title: "What the user wants", ask: () => `Ask the user these questions and wait for the answers:\n1. What is the business or project called, and what does it do?\n2. Who will use the site? Describe those people.\n3. What should they be able to do on it?\n4. Which email, phone, address, opening hours and prices may be shown?\n\nThen send everything they said, in their own words. Add nothing.`, take: (a) => {
-      if (a.trim().length < 40) throw new ScootError("about.short", "This is too short to build a site from.", "Ask the user the questions above and send all of their answers.");
-      this.p.write("context/notes.md", `${a.trim().slice(0, 12_000)}\n`);
-      return [];
+    return { id: "about", title: "What the user wants", ask: () => `${this.p.notes.trim() === "" ? "" : `${this.#facts(900)}\nThis is saved and stays. Send only what is new, or answer: done\nIs something in it wrong? Put it right with: ${CORRECT}\n\n`}Ask the user these questions and wait for the answers:\n1. What is the business or project called, and what does it do?\n2. Who will use the site? Describe those people.\n3. What should they be able to do on it?\n4. Which email, phone, address, opening hours and prices may be shown?\n\nThen send everything they said, in their own words. Add nothing.`, take: (a) => {
+      const old = this.p.notes.trim();
+      if (old !== "" && /^\W*(?:done|none|no|nothing(?: new)?)\W*$/i.test(a)) return [];
+      if (old === "" && a.trim().length < 40) throw new ScootError("about.short", "This is too short to build a site from.", "Ask the user the questions above and send all of their answers.");
+      // The first words are the user's own. A second answer, often a model saying the same again in fewer words, only adds to them.
+      const { notes, added } = join(old, a);
+      this.p.write("context/notes.md", `${notes}\n`);
+      return old === "" ? [] : [`What the user said before is kept. ${added.length === 0 ? "There was nothing new." : `New: ${added.join(" ").slice(0, 300)}`}`, `To put a wrong fact right: ${CORRECT}`];
     } };
   }
   #mode = (): Step => this.#choice("mode", "The kind of site", "Does the site need to save things or let people sign in?", { static: "no; pages that people read, such as a company site or a portfolio", web: "yes; it keeps records such as members or enquiries, and people sign in to work with them" }, (mode) => { this.p.setConfig({ mode: mode as "static" }); if (mode === "web") webFiles(this.p); });
@@ -230,8 +253,18 @@ export class Guide {
     const all = [...best, ...Object.keys(BACKGROUNDS).filter((x) => !(best as string[]).includes(x))];
     return this.#choice("background", "Behind the big words", "What moves softly behind the top of the pages? The first three suit these colours best.", Object.fromEntries(all.map((x) => [x, BACKGROUNDS[x as keyof typeof BACKGROUNDS]])), (background) => this.p.setConfig({ background }));
   }
+  /** Where forms can go on a site without a database: only what works now or what the user named. With one way there is nothing to ask. */
+  #ways(): Send[] {
+    const { notes, brand } = this.p, whatsapp = /whats\s?app/i.test(notes);
+    if (NO_FORM.test(notes) || (whatsapp && brand.phone !== null)) return [];
+    const services = [...(/web3forms/i.test(notes) ? ["web3forms" as const] : []), ...(/formspree|getform|\bbasin\b|form service/i.test(notes) ? ["other" as const] : [])];
+    const own = [...(brand.email === null ? [] : ["email" as const]), ...(brand.phone === null ? [] : ["whatsapp" as const])];
+    return [...own, ...services];
+  }
+  /** A form is offered only when what people send would arrive somewhere. */
+  get #canSend(): boolean { return !NO_FORM.test(this.p.notes) && sendingOf(this.p.config, this.p.brand).ready; }
   #forms(): Step {
-    const { database: _, ...items } = SENDS;
+    const items = Object.fromEntries(this.#ways().map((x) => [x, SENDS[x]]));
     return this.#choice("forms", "Where messages go", `${this.#facts(700)}\n\nWhen a visitor fills in a form, where does it go? Take what the user said. When they said nothing, take the first.`, items, (to) => {
       this.p.setConfig({ forms: { to: to as Send, value: this.p.config.forms?.to === to ? this.p.config.forms.value : null } });
       return sendingOf(this.p.config, this.p.brand).ready ? [] : [`Forms cannot be sent yet. Tell the user: ${missingForForms(to as Send)}`];
@@ -246,7 +279,7 @@ export class Guide {
     const pictures = Object.keys(this.p.images).length > 0, home = page.path === "/";
     const taken = new Set(this.p.pages.filter((x) => x.name !== page.name).flatMap((x) => x.sections.map((s) => s.design)));
     const quiet = (h: Hero): boolean => h.group === "story" || h.media === "plain" || h.media === "arch" || h.media === "leaf" || h.place === "center";
-    const names = HERO_NAMES.filter((n) => { const h = heroOf(n); return !taken.has(n) && (pictures || h.photo === undefined) && (h.extra !== "form" || sendingOf(this.p.config, this.p.brand).ready) && (home ? h.group !== "story" : quiet(h) && h.extra === undefined); });
+    const names = HERO_NAMES.filter((n) => { const h = heroOf(n); return !taken.has(n) && (pictures || h.photo === undefined) && (h.extra !== "form" || this.#canSend) && (home ? h.group !== "story" : quiet(h) && h.extra === undefined); });
     return { id: `hero:${page.name}`, title: `The design of the top of "${page.name}"`, ask: () => {
       let n = 0;
       return `${this.#facts(500)}\n\nThis is what people see first on "${page.name}". Choose the design that fits. ${home ? "Be bold: a strong picture or a strong form is remembered." : "This is a page inside the site, so it is calmer than the first one."}\n${Object.entries(HERO_GROUPS).map(([g, says]) => { const here = names.filter((x) => heroOf(x).group === g); return here.length === 0 ? "" : `\n${says}:\n${here.map((x) => `${(n += 1)}. ${x}: ${heroOf(x).says}`).join("\n")}\n`; }).join("")}\nAnswer with one number.`;
@@ -396,28 +429,32 @@ export class Guide {
   #offered(page: PageSpec): Record<string, string> {
     const elsewhere = this.#elsewhere(page);
     const tables = this.p.tables.length > 0 && this.p.config.mode === "web";
-    return Object.fromEntries(SECTION_NAMES.filter((s) => (s !== "stats" || counts(this.p.notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(this.p.notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(this.p.notes)) && !elsewhere.has(s) && (s !== "message" || inboxes(this.p).length === 0) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(this.p.notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(this.p.notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
+    return Object.fromEntries(SECTION_NAMES.filter((s) => (s !== "stats" || counts(this.p.notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(this.p.notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(this.p.notes)) && !elsewhere.has(s) && (s !== "message" || (inboxes(this.p).length === 0 && this.#canSend)) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(this.p.notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(this.p.notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
   }
   #page(page: PageSpec): Step {
-    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => `${this.#facts(900)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => s.section).join(", ")}.\n` : ""}Choose 2 to 7 sections, from top to bottom.\n\n${menu(this.#offered(page))}${this.#elsewhere(page).size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...this.#elsewhere(page)].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\nAnswer with the numbers in order. Example: 1, 2, 3`, take: (a) => {
+    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => `${this.#facts(900, /\bpages?\b|\bshow\b|\bsections?\b|top to bottom|\bwant\b/i)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => s.section).join(", ")}.\n` : ""}Choose 2 to 7 sections, from top to bottom.\n\n${menu(this.#offered(page))}${this.#elsewhere(page).size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...this.#elsewhere(page)].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\nAnswer with the numbers in order. Example: 1, 2, 3`, take: (a) => {
       const all = Object.keys(this.#offered(page));
       const parts = /[a-z]/i.test(a.replace(/\band\b|sections?|"/gi, "")) ? all.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(a)).sort((x, y) => a.toLowerCase().search(new RegExp(`\\b${x}\\b`)) - a.toLowerCase().search(new RegExp(`\\b${y}\\b`))) : (a.match(/\d+/g) ?? []).map((n) => { const s = all[Number(n) - 1]; if (s === undefined) throw new ScootError("choice.unknown", `There is no number ${n} in the list.`, `Use numbers from 1 to ${all.length}.`); return s; });
       if (parts.length === 0) throw new ScootError("choice.unknown", "No section was chosen.", `Answer with numbers from 1 to ${all.length}, such as: 1, 2, 3`);
       if (parts.length > 9) throw new ScootError("page.long", "That is a very long page.", "Choose at most 7 sections.");
       const notes: string[] = [];
-      for (const s of SECTION_NAMES) if (/[a-z]/i.test(a) && !all.includes(s) && new RegExp(`\\b${s}\\b`, "i").test(a)) notes.push(`"${s}" was left out: ${this.#elsewhere(page).has(s) ? `it has its place on ${this.#elsewhere(page).get(s)}` : "the user has not said enough for it yet"}.`);
+      for (const s of SECTION_NAMES) if (/[a-z]/i.test(a) && !all.includes(s) && new RegExp(`\\b${s}\\b`, "i").test(a)) notes.push(`"${s}" was left out: ${this.#elsewhere(page).has(s) ? `it has its place on ${this.#elsewhere(page).get(s)}` : s === "message" && !this.#canSend ? (NO_FORM.test(this.p.notes) ? "the user wants no form" : `what people send would go nowhere yet. ${missingForForms(sendingOf(this.p.config, this.p.brand).to)}`) : "the user has not said enough for it yet"}.`);
       if (parts.indexOf("hero") > 0) { parts.splice(parts.indexOf("hero"), 1); parts.unshift("hero"); notes.push("The hero always comes first."); }
       // People came to this page to send something. Without a form they could not.
       const inbox = inboxes(this.p).find((t) => [t.name, singular(t.name), "contact"].includes(snake(page.name)));
       if (inbox !== undefined && page.access === "guest" && !parts.includes("form") && !this.p.pages.some((x) => x.name !== page.name && x.sections.some((y) => y.section === "form"))) { parts.splice(parts[0] === "hero" ? 1 : 0, 0, "form"); notes.push(`A form was added, so visitors can send their ${label(singular(inbox.name)).toLowerCase()}.`); }
       const contactPage = /^(?:contact|enquir|inquir|message|quote|visit)/.test(page.name);
-      if (inbox === undefined && inboxes(this.p).length === 0 && contactPage && page.access === "guest" && !parts.includes("message") && !parts.includes("form")) { parts.splice(parts[0] === "hero" ? 1 : 0, 0, "message"); notes.push("A ready-made form was added, so visitors can write to you."); }
+      if (inbox === undefined && inboxes(this.p).length === 0 && contactPage && page.access === "guest" && this.#canSend && !parts.includes("message") && !parts.includes("form")) { parts.splice(parts[0] === "hero" ? 1 : 0, 0, "message"); notes.push("A ready-made form was added, so visitors can write to you."); }
       const used = new Set<string>();
-      const sections = parts.filter((s, i) => (s === "split" ? s !== parts[i - 1] : parts.indexOf(s) === i)).map((section) => { let id = section; for (let n = 2; used.has(id); n += 1) id = `${section}-${n}`; used.add(id); const design = page.sections.find((x) => x.id === id)?.design; return { id, section, ...(section === "hero" && design !== undefined ? { design } : {}) }; });
-      for (const old of page.sections) if (!used.has(old.id)) this.p.remove(`src/data/${page.name}/${old.id}.json`);
+      const sections = parts.filter((s, i) => (REPEAT.has(s) ? s !== parts[i - 1] : parts.indexOf(s) === i)).map((section) => { let id = section; for (let n = 2; used.has(id); n += 1) id = `${section}-${n}`; used.add(id); const design = page.sections.find((x) => x.id === id)?.design; return { id, section, ...(section === "hero" && design !== undefined ? { design } : {}) }; });
+      // The words of a section that is left out stay in its file, so choosing it again brings them back.
+      const words = (id: string): boolean => this.p.content(page.name, id) !== null;
+      const out = page.sections.filter((s) => !used.has(s.id) && words(s.id)).map((s) => s.id), back = sections.filter((s) => !page.sections.some((x) => x.id === s.id) && words(s.id)).map((s) => s.id);
+      if (out.length > 0) notes.push(`No longer on the page: ${out.join(", ")}. The words are kept: choose ${out.length === 1 ? "it" : "them"} again (vbs go page:${page.name}), or take this back with: vbs undo`);
+      if (back.length > 0) notes.push(`Back with the words from before: ${back.join(", ")}.`);
       this.p.savePage({ ...page, sections });
       const state = this.state;
-      this.#keep({ ...state, done: state.done.filter((id) => !id.startsWith(`section:${page.name}/`) || this.p.content(page.name, id.split("/")[1]!) !== null) });
+      this.#keep({ ...state, done: [...state.done, ...back.map((id) => `section:${page.name}/${id}`)].filter((id) => !id.startsWith(`section:${page.name}/`) || this.p.content(page.name, id.split("/")[1]!) !== null) });
       return notes;
     } };
   }

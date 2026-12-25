@@ -28,6 +28,7 @@ export const formOf = (kind: string): FormKind => FORMS[kind as FormName] ?? FOR
 /** Where a ready-made form is sent. */
 export const SENDS = {
   database: "into the site's own list, to read in the panel",
+  email: "opens the visitor's own email program with the message written out; needs only your email address, costs nothing",
   whatsapp: "opens WhatsApp with the message written out; needs a phone number, costs nothing",
   web3forms: "arrives by email through web3forms.com; needs a free key",
   other: "another form service, such as Formspree, Getform or Basin; needs its address",
@@ -36,11 +37,12 @@ export type Send = keyof typeof SENDS;
 
 export interface FormsTo { to: Send; value: string | null }
 export interface Sending { to: Send; action: string; number: string | null; hidden: Record<string, string>; /** the other site the form talks to */ host: string | null; ready: boolean }
-/** Where the forms of this site go. Without a choice: the database when there is one, else WhatsApp on the phone of the business. */
-export function sendingOf(config: { mode: string; forms: FormsTo | null }, brand: { name: string; phone: string | null }, title = "Message"): Sending {
-  const { to, value } = config.forms ?? { to: config.mode === "web" ? "database" : "whatsapp", value: null } as FormsTo;
+/** Where the forms of this site go. Without a choice: the database when there is one, else WhatsApp on the phone of the business, else its email. */
+export function sendingOf(config: { mode: string; forms: FormsTo | null }, brand: { name: string; phone: string | null; email?: string | null }, title = "Message"): Sending {
+  const { to, value } = config.forms ?? { to: config.mode === "web" ? "database" : brand.phone === null && brand.email ? "email" : "whatsapp", value: null } as FormsTo;
   const none = { to, action: "#", number: null, hidden: {}, host: null, ready: false };
   if (to === "database") return { ...none, action: "/api/form", ready: config.mode === "web" };
+  if (to === "email") { const mail = value ?? brand.email ?? null; return mail === null ? none : { ...none, action: `mailto:${mail}`, ready: true }; }
   if (to === "whatsapp") {
     const number = (value ?? brand.phone ?? "").replace(/^\+|\D/g, "").replace(/^00/, "");
     return number.length < 8 ? none : { ...none, number, action: `https://wa.me/${number}`, ready: true };
@@ -48,3 +50,5 @@ export function sendingOf(config: { mode: string; forms: FormsTo | null }, brand
   if (to === "web3forms") return { ...none, action: "https://api.web3forms.com/submit", host: "https://api.web3forms.com", hidden: { access_key: value ?? "", subject: `${title} from ${brand.name}`, from_name: brand.name }, ready: value !== null };
   return value === null ? none : { ...none, action: value, host: new URL(value).origin, hidden: { subject: `${title} from ${brand.name}` }, ready: true };
 }
+/** What the security rules of a page must allow, so that its forms can be sent. Without scripts the browser itself opens the email program. */
+export const mayGoTo = (send: Sending): { form: string; connect: string } => ({ form: send.to === "email" ? " mailto:" : send.host === null ? "" : ` ${send.host}`, connect: send.host === null ? "" : ` ${send.host}` });

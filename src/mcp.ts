@@ -19,7 +19,7 @@ const TOOLS = [
   { name: "scoot_next", description: "Show the ONE question to answer now. Start here, and come back here when you are lost.", properties: {}, required: [] },
   { name: "scoot_answer", description: "Answer the open question. A wrong answer changes nothing and tells you what to correct.", properties: { answer: text("your answer, in exactly the form the question asks for") }, required: ["answer"] },
   { name: "scoot_move", description: "Go to another question, or list them all.", properties: { to: text('"back", "forward", "list", or the number or name of a step') }, required: ["to"] },
-  { name: "scoot_say", description: "Save facts the USER told you, in their words. Never save something you made up.", properties: { facts: text("what the user said") }, required: ["facts"] },
+  { name: "scoot_say", description: "Save facts the USER told you, in their words. Never save something you made up.", properties: { facts: text("what the user said"), wrong: text("only when this corrects an earlier fact: the old words, exactly as they are saved") }, required: ["facts"] },
   { name: "scoot_docs", description: "Short help for one thing.", properties: { thing: text(`one of: ${Object.keys(ITEMS).join(", ")}; or "part 1" for the manual in parts`) }, required: ["thing"] },
   { name: "scoot_image", description: "Add a picture from the project folder.", properties: { file: text("path inside the project folder"), alt: text("what the picture shows, in a few words"), name: text("a short name for it") }, required: ["file", "alt"] },
   { name: "scoot_check", description: "Build the site and list what is still wrong. Use it when every question is answered.", properties: {}, required: [] },
@@ -35,7 +35,7 @@ export async function use(p: Project, name: string, args: Record<string, unknown
       case "scoot_next": return { text: guide.next(), failed: false };
       case "scoot_answer": { const title = guide.current?.title ?? "changes"; const turn = guide.answer(arg("answer")); if (turn.ok) keep(title); return { text: turn.text, failed: !turn.ok }; }
       case "scoot_move": { const to = arg("to").trim(); return { text: to === "list" ? guide.where() : guide.go(to), failed: false }; }
-      case "scoot_say": { const said = guide.say(arg("facts")); keep("new facts"); return { text: `${said}\n\n${guide.next()}`, failed: false }; }
+      case "scoot_say": { const wrong = args["wrong"], said = typeof wrong === "string" && wrong.trim() !== "" ? guide.correct(wrong, arg("facts")) : guide.say(arg("facts")); keep("new facts"); return { text: `${said}\n\n${guide.next()}`, failed: false }; }
       case "scoot_docs": { const thing = arg("thing"); const part = /^part\s*(\d+)$/i.exec(thing)?.[1]; if (part === undefined) return { text: help(thing), failed: false }; const all = chunks(); const one = all[Number(part) - 1]; if (one === undefined) throw new ScootError("docs.part", `There is no part ${part}.`, `Use 1 to ${all.length}.`); return { text: `Part ${part} of ${all.length}\n\n${one}`, failed: false }; }
       case "scoot_image": { const made = await addImage(p, p.path(arg("file")), arg("alt"), typeof args["name"] === "string" ? args["name"] : undefined); keep(`picture ${made}`); return { text: `Added. Its name is "${made}".`, failed: false }; }
       case "scoot_check": {
