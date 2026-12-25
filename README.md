@@ -76,7 +76,7 @@ Every mistake a 4B model made in our test runs became a rule or a simpler questi
 
 That works for more than websites. If your AI is good in the demo and wrong in front of customers, it is the same problem.
 
-VB Scoot is made by V and Bruno, a studio of two. V does the engineering, Gabriela the design. We build tools like this for companies, from the checks around a model to the screens people use.
+VB Scoot is made by V and Bruno, an engineering and design company. We build tools like this for other businesses, from the checks around a model to the screens people use.
 
 ## What you get
 
