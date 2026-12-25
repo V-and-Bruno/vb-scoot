@@ -16,7 +16,9 @@ import { compileScoot } from "./scoot-file.ts";
 import { appDocs } from "./docs.ts";
 
 export const COMPATIBLE = "2026-09-01";
-const workerName = (p: Project): string => p.brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "my-site";
+/** The name at Cloudflare. Once it is online it stays, also when the name of the site changes: another name would be another site. */
+export const workerName = (p: Project): string => p.json<{ name?: string }>("context/cloudflare.json", {}).name ?? suggestedName(p);
+export const suggestedName = (p: Project): string => p.brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50).replace(/-$/, "") || "my-site";
 
 /** Write every file that follows from the tables, the pages and the settings. */
 export function generate(p: Project): Problem[] {

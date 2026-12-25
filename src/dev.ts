@@ -17,6 +17,8 @@ import { missingPictures, putPicture } from "./pictures.ts";
 import { History } from "./history.ts";
 import { setting } from "./settings.ts";
 import { toolbar, tries } from "./toolbar.ts";
+import { desk } from "./publish-desk.ts";
+import { online } from "./publish.ts";
 import { hashPassword } from "../runtime/password.ts";
 
 /** Cloudflare's D1, played by the SQLite inside Node.js. The same code then runs on both. */
@@ -103,13 +105,16 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     } finally { for (const res of live) res.write("data: 1\n\n"); }
   };
   await make();
+  // The real site is built in the same folder, so the preview waits for it and then puts its own build back.
+  const publishing = desk(p, (work) => { const done = busy.then(async () => { try { return await work(); } finally { await make(); last = Date.now(); } }); busy = done.catch(() => {}); return done; });
   const answer = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
     // Only names of this computer: another website must not reach the preview through a made-up name.
     if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return send(res, 403, "text/plain", "Open the preview at http://localhost");
     if (url.pathname === "/__vbs/live") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(":\n\n"); live.add(res); res.on("close", () => live.delete(res)); return; }
     if (url.pathname === "/__vbs/toolbar.js") return send(res, 200, TYPES[".js"]!, toolbar());
-    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p) }));
+    if (url.pathname.startsWith("/__vbs/publish")) return send(res, ...await publishing.answer(req, url, read));
+    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p), online: online(p) }));
     if (url.pathname === "/__vbs/set" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
       const { name, value } = JSON.parse((await read(req)).toString()) as Record<string, unknown>;
@@ -163,7 +168,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     // The build writes a few files itself; that must not start another one.
     timer = setTimeout(() => { busy = busy.then(async () => { if (Date.now() - last < 700) return; await make(); last = Date.now(); }); }, 150);
   }));
-  return { server, stop: () => { clearTimeout(timer); watchers.forEach((w) => w.close()); live.forEach((r) => r.end()); server.close(); server.closeAllConnections(); app?.close(); } };
+  return { server, stop: () => { clearTimeout(timer); publishing.stop(); watchers.forEach((w) => w.close()); live.forEach((r) => r.end()); server.close(); server.closeAllConnections(); app?.close(); } };
 }
 
 /** @returns what is wrong, or null when it is saved */

@@ -5,10 +5,9 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
-import { randomUUID } from "node:crypto";
 import { cheer, ride, scooter } from "./art.ts";
 import { addFolder, addImage, addLogo, sayOf } from "./assets.ts";
-import { buildSite, COMPATIBLE, generate } from "./build.ts";
+import { buildSite, generate } from "./build.ts";
 import { dev, FIRST } from "./dev.ts";
 import { doctor, doctorPrompt } from "./doctor.ts";
 import { controller } from "./tables.ts";
@@ -22,8 +21,11 @@ import { setting, settingHelp, settingsHelp } from "./settings.ts";
 import { Project, VERSION } from "./project.ts";
 import { localBase, rideAlong } from "./ride.ts";
 import { missingPictures, putPicture } from "./pictures.ts";
-import { makeSecret, readSecrets, secretNames, setSecret } from "./secrets.ts";
-import { hashPassword } from "../runtime/password.ts";
+import { makeSecret, secretNames, setSecret } from "./secrets.ts";
+import { clean, cloud, trouble } from "./cloud.ts";
+import { adminSql } from "./publish.ts";
+import { deployJson, deployHere } from "./deploy.ts";
+import { fix, importController, skeleton } from "./repair.ts";
 
 /** Commands shown to a person can be copied as they are: without npx, their terminal would not find vbs. Programs and models get the short form. */
 const forPeople = (text: string): string => text.replace(/(?<![\w./-])(?<!npx )vbs (?=[a-z])/g, "npx vbs ");
@@ -33,7 +35,7 @@ const [, , command = "", ...rest] = process.argv;
 const here = (): Project => Project.find(flags.get("project") ?? process.cwd());
 const words: string[] = [];
 const flags = new Map<string, string>();
-const SWITCHES = new Set(["all", "yes", "prompt", "no-git", "no-install", "help"]);
+const SWITCHES = new Set(["all", "yes", "prompt", "no-git", "no-install", "help", "json", "sign-in", "same", "fix", "admin", "later"]);
 for (let i = 0; i < rest.length; i += 1) {
   const word = rest[i]!;
   if (!word.startsWith("--") || word === "--") { if (word !== "--") words.push(word); continue; }
@@ -65,37 +67,6 @@ function report(problems: Problem[]): number {
   const stops = problems.filter((p) => p.level === "error").length;
   say(problems.length === 0 ? "Nothing is wrong. Scoot on." : `${stops} to repair, ${problems.length - stops} to think about.`);
   return stops > 0 ? 1 : 0;
-}
-const cloud = (args: string[], input?: string): { ok: boolean; out: string } => {
-  // Every argument is a fixed word or was made from letters, digits and dashes only.
-  const bad = args.find((a) => !/^[\w./:=@-]+$/.test(a));
-  if (bad !== undefined) throw new ScootError("cloud.argument", `${JSON.stringify(bad)} cannot be passed on.`, "Use letters, digits and dashes.");
-  const r = spawnSync("npx", ["--yes", "wrangler@4", ...args], { encoding: "utf8", shell: process.platform === "win32", input, stdio: [input === undefined ? "inherit" : "pipe", "pipe", "inherit"] });
-  return { ok: r.status === 0, out: r.stdout ?? "" };
-};
-const mustCloud = (args: string[], input?: string): string => { const r = cloud(args, input); if (!r.ok) throw new ScootError("cloud.failed", `Cloudflare refused: wrangler ${args.slice(0, 3).join(" ")}.`, "Read its message above. Often it is the sign-in.", { run: "npx wrangler login" }); return r.out; };
-
-/** Repairs that cannot destroy anything. */
-function fix(p: Project): string[] {
-  const did: string[] = [];
-  for (const x of doctor(p)) {
-    if (x.code === "place.wrong") { const [, , from = "", to = ""] = x.run!.split(" "); if (!p.has(to)) { p.write(to, p.text(from)); p.remove(from); did.push(`Moved ${from} to ${to}.`); } }
-    if (x.code === "stage.none") { p.setConfig({ stage: "development" }); did.push("Set the stage to development."); }
-    if (x.code === "secret.none") { makeSecret(p, "BETTER_AUTH_SECRET"); did.push("Made the secret for sign-ins."); }
-    if (x.code === "skeleton.none") { const name = x.run!.split(" ").at(-1)!; skeleton(p, name); did.push(`Made a skeleton for ${name}.`); }
-    if (x.code === "route.import") { const name = x.run!.split(" ").at(-1)!; if (importController(p, name)) did.push(`Imported ${name}.`); }
-  }
-  return did;
-}
-const skeleton = (p: Project, name: string): void => { if (!/^[A-Z]\w{0,40}$/.test(name)) throw new ScootError("name.form", `${JSON.stringify(name)} is not a component name.`, "Start with a capital letter, such as PriceList."); p.write(`src/views/components/skeletons/${name}Skeleton.scoot`, `---\nimport { Skeleton } from "@/views/components/ui/skeleton";\n---\n<div class="grid gap-4" aria-busy="true" aria-label="Loading"><Skeleton class="h-8 w-48" /><Skeleton class="h-24 w-full" /></div>\n`); };
-function importController(p: Project, name: string): boolean {
-  const file = `${name.replace(/Controller$/, "").replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()}_controller`;
-  if (!p.has(`src/controllers/${file}.ts`)) return false;
-  const text = p.text("src/routes.custom.ts");
-  const last = text.lastIndexOf("\nimport ") < 0 ? 0 : text.indexOf("\n", text.lastIndexOf("\nimport ") + 1) + 1;
-  const at = last === 0 ? text.indexOf("\n") + 1 : last;
-  p.write("src/routes.custom.ts", `${text.slice(0, at)}const ${name} = () => import("@/controllers/${file}");\n${text.slice(at)}`);
-  return true;
 }
 const progress = (g: Guide): string => { const all = g.steps.length; return ride(all - (g.current === null ? 0 : g.steps.filter((s) => !g.state.done.includes(s.id)).length), all); };
 
@@ -240,41 +211,16 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     const p = here();
     if (p.config.mode !== "web") throw new ScootError("admin.web", "This site has no sign-in.", "Only web apps have one.", { run: "vbs set mode web" });
     const email = need(words[0], "The email", "vbs admin me@my-site.com").toLowerCase();
-    if (!/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(email)) throw new ScootError("admin.email", "This is not an email address.", "Write it like me@my-site.com");
-    const password = await ask("Choose a first password (at least 10 characters): ", true);
-    if (password.length < 10) throw new ScootError("admin.password", "This password is too short.", "Use at least 10 characters.");
-    const id = randomUUID(), now = Date.now();
-    p.write(".vbs/admin.sql", `INSERT INTO user (id, name, email, created_at, updated_at, role, must_change) VALUES ('${id}', 'Admin', '${email}', ${now}, ${now}, 'admin', 1);\nINSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES ('${randomUUID()}', '${id}', 'credential', '${id}', '${await hashPassword(password, p.config.hash)}', ${now}, ${now});\n`);
-    process.chdir(p.root);
-    try { mustCloud(["d1", "execute", "DB", "--remote", "--yes", "--file", ".vbs/admin.sql"]); } finally { p.remove(".vbs/admin.sql"); }
+    p.write(".vbs/admin.sql", await adminSql(p, email, await ask("Choose a first password (at least 10 characters): ", true), false));
+    try {
+      const r = await cloud(["d1", "execute", "DB", "--remote", "--yes", "--file", ".vbs/admin.sql"], { cwd: p.root });
+      if (!r.ok) throw new ScootError("cloud.failed", trouble(r).says, "Often it is the sign-in.", { why: clean(`${r.out}\n${r.err}`), run: "npx wrangler login" });
+    } finally { p.remove(".vbs/admin.sql"); }
     say("Done. Sign in at /admin. You choose your own password there.");
   },
-  async deploy() {
+  deploy() {
     const p = here();
-    if (p.config.stage !== "production") throw new ScootError("deploy.stage", "This is still a development build.", "Switch to production first.", { why: "In development everyone could read the first password.", run: "vbs set stage production" });
-    const stops = doctor(p).filter((x) => x.level === "error");
-    if (stops.length > 0) { report(stops); return 1; }
-    process.chdir(p.root);
-    await buildSite(p);
-    const name = JSON.parse(p.text("wrangler.jsonc").replace(/^\/\/.*\n/, "")) as { name: string };
-    if ((await ask(`Put "${name.name}" on the internet now? Type yes: `)).toLowerCase() !== "yes") return say("Stopped. Nothing was sent.");
-    if (p.config.mode !== "web") {
-      cloud(["pages", "project", "create", name.name, "--production-branch", "main", "--compatibility-date", COMPATIBLE]);
-      say(mustCloud(["pages", "deploy", "dist/client", "--project-name", name.name, "--branch", "main"]));
-      return;
-    }
-    const kept = p.json<{ database?: string }>("context/cloudflare.json", {});
-    if (kept.database === undefined) {
-      const id = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.exec(mustCloud(["d1", "create", `${name.name}-db`]))?.[0];
-      if (id === undefined) throw new ScootError("deploy.database", "Cloudflare made the database, but did not say its number.", "Look it up with: npx wrangler d1 list", { run: "npx wrangler d1 list" });
-      p.save("context/cloudflare.json", { database: id });
-      generate(p);
-    }
-    mustCloud(["d1", "migrations", "apply", "DB", "--remote"]);
-    say(mustCloud(["deploy"]));
-    for (const [key, value] of Object.entries(readSecrets(p))) mustCloud(["secret", "put", key], value);
-    save(p, "on the internet");
-    say("Your app is live. If this was the first time, make the first admin: vbs admin you@mail.com");
+    return flags.has("json") ? deployJson(p, flags) : deployHere(p, { say, ask, report });
   },
   version() { say(VERSION); },
   help() { if (color) say(`${scooter({ color })}\n`); say(`VB Scoot ${VERSION}. Scoot forward or scoot away.\n\n  vbs new my-site   start\n  vbs next          the next question\n  vbs dev           look at your site\n\nEverything else: vbs docs commands`); },
