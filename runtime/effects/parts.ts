@@ -38,11 +38,10 @@ export const PARTS: Record<string, Part> = {
   swipe(el, calm) {
     const track = el.querySelector<HTMLElement>("[data-track]");
     if (track === null) return;
-    track.tabIndex = 0;
     const step = (way: 1 | -1): void => track.scrollBy({ left: way * ((track.children[1] as HTMLElement | undefined)?.offsetLeft ?? track.clientWidth) - way * ((track.children[0] as HTMLElement | undefined)?.offsetLeft ?? 0), behavior: calm ? "auto" : "smooth" });
     const back = control("Back", "back", () => step(-1)), on = control("Next", "on", () => step(1));
     const box = row(back, on);
-    const look = (): void => { back.disabled = track.scrollLeft < 8; on.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - 8; box.hidden = track.scrollWidth <= track.clientWidth + 8; };
+    const look = (): void => { back.disabled = track.scrollLeft < 8; on.disabled = track.scrollLeft + track.clientWidth > track.scrollWidth - 8; box.hidden = track.scrollWidth <= track.clientWidth + 8; track.tabIndex = box.hidden ? -1 : 0; };
     track.addEventListener("scroll", look, { passive: true });
     new ResizeObserver(look).observe(track);
     el.append(box);
