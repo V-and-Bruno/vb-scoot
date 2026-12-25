@@ -2,6 +2,7 @@
 // Copyright 2026 V and Bruno LLC
 
 import { kindOf, SECTION_NAMES, type SectionName } from "../catalog/index.ts";
+import { PUBLISH } from "./manual.ts";
 import type { Project } from "./project.ts";
 import { label, singular, type Layer } from "./spec.ts";
 import { functionsOf } from "./tables.ts";
@@ -23,8 +24,9 @@ export function appDocs(p: Project): string {
     });
     out.push("");
   }
-  if (config.mode !== "web") return `${out.join("\n")}\n`;
-  out.push("## What the site keeps", "");
+  const online = ["## Put changes online", "", ...PUBLISH.map(([a, b]) => `- ${a}${b === "" ? "" : ` \`${b}\``}`), ""];
+  if (config.mode !== "web") return `${[...out, ...online].join("\n")}\n`;
+  out.push(...online, "## What the site keeps", "");
   for (const t of tables) {
     const one = label(singular(t.name)).toLowerCase();
     out.push(`### ${label(t.name)}`, "", t.says, "", `- **It has:** ${list(t.fields.map((f) => `${label(f.name).toLowerCase()}${f.required ? "" : " (can be empty)"}${f.values ? ` (${f.values.join(", ")})` : ""}`))}.`);

@@ -1,6 +1,7 @@
 ---
-import { Star, Heart, Shield, Clock, MapPin, Phone, Users, Wrench, Leaf, Sparkles, Check, ChartColumn } from "lucide-react";
-const icons = { star: Star, heart: Heart, shield: Shield, clock: Clock, map: MapPin, phone: Phone, people: Users, tool: Wrench, leaf: Leaf, spark: Sparkles, check: Check, chart: ChartColumn };
-const Shape = icons[props.name] ?? Star;
+import { Star, Heart, Shield, Clock, MapPin, Phone, Users, Wrench, Leaf, Sparkles, Check, ChartColumn, Mail, House, Calendar, Gift, Truck, Coffee, Utensils, BookOpen, Camera, Music, Zap, Sun, KeyRound, Banknote, MessageCircle, Globe, Award, Target } from "lucide-react";
+const icons = { star: Star, heart: Heart, shield: Shield, clock: Clock, map: MapPin, phone: Phone, people: Users, tool: Wrench, leaf: Leaf, spark: Sparkles, check: Check, chart: ChartColumn, mail: Mail, home: House, calendar: Calendar, gift: Gift, truck: Truck, coffee: Coffee, food: Utensils, book: BookOpen, camera: Camera, music: Music, bolt: Zap, sun: Sun, key: KeyRound, money: Banknote, chat: MessageCircle, globe: Globe, award: Award, target: Target };
+const { name, box = false } = props;
+const Shape = icons[name] ?? Star;
 ---
-<Shape class="size-6" aria-hidden="true" />
+{box ? <span class="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-link"><Shape class="size-6" aria-hidden="true" /></span> : <Shape class="size-5 shrink-0" aria-hidden="true" />}

@@ -1,25 +1,17 @@
 ---
 import Band from "@/views/components/base/Band.vbh";
+import FormFields from "@/views/components/base/FormFields.vbh";
 import { Button } from "@/views/components/ui/button";
-import { Input } from "@/views/components/ui/input";
-import { Label } from "@/views/components/ui/label";
-import { Textarea } from "@/views/components/ui/textarea";
 // `inputs` is filled in by the framework from the table. Without JavaScript the form still works.
-const { id, title, text, table, inputs = [], button, thanks, top } = props;
-const kind = { integer: "number", decimal: "number", date: "date", email: "email", phone: "tel" };
+const { id, title, text, table, inputs = [], button, thanks, top, turn } = props;
+const Title = top ? "h1" : "h2";
 ---
-<Band id={id} title={title} text={text} top={top}>
-  <form method="post" action={`/api/${table}`} data-vbs-form data-thanks={thanks} class="grid max-w-xl gap-6">
-    {inputs.map((f) => (
-      <div key={f.name} class="grid gap-2"><Label htmlFor={`${id}-${f.name}`}>{f.label}{!f.required && <span class="text-muted-foreground"> (optional)</span>}</Label>
-        {f.type === "text" ? <Textarea id={`${id}-${f.name}`} name={f.name} required={f.required} rows={4} />
-          : f.options ? <select id={`${id}-${f.name}`} name={f.name} required={f.required} class="h-9 rounded-md border bg-transparent px-3"><option value="">Choose</option>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
-          : f.type === "boolean" ? <input id={`${id}-${f.name}`} name={f.name} type="checkbox" value="true" class="size-4" />
-          : <Input id={`${id}-${f.name}`} name={f.name} type={kind[f.type] ?? "text"} step={f.type === "decimal" ? "any" : undefined} required={f.required} />}
-      </div>
-    ))}
+<Band id={id} turn={turn}>
+  <div class="grid items-start gap-8 md:grid-cols-2 md:gap-16"><div data-reveal><span class="mb-4 block h-1 w-8 rounded-full bg-second" aria-hidden="true"></span><Title class={top ? "text-h1" : "text-h2"}>{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}</div>
+  <form method="post" action={`/api/${table}`} data-vbs-form data-thanks={thanks} data-reveal class="grid gap-6 rounded-xl border bg-card p-6 shadow-lg md:p-8">
+    <FormFields id={id} inputs={inputs} />
     <p hidden aria-hidden="true"><label>Leave this empty <input name="website_url" tabIndex={-1} autoComplete="off" /></label></p>
-    <div><Button type="submit" size="lg" data-event={`submit_${table}`}>{button}</Button></div>
-    <p data-says role="status"></p>
-  </form>
+    <div><Button type="submit" size="lg" class="h-12 px-6" data-event={`submit_${table}`}>{button}</Button></div>
+    <p data-says role="status" class="empty:hidden"></p>
+  </form></div>
 </Band>

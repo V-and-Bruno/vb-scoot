@@ -2,10 +2,11 @@
 // Copyright 2026 V and Bruno LLC
 
 import { readFileSync } from "node:fs";
-import { SECTIONS, kindOf, type SectionName } from "../catalog/index.ts";
+import { BACKGROUNDS, FOOTERS, HEADERS, LOOKS, MOTIONS, PALETTES, SECTIONS, colorsOf, heroOf, kindOf, sendingOf, type SectionName } from "../catalog/index.ts";
+import { missingPictures } from "./pictures.ts";
+import { missingForForms } from "./settings.ts";
 import { stampOf } from "./build.ts";
 import { accentFor } from "./color.ts";
-import { LOOKS, type LookName } from "../catalog/index.ts";
 import { ScootError, closest, tell, warning, type Problem } from "./errors.ts";
 import type { Project } from "./project.ts";
 import { checkShape } from "./schema.ts";
@@ -115,8 +116,12 @@ export function doctor(p: Project): Problem[] {
   }
   for (const [name, { file }] of Object.entries(p.images)) if (!p.has(file)) out.push(error("image.lost", `The picture "${name}" is missing.`, "Add it again.", { where: file, run: `vbs image <file> --name ${name} --alt "what it shows"` }));
   for (const file of p.files("public")) if (/\.(?:png|jpe?g|webp|gif|tiff?)$/i.test(file) && !file.startsWith("public/images/og/") && readFileSync(p.path(file)).length > 300_000) out.push(warning("image.heavy", `${file} is large, and pictures in public/ are not made smaller.`, "Add it as a picture of the site.", { where: file, run: `vbs image ${file} --alt "what it shows"` }));
-  if (config.look in LOOKS) attempt(() => { out.push(...accentFor(config.accent, LOOKS[config.look as LookName].ground).problems); });
-  else out.push(error("look.unknown", `There is no look called "${config.look}".`, `Use one of: ${Object.keys(LOOKS).join(", ")}.`, { run: "vbs go look" }));
+  for (const [name, all] of [["look", LOOKS], ["palette", PALETTES], ["header", HEADERS], ["footer", FOOTERS], ["background", BACKGROUNDS], ["motion", MOTIONS]] as const) if (!Object.hasOwn(all, config[name])) out.push(error(`${name}.unknown`, `There is no ${name} called "${config[name]}".`, `See what there is: vbs set ${name}`, { where: "vbs.json", run: `vbs set ${name} ${Object.keys(all)[0]}` }));
+  if (config.accent !== null) attempt(() => { out.push(...accentFor(config.accent!, colorsOf(config.palette).ground).problems); });
+  const sending = sendingOf(config, p.brand);
+  if (!sending.ready && p.pages.some((x) => x.sections.some((s) => s.section === "message" || heroOf(s.design ?? "").extra === "form"))) out.push(error("forms.nowhere", "There is a form, but what people send would go nowhere.", missingForForms(sending.to), { where: "vbs.json", run: "vbs set forms" }));
+  const waiting = Map.groupBy(missingPictures(p), (x) => `${x.page}/${x.section}`);
+  for (const all of waiting.values()) { const x = all[0]!; out.push(warning("image.place", all.length === 1 ? `A picture is missing: ${x.says}.` : `${all.length} pictures are missing in "${x.section}" on the page "${x.page}".`, `Artwork is shown there now. Easiest: run "vbs dev" and press "Add a picture" right on the page.${all.length > 1 ? ` Places: ${all.map((y) => y.at).join(", ")}.` : ""}`, { where: `src/data/${x.page}/${x.section}.json`, run: `vbs image photo.jpg --at ${x.at}` })); }
   if (!p.has("src/assets/brand/logo.png")) out.push(warning("logo.none", "There is no logo yet. The first letter of the name is used.", "Ask the user for their logo. Any picture format works.", { run: "vbs logo <file>" }));
   for (const file of Object.keys(p.made)) if (p.isEdited(file)) out.push(warning("file.edited", `${file} was changed by hand. The framework no longer updates it.`, `Keep your version with "vbs own ${file}", or take the framework's version back.`, { where: file, run: `vbs reset ${file}` }));
   out.push(...seoProblems(p.brand, p.pages, config.url));

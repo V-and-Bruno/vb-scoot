@@ -91,8 +91,8 @@ test("a model works through MCP, and only inside the project", async (t) => {
   assert.match((await use("scoot_move", { to: "look" })).content[0].text, /The look/);
   const wrong = await use("scoot_answer", { answer: "purple rain" });
   assert.equal(wrong.isError, true);
-  assert.match((await use("scoot_answer", { answer: "night" })).content[0].text, /^OK/);
-  assert.equal(p.config.look, "night");
+  assert.match((await use("scoot_answer", { answer: "round" })).content[0].text, /^OK/);
+  assert.equal(p.config.look, "round");
   assert.match((await use("scoot_docs", { item: "hero" })).content[0].text, /hero/);
   for (const path of ["../../secret.png", ".dev.vars", "C:/Windows/win.ini", "/etc/passwd"]) assert.equal((await use("scoot_image", { file: path, alt: "Something" })).isError, true, path);
   assert.equal((await call("nothing/here")).error.code, -32601);

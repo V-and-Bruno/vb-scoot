@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 V and Bruno LLC
+
+import { BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Mood, type Send } from "../catalog/index.ts";
+import { accentFor, hex, rgb } from "./color.ts";
+import { ScootError, choose, tell } from "./errors.ts";
+import { webFiles } from "./new.ts";
+import type { Project } from "./project.ts";
+import type { Config } from "./spec.ts";
+
+// Every setting of a site, with what it does, what it can be, and what it is now. `vbs set` shows all of it.
+
+interface Setting { says: string; now: (c: Config) => string; options?: () => Record<string, string>; example?: string; set: (p: Project, value: string) => string | void }
+const from = (key: "look" | "header" | "footer" | "background" | "motion", says: string, all: Record<string, unknown>): Setting => ({
+  says, now: (c) => c[key], options: () => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, typeof v === "string" ? v : (v as { says: string }).says])), set: (p, value) => p.setConfig({ [key]: choose(value, Object.keys(all), key) }),
+});
+export const SETTINGS: Record<string, Setting> = {
+  palette: { says: "the colours", now: (c) => c.palette, options: () => Object.fromEntries((Object.keys(MOODS) as Mood[]).flatMap((m) => palettesOf(m).map((n) => [n, `${m}: ${PALETTES[n].says}`]))), set: (p, v) => p.setConfig({ palette: choose(v, PALETTE_NAMES, "palette"), accent: null }) },
+  accent: { says: "the exact colour of the brand, in place of the main colour of the palette", now: (c) => c.accent ?? "none", example: "#1f5fd6, or none", set: (p, v) => {
+    if (v === "none") return p.setConfig({ accent: null });
+    const { accent, problems } = accentFor(hex(rgb(v)), PALETTES[p.config.palette as keyof typeof PALETTES].ground);
+    p.setConfig({ accent });
+    return problems.map(tell).join("\n\n") || undefined;
+  } },
+  look: from("look", "the fonts and the corners", LOOKS),
+  header: from("header", "the bar at the top", HEADERS),
+  footer: from("footer", "the end of every page", FOOTERS),
+  background: from("background", "what moves softly behind the big words", BACKGROUNDS),
+  motion: from("motion", "how things appear", MOTIONS),
+  forms: { says: "where ready-made forms are sent", now: (c) => c.forms === null ? "decided by itself" : c.forms.to, options: () => SENDS, example: "whatsapp +971501234567, web3forms <key>, other https://formspree.io/f/abc, database", set: (p, v) => setForms(p, v) },
+  url: { says: "the address of the real site", now: (c) => c.url ?? "none yet", example: "https://my-site.com", set: (p, v) => { if (!/^https:\/\/[\w-]+(\.[\w-]+)+\/?$/.test(v)) throw new ScootError("url.form", `${JSON.stringify(v)} is not the address of a site.`, "Write it like https://my-site.com"); p.setConfig({ url: v.replace(/\/$/, "") }); } },
+  stage: { says: "development while you work, production for the real site", now: (c) => c.stage, options: () => ({ development: "for working on it", production: "for the real site" }), set: (p, v) => p.setConfig({ stage: choose(v, ["development", "production"] as const, "stage") }) },
+  gtm: { says: "Google Tag Manager, to count visits and clicks", now: (c) => c.gtm ?? "none", example: "GTM-ABC1234, or none", set: (p, v) => { if (v !== "none" && !/^GTM-[A-Z0-9]{4,12}$/.test(v)) throw new ScootError("gtm.form", `${JSON.stringify(v)} is not a Google Tag Manager ID.`, "It looks like GTM-ABC1234. Find it at the top right in Tag Manager."); p.setConfig({ gtm: v === "none" ? null : v }); } },
+  mode: { says: "the kind of site", now: (c) => c.mode, options: () => ({ static: "pages only", web: "also keeps records and lets people sign in" }), set: (p, v) => { const mode = choose(v, ["blank", "static", "web"] as const, "kind of site"); p.setConfig({ mode }); if (mode === "web") webFiles(p); } },
+  layers: { says: "who can sign in: 2 is only the owner, 3 is also employees", now: (c) => String(c.layers), options: () => ({ 2: "the owner", 3: "the owner and employees" }), set: (p, v) => p.setConfig({ layers: Number(choose(v, ["2", "3"] as const, "choice")) as 2 | 3 }) },
+  auth: { says: "how signing in works", now: (c) => c.auth, options: () => ({ "better-auth": "sessions in the database", jwt: "a signed token" }), set: (p, v) => p.setConfig({ auth: choose(v, ["better-auth", "jwt"] as const, "way to sign in") }) },
+  hash: { says: "how passwords are stored", now: (c) => c.hash, options: () => ({ scrypt: "about 90 ms for each sign-in", argon2id: "about 155 ms for each sign-in" }), set: (p, v) => { p.setConfig({ hash: choose(v, ["scrypt", "argon2id"] as const, "way to hash") }); return "Saved. Old passwords keep working."; } },
+};
+
+function setForms(p: Project, given: string): string {
+  const [word = "", ...rest] = given.trim().split(/\s+/);
+  const to = choose(word, Object.keys(SENDS) as Send[], "place");
+  const value = rest.join(" ") || null;
+  if (to === "database" && p.config.mode !== "web") throw new ScootError("forms.database", "This site has no database.", "Send forms to WhatsApp or a form service, or make it a web app.", { run: "vbs set mode web" });
+  if (to === "whatsapp" && value !== null && !/^\+?[\d ()-]{8,20}$/.test(value)) throw new ScootError("forms.number", `${JSON.stringify(value)} is not a phone number.`, "Write it with the country code, such as +971501234567.");
+  if (to === "web3forms" && value !== null && !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value)) throw new ScootError("forms.key", "This is not a Web3Forms key.", "Get a free one at https://web3forms.com with your email. It looks like 1a2b3c4d-….");
+  if (to === "other" && value !== null && !/^https:\/\/[\w-]+(?:\.[\w-]+)+\/[\w\-./?=&]*$/.test(value)) throw new ScootError("forms.url", `${JSON.stringify(value)} is not the address of a form.`, "Copy it from your form service. It starts with https://");
+  p.setConfig({ forms: { to, value } });
+  if (sendingOf(p.config, p.brand).ready) return `Saved. Forms now go here: ${SENDS[to]}.`;
+  return `Saved, but forms cannot be sent yet.\n${missingForForms(to)}`;
+}
+/** What a person must still do before forms work. */
+export const missingForForms = (to: Send): string => ({
+  whatsapp: "Add the WhatsApp number with its country code: vbs set forms whatsapp +971501234567",
+  web3forms: "Get a free key at https://web3forms.com (it is made to be public), then: vbs set forms web3forms <key>",
+  other: "Copy the address of your form from the service, then: vbs set forms other https://…",
+  database: "Make it a web app: vbs set mode web",
+})[to];
+
+/** Change one setting. @returns what to tell the user */
+export function setting(p: Project, name: string, value: string): string {
+  if (name.startsWith("public:") || name.startsWith("employees:")) {
+    const [who = "", table = ""] = name.split(":");
+    const spec = p.table(table);
+    if (spec === undefined) throw new ScootError("table.none", `There is no table "${table}".`, `Use one of: ${p.tables.map((t) => t.name).join(", ") || "none yet"}.`);
+    p.save(`context/db/${table}.json`, { ...spec, [who]: choose(value, who === "public" ? ["nothing", "read", "add"] : ["nothing", "read", "edit"], "choice") });
+    return who === "public" && value === "read" ? `Everyone on the internet can now read all of "${table}".` : "Saved.";
+  }
+  if (name.startsWith("hero:")) { setHero(p, name.slice(5), value); return "Saved."; }
+  return SETTINGS[choose(name, Object.keys(SETTINGS), "setting")]!.set(p, value) ?? "Saved.";
+}
+export function setHero(p: Project, page: string, design: string): void {
+  const spec = p.page(page);
+  const hero = spec?.sections.find((s) => s.section === "hero");
+  if (spec === undefined || hero === undefined) throw new ScootError("hero.none", `The page "${page}" has no hero.`, "Choose its sections first.", { run: `vbs go page:${page}` });
+  const name = choose(design, HERO_NAMES, "design");
+  p.savePage({ ...spec, sections: spec.sections.map((s) => (s === hero ? { ...s, design: name } : s)) });
+  const content = p.content(page, hero.id);
+  if (content !== null) p.save(`src/data/${page}/${hero.id}.json`, { ...content, style: name });
+}
+
+const pad = (text: string, to: number): string => text.padEnd(to);
+/** `vbs set` alone: every setting, what it is now, and how to change it. */
+export function settingsHelp(p: Project): string {
+  const rows = Object.entries(SETTINGS).map(([k, s]) => `  ${pad(k, 12)}${pad(s.now(p.config).slice(0, 22), 24)}${s.says}`);
+  return `SETTINGS\n\n  ${pad("name", 12)}${pad("now", 24)}what it does\n${rows.join("\n")}\n\nChange one:              vbs set palette ocean\nSee what one can be:     vbs set palette\nTry them while looking:  vbs dev, then the scooter at the bottom right\nPut the site online:     vbs docs publish`;
+}
+/** `vbs set palette` without a value: everything it can be. */
+export function settingHelp(p: Project, name: string): string {
+  if (name === "hero" || name.startsWith("hero:")) return `The designs for the top of a page:\n\n${HERO_NAMES.map((n) => `  ${pad(n, 12)}${HEROES[n].says}`).join("\n")}\n\nChange it: vbs set hero:home ${HERO_NAMES[0]}`;
+  const key = choose(name, Object.keys(SETTINGS), "setting");
+  const s = SETTINGS[key]!, options = s.options?.();
+  return `${key}: ${s.says}\nNow: ${s.now(p.config)}\n${options === undefined ? "" : `\n${Object.entries(options).map(([k, v]) => `  ${pad(k, 14)}${v}`).join("\n")}\n`}\nChange it: vbs set ${key} ${s.example ?? Object.keys(options ?? {})[0]}`;
+}

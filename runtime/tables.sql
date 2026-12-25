@@ -7,3 +7,5 @@ CREATE TABLE verification (id TEXT PRIMARY KEY, identifier TEXT NOT NULL, value 
 CREATE TABLE vbs_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE vbs_hits (key TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX vbs_hits_key ON vbs_hits (key, at);
+CREATE TABLE vbs_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, form TEXT NOT NULL, page TEXT NOT NULL, content TEXT NOT NULL, at INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX vbs_messages_at ON vbs_messages (at);

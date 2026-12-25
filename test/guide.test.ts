@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { accentFor, contrast, isNeon, readable, textOn } from "../src/color.ts";
-import { Guide } from "../src/guide.ts";
+import { checkFacts, counts, Guide, ownPrices } from "../src/guide.ts";
 import { chunks, ITEMS, manual, tokens, wholeManual } from "../src/manual.ts";
 import { newProject } from "../src/new.ts";
 import { readAnswer } from "../src/schema.ts";
@@ -18,9 +18,9 @@ test("answers are read the way small models write them", () => {
 });
 
 test("a choice can be a number, a name or a sentence", (t) => {
-  for (const [answer, look] of [["2", "warm"], ["2. warm", "warm"], ["I choose bold", "bold"], ['{"choice": 4}', "night"], ["Elegant", "elegant"]] as const) {
+  for (const [answer, look] of [["2", "warm"], ["2. warm", "warm"], ["I choose bold", "bold"], ['{"choice": 4}', "tech"], ["Elegant", "elegant"]] as const) {
     const g = new Guide(newProject(place(t), "static", false));
-    must(g, NOTES); must(g, { name: "Blue Shelf", tagline: "Books", description: "A library in Ajman." }); must(g, answer);
+    must(g, NOTES); must(g, { name: "Blue Shelf", tagline: "Books", description: "A library in Ajman." }); must(g, "warm"); must(g, "1"); must(g, answer);
     assert.equal(g.p.config.look, look);
   }
 });
@@ -71,7 +71,7 @@ test("a wrong answer changes nothing", (t) => {
 test("back, forward and jumping", (t) => {
   const { g } = library(place(t));
   g.go("look");
-  assert.match(g.go("back"), /The name and the basics/);
+  assert.match(g.go("back"), /The colours/);
   assert.match(g.go("forward"), /The look/);
   assert.match(g.go("7"), /STEP 7 of/);
   assert.throws(() => g.go("section:home/heroo"), /There is no step/);
@@ -157,4 +157,35 @@ test("a page for sending something always gets a form", (t) => {
   g.go("section:enquiry/form");
   must(g, { title: "Ask us", table: "enquiries", columns: ["payment_status", "name"], button: "Send", thanks: "Thank you." });
   assert.deepEqual(p.content("enquiry", "form")!["columns"], ["name", "phone"], "nobody outside knows the payment status");
+});
+
+test("numbers to be proud of are asked for only when the user gave some", () => {
+  assert.equal(counts("Members aged 20 to 45. Phone +971 50 123 4567, a month costs AED 250, a visit 40 AED. Open 6 am to 11 pm since 2015."), 0);
+  assert.equal(counts("We have 300 members, 12 coaches and 4 halls."), 3);
+});
+
+test("a promise the user never made is not made for them", () => {
+  for (const x of ["Unlimited visits", "No commitment", "Free trial for all", "Cancel anytime"]) assert.throws(() => checkFacts("A gym in Ajman.", "pricing", { title: x }, "pricing"), /not something the user told us/, x);
+  assert.doesNotThrow(() => checkFacts("A gym with unlimited visits.", "pricing", { title: "Unlimited visits" }, "pricing"));
+});
+
+test("a price stays with what the user named", () => {
+  const content = { groups: [{ name: "All", items: [{ name: "Single visit", price: "AED 40" }, { name: "Boxing", price: "AED 40" }, { name: "Mobility" }] }] };
+  assert.match(ownPrices("A month costs AED 250, a single visit AED 40. Classes: boxing, mobility.", content)[0]!, /no price for Boxing,/);
+  assert.deepEqual(content.groups[0]!.items.map((x) => x.price), ["AED 40", undefined, undefined]);
+});
+
+test("what the notes settle is not asked, and nothing is said twice on a page", (t) => {
+  const g = new Guide(newProject(place(t), "static", false));
+  must(g, "Our shop is Blue Shelf. People write to us on WhatsApp. Phone +971 50 123 4567, email hi@blueshelf.ae.");
+  must(g, { name: "Blue Shelf", tagline: "Books", description: "A shop with books for everyone." });
+  assert.equal(g.p.brand.phone, "+971 50 123 4567"); assert.equal(g.p.brand.email, "hi@blueshelf.ae");
+  assert.ok(!g.steps.some((s) => s.id === "forms"));
+  for (const a of ["1", "1", "1", "1", "1", "1", "1", "done"]) must(g, a);
+  must(g, { pages: [{ name: "home", title: "Blue Shelf shop", description: "A friendly shop with books for everyone, where you can always ask us for more." }] });
+  must(g, "hero, features, hero, cta, cta");
+  assert.deepEqual(g.p.page("home")!.sections.map((s) => s.id), ["hero", "features", "cta"]);
+  must(g, "center");
+  must(g, { title: "Books for you", text: "Come in and take a story home.", action: { label: "Ask us", to: "tel:+971501234567" } });
+  assert.match(JSON.stringify(g.answer(JSON.stringify({ title: "Books for you!", items: [{ icon: "book", title: "Many", text: "So many books." }, { icon: "heart", title: "Kind", text: "Kind people." }, { icon: "star", title: "Near", text: "Close to you." }] }))), /already has the title/);
 });

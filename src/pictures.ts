@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 V and Bruno LLC
+
+import { heroOf } from "../catalog/index.ts";
+import { ScootError, choose } from "./errors.ts";
+import type { Project } from "./project.ts";
+import { isObject, type Json } from "./schema.ts";
+import { label } from "./spec.ts";
+
+/** A place on a page that could show a picture and does not. `at` is what `vbs image … --at` takes. */
+export interface Place { at: string; page: string; section: string; field: string; says: string }
+const NTH = ["the picture", "the second picture", "the third picture"];
+
+/** The picture fields of one section, by its design: "image", "image2", "items.0.image". */
+function fieldsOf(kind: string, content: Json, design: string | undefined): { field: string; says: string }[] {
+  if (kind === "hero") {
+    const h = heroOf(String(content["style"] ?? design ?? ""));
+    if (h.media === undefined && h.photo === undefined) return [];
+    return NTH.slice(0, h.media === "trio" || h.media === "strip" ? 3 : 1).map((says, i) => ({ field: i === 0 ? "image" : `image${i + 1}`, says }));
+  }
+  if (kind === "split") return [{ field: "image", says: NTH[0]! }];
+  if (kind === "team" && Array.isArray(content["items"])) return content["items"].map((x, i) => ({ field: `items.${i}.image`, says: `the photo of ${isObject(x) ? String(x["name"]) : `person ${i + 1}`}` }));
+  return [];
+}
+const read = (content: Json, field: string): unknown => field.split(".").reduce<unknown>((v, k) => (Array.isArray(v) ? v[Number(k)] : isObject(v) ? v[k] : undefined), content);
+
+export function pictureFields(p: Project): (Place & { filled: boolean })[] {
+  return p.pages.flatMap((page) => page.sections.flatMap((s) => {
+    const content = p.content(page.name, s.id);
+    if (content === null) return [];
+    return fieldsOf(s.section, content, s.design).map(({ field, says }) => ({ at: `${page.name}/${s.id}${field === "image" ? "" : `/${field}`}`, page: page.name, section: s.id, field, says: `${says} in "${label(s.id.replaceAll("-", "_"))}" on the page "${page.name}"`, filled: read(content, field) !== undefined }));
+  }));
+}
+export const missingPictures = (p: Project): Place[] => pictureFields(p).filter((x) => !x.filled);
+
+/** Put a picture that is already in the project in its place. */
+export function putPicture(p: Project, at: string, name: string): string {
+  const all = pictureFields(p);
+  if (all.length === 0) throw new ScootError("place.none", "No section of this site shows a picture.", "Choose a design with a picture first.", { run: "vbs set hero" });
+  const goal = all.find((x) => x.at === choose(at.trim(), all.map((y) => y.at), "place"))!;
+  const content = structuredClone(p.content(goal.page, goal.section)!);
+  const keys = goal.field.split("."), last = keys.pop()!;
+  (keys.reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], content) as Json)[last] = name;
+  p.save(`src/data/${goal.page}/${goal.section}.json`, content);
+  return goal.says;
+}

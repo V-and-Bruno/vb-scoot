@@ -1,6 +1,6 @@
 ---
 import Band from "@/views/components/base/Band.vbh";
 import Picture from "@/views/components/base/Picture.vbh";
-const { id, title, items, top } = props;
+const { id, title, items, top, turn } = props;
 ---
-<Band id={id} title={title} top={top}><ul class="grid grid-cols-2 gap-4 md:grid-cols-3">{items.map((item, i) => <li key={i} data-reveal><Picture image={item.image} class="aspect-square" sizes="(min-width: 768px) 33vw, 50vw" /></li>)}</ul></Band>
+<Band id={id} title={title} top={top} turn={turn}><ul class="grid grid-cols-2 gap-4 md:grid-cols-3">{items.map((item, i) => <li key={i} data-reveal><Picture image={item.image} class="aspect-square" sizes="(min-width: 768px) 33vw, 50vw" /></li>)}</ul></Band>

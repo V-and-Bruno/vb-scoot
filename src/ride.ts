@@ -43,6 +43,7 @@ export async function rideAlong(guide: Guide, ride: Ride, tries: number, tellSte
     const step = guide.current;
     if (step === null) return { stuck: null, steps, retries };
     if (step.id === "about") throw new ScootError("ride.about", "First say what the site is for.", "Answer the first question yourself.", { run: "vbs next" });
+    if (step.id === "pictures") { guide.answer("done"); continue; }
     if (step.id === "logo") { guide.answer("none"); continue; }
     const question: Message[] = [{ role: "system", content: SYSTEM }, { role: "user", content: guide.next().replace(/\n\nSend it with: vbs answer[\s\S]*$/, "") }];
     let messages = question;

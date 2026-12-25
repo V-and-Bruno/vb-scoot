@@ -1,6 +1,6 @@
 ---
 import { Button } from "@/views/components/ui/button";
 // A link that looks like a button. Its click is reported under the name in data-event.
-const { link, variant = "default" } = props;
+const { link, variant = "default", arrow = variant === "default" } = props;
 ---
-{link && <Button asChild size="lg" variant={variant}><a href={link.to} data-event={link.event}>{link.label}</a></Button>}
+{link && <Button asChild size="lg" variant={variant} class="group/go h-12 px-6 text-base"><a href={link.to} data-event={link.event}>{link.label}{arrow && <span aria-hidden="true" class="transition-transform group-hover/go:translate-x-1">→</span>}</a></Button>}

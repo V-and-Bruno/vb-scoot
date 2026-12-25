@@ -1,0 +1,13 @@
+---
+// Artwork in the colours of the site, for places where there is no picture yet. The same name always gives the same artwork.
+const { seed = 1, class: extra = "" } = props;
+let state = seed * 2654435761 % 4294967296 || 7;
+const next = (n) => { state = (state * 1664525 + 1013904223) % 4294967296; return Math.floor((state / 4294967296) * n); };
+const colors = ["var(--primary)", "var(--second)", "var(--deep)", "color-mix(in oklab, var(--primary) 45%, var(--card))", "color-mix(in oklab, var(--second) 45%, var(--card))"];
+const tiles = Array.from({ length: 16 }, (_, i) => ({ x: (i % 4) * 100, y: Math.floor(i / 4) * 100, ground: next(3), color: colors[next(5)], shape: next(6), turn: next(4) * 90 }));
+const forms = ["M0 0H100A100 100 0 0 1 0 100Z", "M0 50A50 50 0 0 1 100 50V100H0Z", "M50 0A50 50 0 1 1 50 100A50 50 0 1 1 50 0Z", "M0 0H100V100Z", "M0 0A100 100 0 0 1 100 100H50A50 50 0 0 0 0 50Z", "M0 0H50V50H100V100H50V50H0Z"];
+---
+<svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true" class={`size-full ${extra}`}>
+  <rect width="400" height="400" fill="color-mix(in oklab, var(--primary) 12%, var(--card))" />
+  {tiles.map((t, i) => <g key={i} transform={`translate(${t.x} ${t.y})`}>{t.ground === 0 && <rect width="100.5" height="100.5" fill="color-mix(in oklab, var(--second) 18%, var(--card))" />}<path d={forms[t.shape]} fill={t.color} transform={`rotate(${t.turn} 50 50)`} /></g>)}
+</svg>

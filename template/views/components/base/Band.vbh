@@ -1,11 +1,14 @@
 ---
 // One section of a page. All spacing between sections is decided here and nowhere else.
-const { id, title, text, tone = "plain", center = false, children, top = false } = props;
+// Every second section stands on a soft ground, so a page has a rhythm. `tone` can be plain, soft, deep or main.
+const { id, title, text, turn = 0, tone = turn % 2 === 1 ? "soft" : "plain", center = false, children, top = false } = props;
+const grounds = { plain: "", soft: "bg-muted", deep: "on-deep", main: "on-main" };
 ---
-<section id={id} data-section={id} class={`px-4 py-16 md:px-8 md:py-24 ${tone === "soft" ? "bg-muted" : ""}`}>
+<section id={id} data-section={id} class={`relative isolate overflow-hidden px-4 py-16 md:px-8 md:py-24 ${grounds[tone]}`}>
   <div class="mx-auto max-w-6xl">
     {title && (
-      <header data-reveal class={`mb-8 max-w-2xl ${center ? "mx-auto text-center" : ""}`}>
+      <header data-reveal class={`mb-8 max-w-2xl md:mb-16 ${center ? "mx-auto text-center" : ""}`}>
+        <span class={`mb-4 block h-1 w-8 rounded-full bg-second ${center ? "mx-auto" : ""}`} aria-hidden="true"></span>
         {top ? <h1 class="text-h1">{title}</h1> : <h2 class="text-h2">{title}</h2>}
         {text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}
       </header>

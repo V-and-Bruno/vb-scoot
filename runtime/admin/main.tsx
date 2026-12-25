@@ -2,7 +2,7 @@
 // Copyright 2026 V and Bruno LLC
 import { useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { BookOpen, Database, ExternalLink, House, LogOut, PanelsTopLeft, Route as RouteIcon, Users } from "lucide-react";
+import { BookOpen, Database, ExternalLink, House, LogOut, Mail, PanelsTopLeft, Route as RouteIcon, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/views/components/ui/alert";
 import { Button } from "@/views/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/views/components/ui/card";
@@ -16,9 +16,10 @@ import { Field, Head, Refusal, Show } from "./parts";
 import { Records } from "./records";
 import { People } from "./people";
 import { PageEditor } from "./editor";
+import { Messages } from "./messages";
 import { Rules } from "./rules";
 
-export interface Me { person: { id: string; name: string; email: string; role: "admin" | "employee"; mustChange: boolean } | null; site: string; stage: string; layers: 2 | 3; logo: { src: string } | null }
+export interface Me { person: { id: string; name: string; email: string; role: "admin" | "employee"; mustChange: boolean } | null; site: string; stage: string; messages: boolean; layers: 2 | 3; logo: { src: string } | null }
 export interface Overview { tables: (TableSpec & { total: number; edit: boolean })[]; pages: { name: string; title: string; path: string; access: string }[] }
 
 function Door({ me, title, text, children }: { me: Me; title: string; text: string; children: ReactNode }) {
@@ -73,13 +74,13 @@ function Panel({ me, changed }: { me: Me; changed: () => void }) {
   const editing = area === "pages" && name !== "";
   return <SidebarProvider><Sidebar><SidebarHeader className="p-4 font-semibold">{me.site}</SidebarHeader>
     <SidebarContent>
-      <SidebarGroup><SidebarGroupContent><SidebarMenu><Item to="/admin" icon={House}>Start</Item></SidebarMenu></SidebarGroupContent></SidebarGroup>
+      <SidebarGroup><SidebarGroupContent><SidebarMenu><Item to="/admin" icon={House}>Start</Item>{me.messages && <Item to="/admin/messages" icon={Mail}>Messages</Item>}</SidebarMenu></SidebarGroupContent></SidebarGroup>
       {overview.is === "ready" && overview.data.tables.length > 0 && <SidebarGroup><SidebarGroupLabel>Records</SidebarGroupLabel><SidebarGroupContent><SidebarMenu>{overview.data.tables.map((t) => <Item key={t.name} to={`/admin/records/${t.name}`} icon={Database}>{label(t.name)}</Item>)}</SidebarMenu></SidebarGroupContent></SidebarGroup>}
       <SidebarGroup><SidebarGroupLabel>Site</SidebarGroupLabel><SidebarGroupContent><SidebarMenu>{admin && <><Item to="/admin/pages" icon={PanelsTopLeft}>Pages</Item><Item to="/admin/people" icon={Users}>People</Item><Item to="/admin/rules" icon={RouteIcon}>Rules</Item></>}<Item to="/admin/docs" icon={BookOpen}>How it works</Item></SidebarMenu></SidebarGroupContent></SidebarGroup>
     </SidebarContent>
     <SidebarFooter><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild><a href="/" target="_blank" rel="noreferrer"><ExternalLink /><span>Open the site</span></a></SidebarMenuButton></SidebarMenuItem><SidebarMenuItem><SidebarMenuButton onClick={async () => { await call("/admin/api/logout", "POST", {}); go("/admin"); changed(); }}><LogOut /><span>Sign out</span></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarFooter>
   </Sidebar><SidebarInset className="min-w-0"><div className="border-b p-2 md:hidden"><SidebarTrigger /></div><div className={editing ? "" : "mx-auto w-full max-w-6xl p-4 md:p-8"}>
-    {area === "docs" ? <Docs /> : area === "people" && admin ? <People me={me} /> : area === "rules" && admin ? <Rules /> : <Show state={overview} again={again}>{(data) => {
+    {area === "docs" ? <Docs /> : area === "messages" ? <Messages admin={admin} /> : area === "people" && admin ? <People me={me} /> : area === "rules" && admin ? <Rules /> : <Show state={overview} again={again}>{(data) => {
       const table = data.tables.find((t) => t.name === name);
       if (area === "records" && table !== undefined) return <Records key={name} table={table} tables={data.tables} changed={again} />;
       if (area === "pages" && admin) return name === "" ? <Pages data={data} /> : <PageEditor key={name} name={name} />;

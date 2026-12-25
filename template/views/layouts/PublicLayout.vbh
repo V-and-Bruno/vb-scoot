@@ -1,18 +1,12 @@
 ---
 import Base from "@/views/layouts/Base.vbh";
-import Action from "@/views/components/base/Action.vbh";
+import Header from "@/views/components/site/Header.vbh";
+import Footer from "@/views/components/site/Footer.vbh";
 // brand="only" shows just the logo: for pages with a single goal.
 const { page, brand = "full", children } = props;
-const { site } = page;
 ---
 <Base page={page}>
-  <header class="sticky top-0 z-20 border-b bg-background">
-    <div class="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 md:px-8">
-      <a href="/" class="flex items-center gap-2 font-semibold">{site.logo && <img src={site.logo.src} width={site.logo.width} height={site.logo.height} alt="" class="h-8 w-auto" />}<span>{site.name}</span></a>
-      {brand !== "only" && site.menu.length > 1 && <details class="relative md:hidden" data-menu><summary class="cursor-pointer list-none rounded-md border px-4 py-2">Menu</summary><nav class="absolute right-0 mt-2 grid min-w-48 gap-1 rounded-md border bg-popover p-2 shadow-md">{site.menu.map((item) => <a key={item.to} href={item.to} class="rounded-md px-4 py-2 hover:bg-muted" aria-current={item.to === page.path ? "page" : undefined}>{item.label}</a>)}</nav></details>}
-      {brand !== "only" && site.menu.length > 1 && <nav class="hidden items-center gap-6 md:flex">{site.menu.map((item) => <a key={item.to} href={item.to} class="hover:underline aria-[current]:font-semibold" aria-current={item.to === page.path ? "page" : undefined}>{item.label}</a>)}</nav>}
-    </div>
-  </header>
+  <Header page={page} brand={brand} />
   <main id="main">{children}</main>
-  <footer class="border-t px-4 py-8 text-small text-muted-foreground md:px-8"><div class="mx-auto flex max-w-6xl flex-wrap justify-between gap-4"><span>{site.name}{site.tagline && `: ${site.tagline}`}</span>{site.email && <a class="underline underline-offset-4" href={`mailto:${site.email}`} data-event="click_footer_email">{site.email}</a>}</div></footer>
+  <Footer page={page} brand={brand} />
 </Base>

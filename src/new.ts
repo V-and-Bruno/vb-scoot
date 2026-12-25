@@ -47,7 +47,7 @@ export function newProject(folder: string, mode: Config["mode"], git = true): Pr
   cpSync(join(HOME, "template/views"), join(root, "src/views"), { recursive: true });
   cpSync(join(HOME, "template/ui"), join(root, "src/views/components/ui"), { recursive: true });
   cpSync(join(HOME, "template/hooks"), join(root, "src/helpers/hooks"), { recursive: true });
-  p.write("src/views/styles/custom.css", "/* Your own styles. Try the settings first: vbs set look, vbs set motion, vbs set accent. */\n");
+  p.write("src/views/styles/custom.css", "/* Your own styles. Try the settings first: vbs set */\n");
   p.save("src/data/images.json", {});
   p.save("src/data/events.json", {});
   mkdirSync(join(root, "public"), { recursive: true });
@@ -69,5 +69,6 @@ Do not write code here. Answer small questions and the framework writes the code
 3. Repeat until it says the site is ready.
 
 Lost? \`vbs where\`. Wrong turn? \`vbs back\`. Need help with one thing? \`vbs docs <thing>\`.
+Settings such as colours, fonts and headers: \`vbs set\`. Put the site online: \`vbs docs publish\`.
 Never read or print .dev.vars. Never invent facts about the user's business: ask the user.
 `;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
+import type { FormsTo } from "../catalog/forms.ts";
+
 // What a table, a page and the settings look like. Shared by the command line and the running app.
 
 export type Layer = "guest" | "employee" | "admin";
@@ -21,12 +23,15 @@ export interface TableSpec {
   /** what employees may do */
   employees: "nothing" | "read" | "edit";
 }
-export interface PageSpec { name: string; path: string; title: string; description: string; access: Layer; menu: string | null; brandOnly: boolean; sections: { id: string; section: string }[] }
+export interface PageSpec { name: string; path: string; title: string; description: string; access: Layer; menu: string | null; brandOnly: boolean; sections: { id: string; section: string; /** the design of a hero */ design?: string }[] }
 export interface Config {
   mode: "blank" | "static" | "web";
   stage: "development" | "production";
   url: string | null;
-  look: string; motion: string; accent: string;
+  look: string; palette: string; header: string; footer: string; background: string; motion: string;
+  /** the exact colour of the brand, when there is one; else the palette decides */
+  accent: string | null;
+  forms: FormsTo | null;
   gtm: string | null;
   layers: 2 | 3;
   auth: "better-auth" | "jwt";

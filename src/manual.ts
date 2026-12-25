@@ -1,18 +1,32 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { LOOKS, MOTIONS, SECTIONS, SECTION_NAMES, kindOf } from "../catalog/index.ts";
+import { BACKGROUNDS, FOOTERS, FORMS, HEADERS, HERO_NAMES, HEROES, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SECTIONS, SECTION_NAMES, SENDS, kindOf } from "../catalog/index.ts";
 import { ScootError, closest } from "./errors.ts";
 import { describe } from "./schema.ts";
 import { FIELD_TYPES } from "./spec.ts";
 
 // Help, one thing at a time. A model reads 100 to 300 tokens instead of a book.
 
+/** From this computer to the internet. Shown by `vbs docs publish`, the scooter menu, the panel and the README. */
+export const PUBLISH: [string, string][] = [
+  ["1. Make a free account at https://dash.cloudflare.com/sign-up", ""],
+  ["2. Let this computer use that account. A page opens; press Allow.", "npx wrangler login"],
+  ["3. Say that this is the real site now.", "vbs set stage production"],
+  ["4. See if anything is missing. Do what it says.", "vbs doctor"],
+  ["5. Put it online. At the end it shows the address of your site.", "vbs deploy"],
+  ["6. Tell the site its address, for search engines. Then do step 5 again.", "vbs set url https://my-site.pages.dev"],
+  ["Only for sites with a panel: make your own sign-in.", "vbs admin me@my-site.com"],
+  ["Your own domain: in Cloudflare open Workers & Pages, your site, then Custom domains.", ""],
+  ["Changed something later? Step 5 again is all it takes.", ""],
+];
+const listed = (all: Record<string, string | { says: string }>): string => Object.entries(all).map(([k, v]) => `- ${k}: ${typeof v === "string" ? v : v.says}`).join("\n");
+
 const COMMANDS: Record<string, string> = {
   "new <folder> --mode static|web": "make a project", next: "show the question to answer now", "answer '<text>'": "answer it; --file <path> for a long answer",
   "back, forward, go <step>": "move between the questions", where: "all steps, and which are done", "say '<facts>'": "save something the user told you",
-  "image <file> --alt \"…\"": "add a picture in any format", "logo <file> [--icon <file>]": "add the logo and make every icon",
-  "set <name> <value>": "look, motion, accent, url, gtm, stage, auth, hash, layers, mode, or public:<table>", "secret set|make|list": "keep keys and passwords; values are never shown",
+  "image <file> --alt \"…\"": "add a picture in any format; a folder adds all of them", "image <file> --at home/hero": "add a picture and put it in its place", pictures: "every place that still waits for a picture", "logo <file> [--icon <file>]": "add the logo and make every icon",
+  "set": "every setting, what it is now, and how to change it", "set <name> [value]": "without a value: everything it can be. Also hero:<page> and public:<table>", "secret set|make|list": "keep keys and passwords; values are never shown",
   build: "build the site into dist/", dev: "look at the site on this computer", doctor: "find every problem and its fix; --prompt writes a question for a stronger model", "fix": "do every repair that is safe to do by itself",
   "history, undo <number>": "see saved states and go back to one", "own <file>, reset <file>": "keep your own version of a file, or take the framework's back", "make skeleton <name>": "a grey stand-in shown while something loads",
   "admin <email>": "make the first admin of the real site", deploy: "put the site on Cloudflare", "ride --model <address>": "let a model on this computer answer every question", mcp: "offer all of this to a model as tools", "docs [thing]": "this help",
@@ -36,16 +50,31 @@ Make the file first: vbs make controller hours`,
   pages: 'Each page has a name, a title (at most 60 characters) and a description (50 to 160). "home" is the first. The panel at /admin already exists.',
   page: "Choose 2 to 7 sections from the numbered list. Start with hero, end with cta or contact. Leave out sections that need facts the user did not give.",
   section: `Fill in the fields exactly as listed. Help for one kind: vbs docs <name>. Kinds: ${SECTION_NAMES.join(", ")}. If it does not fit: vbs answer drop`,
-  look: Object.entries(LOOKS).map(([k, v]) => `- ${k}: ${v.says}`).join("\n"),
-  motion: Object.entries(MOTIONS).map(([k, v]) => `- ${k}: ${v}`).join("\n"),
-  accent: "One main colour, by name or as #rrggbb. Text on it is black or white, whichever reads better. Colours that glow are made calmer, and links are darkened until they read well.",
+  look: listed(LOOKS),
+  palette: `${PALETTE_NAMES.length} palettes in ${Object.keys(MOODS).length} moods. Words can be read on every one.
+${Object.entries(MOODS).map(([m, says]) => `- ${m} (${says}): ${PALETTE_NAMES.filter((n) => PALETTES[n].mood === m).join(", ")}`).join("\n")}
+What one looks like: vbs set palette`,
+  mood: listed(MOODS),
+  header: listed(HEADERS), footer: listed(FOOTERS), background: listed(BACKGROUNDS), motion: listed(MOTIONS),
+  hero: `The top of a page. Change it: vbs set hero:home cinema
+${HERO_NAMES.map((n) => `- ${n}: ${HEROES[n].says}`).join("\n")}`,
+  accent: "The exact colour of the brand, such as #1f5fd6. It takes the place of the main colour of the palette: vbs set accent #1f5fd6. Colours that glow are made calmer, and links are darkened until they read well.",
+  forms: `Ready-made forms, used by the section "message":
+${listed(FORMS)}
+
+Where they go (vbs set forms):
+${listed(SENDS)}`,
+  pictures: "vbs image <folder> adds every picture in a folder. Each file name must say what it shows, such as fresh-bread-on-a-table.jpg.\nvbs pictures shows every place without one. Put one there: vbs image photo.jpg --at home/hero. Or run vbs dev and press \"Add a picture\" on the page.",
+  publish: PUBLISH.map(([a, b]) => `${a}${b === "" ? "" : `
+   ${b}`}`).join("\n"),
+  settings: "vbs set shows every setting and what it is now. vbs set <name> shows what it can be. vbs set <name> <value> changes it. vbs undo takes it back.",
   spacing: "Spaces are fixed: 1 to 8 (4 to 32 pixels) inside a section, 16, 24 and 32 (64, 96 and 128 pixels) between sections. Text sizes are text-h1, text-h2, text-h3, text-lead and text-small.",
   images: "vbs image <file> --alt \"what it shows\". Any format but HEIC. Pictures become WebP in several sizes. Files in public/ are copied as they are.",
   logo: "vbs logo <file>. Any picture format. Empty edges are cut off. A wide logo needs a square mark for the small icon: --icon <file>.",
   seo: "Titles, descriptions, link pictures, sitemap, robots, llms.txt and structured data are made from your answers. Only the address is needed: vbs set url https://my-site.com",
-  analytics: "vbs set gtm GTM-XXXXXXX. Every button and link reports a click under its own name. To choose a name: vbs dev, then \"Name a click\" at the bottom right.",
+  analytics: "vbs set gtm GTM-XXXXXXX. Every button and link reports a click under its own name. To choose a name: vbs dev, then the scooter at the bottom right, then \"Name a click\".",
   secrets: "The user types them: vbs secret set MAIL_KEY. Nobody sees the value again, and a model only ever sees the names.",
-  deploy: "vbs deploy. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. Before the first time, the user signs in with: npx wrangler login",
+  deploy: "vbs deploy. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. All steps from the start: vbs docs publish",
   files: "src/views/pages, sections, layouts and components/<group> hold .vbh files. src/data holds the words. context holds what was answered. Files marked \"Written by VB Scoot\" are written again on every change.",
   vbh: "A .vbh file starts with --- , then imports and values, then --- , then HTML with {values}. It runs on the server or at build time, never in the browser.",
   limits: "Not for bookings, payments or anything where two people must not take the same thing at once. One language per site.",

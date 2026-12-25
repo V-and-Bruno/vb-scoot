@@ -45,8 +45,13 @@
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.32",
     "@expo-google-fonts/inter": "^0.4.3",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "@fontsource-variable/dm-sans": "^6.0.0",
     "@fontsource-variable/fraunces": "^5.2.0",
     "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource-variable/playfair-display": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.2.0",
     "@hono/node-server": "^2.2.0",
     "@noble/hashes": "^2.5.1",
