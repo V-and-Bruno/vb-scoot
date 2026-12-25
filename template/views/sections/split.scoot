@@ -10,7 +10,7 @@ const Title = top ? "h1" : "h2";
 <Band id={id} turn={turn}>
   <div class="grid items-center gap-16 md:grid-cols-2">
     <div data-reveal class={left ? "md:order-2" : ""}>
-      <Title class={top ? "text-h1" : "text-h2"}>{title}</Title>
+      <Title data-title class={top ? "text-h1" : "text-h2"}>{title}</Title>
       {text.split(/\n\s*\n/).map((p, i) => <p key={i} class="mt-4 text-muted-foreground">{p}</p>)}
       {points.length > 0 && <ul class="mt-6 grid gap-3">{points.map((p) => <li key={p} class="flex gap-3"><span class="mt-1 text-link"><Icon name="check" /></span>{p}</li>)}</ul>}
       {action && <div class="mt-8"><Action link={action} /></div>}

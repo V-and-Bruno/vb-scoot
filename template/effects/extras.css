@@ -1,2 +1,27 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Copyright 2026 V and Bruno LLC */
+/* Most extras are added by the script (runtime/effects/extras.ts), so a page without it has nothing that does not work. */
+[data-extra="progress"] { position: fixed; inset: 0 0 auto; z-index: 40; height: 3px; background: var(--primary); transform-origin: 0 50%; scale: 0 1; pointer-events: none; }
+[data-extra="top"] { position: fixed; right: 1rem; bottom: 1rem; z-index: 20; }
+[data-extra="cue"] { position: fixed; left: calc(50% - 1.375rem); bottom: 1rem; z-index: 20; }
+[data-extra="light"] { position: fixed; left: -16rem; top: -16rem; z-index: 40; width: 32rem; height: 32rem; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 12%, transparent), transparent); pointer-events: none; opacity: 0; transition: opacity 400ms ease-out; }
+[data-extra="confetti"] { position: fixed; inset: 0; z-index: 50; overflow: hidden; pointer-events: none; }
+[data-extra="confetti"] > i { position: absolute; width: 0.5rem; height: 0.75rem; border-radius: 1px; }
+[data-extra="dots"] { position: fixed; right: 0.25rem; top: 50%; z-index: 20; display: none; translate: 0 -50%; border: 1px solid var(--border); border-radius: 999px; background: var(--card); }
+@media (min-width: 64rem) { [data-extra="dots"] { display: grid; } }
+[data-extra="dots"] > a { display: flex; width: 1.5rem; height: 1.5rem; align-items: center; justify-content: center; border-radius: 50%; }
+[data-extra="dots"] > a::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--input); }
+[data-extra="dots"] > a:is(:hover, [aria-current])::before { background: var(--primary); }
+[data-extras="grain"] body::after { content: ""; position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0.09; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="none"]) {
+    & [data-extra="cue"] { animation: extra-cue 900ms ease-in-out 1s 3 alternate; }
+    & [data-extra="dots"] > a::before { transition: scale 200ms ease-out; }
+    & [data-extra="dots"] > a[aria-current]::before { scale: 1.4; }
+    &[data-extras="hide"] [data-bar] { transition: translate 300ms ease-out; }
+    &[data-extras="hide"] [data-bar][data-away] { translate: 0 -140%; }
+  }
+}
+@keyframes extra-cue { to { translate: 0 -0.5rem; } }
+/* The rule that turns this on is only in the CSS of sites that chose it, see src/assets.ts. */
+[data-extras="fade"]::view-transition-old(root), [data-extras="fade"]::view-transition-new(root) { animation-duration: 250ms; }

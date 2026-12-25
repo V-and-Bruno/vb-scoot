@@ -11,10 +11,10 @@ const Links = ({ extra = "" }) => <nav aria-label="Pages" class={`hidden items-c
 ---
 <>
   {kind === "floating" ? (
-    <header class="sticky top-2 z-30 px-2 md:top-4 md:px-8"><div class="relative mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 rounded-xl border bg-background/92 px-4 shadow-lg backdrop-blur"><Brand site={site} />{full && <><Links /><div class="hidden md:block"><Action link={site.contact} arrow={false} /></div><MenuButton page={page} floating /></>}</div></header>
+    <header data-bar class="sticky top-2 z-30 px-2 md:top-4 md:px-8"><div class="relative mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 rounded-xl border bg-background/92 px-4 shadow-lg backdrop-blur"><Brand site={site} />{full && <><Links /><div class="hidden md:block"><Action link={site.contact} arrow={false} /></div><MenuButton page={page} floating /></>}</div></header>
   ) : kind === "center" ? (
-    <header class="sticky top-0 z-30 border-b bg-background/95 backdrop-blur"><div class="mx-auto flex max-w-6xl items-center justify-between gap-1 px-4 py-2 md:flex-col md:px-8"><Brand site={site} />{full && <><Links /><MenuButton page={page} /></>}</div></header>
+    <header data-bar class="sticky top-0 z-30 border-b bg-background/95 backdrop-blur"><div class="mx-auto flex max-w-6xl items-center justify-between gap-1 px-4 py-2 md:flex-col md:px-8"><Brand site={site} />{full && <><Links /><MenuButton page={page} /></>}</div></header>
   ) : (
-    <header class={`sticky top-0 z-30 border-b ${kind === "dark" ? "on-deep" : "bg-background/95 backdrop-blur"}`}><div class="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-8"><Brand site={site} />{full && kind !== "simple" && <><Links extra={kind === "button" ? "ml-auto" : ""} />{kind !== "classic" && <div class="hidden md:block"><Action link={site.contact} arrow={false} /></div>}</>}{full && <MenuButton page={page} always={kind === "simple"} />}</div></header>
+    <header data-bar class={`sticky top-0 z-30 border-b ${kind === "dark" ? "on-deep" : "bg-background/95 backdrop-blur"}`}><div class="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-8"><Brand site={site} />{full && kind !== "simple" && <><Links extra={kind === "button" ? "ml-auto" : ""} />{kind !== "classic" && <div class="hidden md:block"><Action link={site.contact} arrow={false} /></div>}</>}{full && <MenuButton page={page} always={kind === "simple"} />}</div></header>
   )}
 </>
