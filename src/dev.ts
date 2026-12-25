@@ -16,6 +16,7 @@ import { addImage } from "./assets.ts";
 import { missingPictures, putPicture } from "./pictures.ts";
 import { History } from "./history.ts";
 import { setting } from "./settings.ts";
+import { pull } from "./pull.ts";
 import { toolbar, tries } from "./toolbar.ts";
 import { hashPassword } from "../runtime/password.ts";
 
@@ -69,14 +70,14 @@ export async function seedAdmin(p: Project, sql: DatabaseSync): Promise<boolean>
 
 export type Handler = (request: Request) => Promise<Response>;
 /** The built app, running in this process. */
-export async function openApp(p: Project): Promise<{ handle: Handler; close(): void }> {
+export async function openApp(p: Project): Promise<{ handle: Handler; ask(query: string): Record<string, unknown>[]; close(): void }> {
   const { d1, sql } = localD1(p.path(".vbs/local.db"));
   applyMigrations(p, sql);
   if (p.config.stage === "development") await seedAdmin(p, sql);
   const file = p.path("dist/server/index.js");
   const app = ((await import(`${pathToFileURL(file).href}?v=${hash(readFileSync(file))}`)) as { default: { fetch(r: Request, env: unknown): Promise<Response> } }).default;
   const env = { ...readSecrets(p), DB: d1 };
-  return { handle: async (request) => app.fetch(request, env), close: () => sql.close() };
+  return { handle: async (request) => app.fetch(request, env), ask: (query) => sql.prepare(query).all() as Record<string, unknown>[], close: () => sql.close() };
 }
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".ico": "image/x-icon", ".json": "application/json", ".pdf": "application/pdf" };
@@ -91,8 +92,10 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
   const make = async (): Promise<Result | null> => {
     try {
       const result = await buildSite(p);
+      // The new one first: whoever is working in the panel notices nothing.
+      const next = result.web ? await openApp(p) : null;
       app?.close();
-      app = result.web ? await openApp(p) : null;
+      app = next;
       broken = null;
       for (const problem of result.problems) say(tell(problem));
       return result;
@@ -147,6 +150,10 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(", ") : v);
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : new Uint8Array(await read(req));
     const reply = await app.handle(new Request(url, { method: req.method ?? "GET", headers, ...(body === undefined ? {} : { body }) }));
+    // Tables that were changed in the panel go into the files at once, so both always tell the same.
+    if (req.method === "POST" && url.pathname === "/admin/api/tables/change" && reply.ok) {
+      try { for (const what of pull(p, app.ask)) { new History(p.root).save(`in the panel: ${what}`.slice(0, 80)); say(`Changed in the panel: ${what}`); } } catch (e) { say(e instanceof ScootError ? tell(e.problem) : String(e)); }
+    }
     res.statusCode = reply.status;
     reply.headers.forEach((v, k) => { if (k !== "set-cookie") res.setHeader(k, v); });
     const cookies = reply.headers.getSetCookie();

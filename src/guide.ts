@@ -290,7 +290,7 @@ export class Guide {
       const numbers = a.match(/\d+/g);
       const chosen = numbers === null ? [pick(a, all, "choice")] : [...new Set(numbers.map((n) => pick(n, all, "choice")))];
       const parents = chosen.filter((x) => x !== "nothing").slice(0, 3);
-      const next: TableSpec = { ...t, belongsTo: parents.map((table) => ({ table, field: `${singular(table)}_id` })) };
+      const next: TableSpec = { ...t, belongsTo: parents.map((table) => t.belongsTo.find((b) => b.table === table) ?? ({ table, field: `${singular(table)}_id` })) };
       inOrder([...this.p.tables.filter((x) => x.name !== t.name), next]);
       this.p.save(`context/db/${t.name}.json`, next);
       return [];
@@ -347,7 +347,8 @@ export class Guide {
       if (fields.length > 12) throw new ScootError("table.wide", `There are ${fields.length} fields; 12 is the most.`, "Keep the ones the user really needs.");
       if (FIRST_CONTACT.test(t.name)) for (const f of fields) if (f.required && forTeam(t, f.name)) { f.required = false; notes.push(`"${f.name}" is not required: a visitor cannot know it. Your team fills it in.`); }
       if (!fields.some((f) => f.required)) { fields[0]!.required = true; notes.push(`"${fields[0]!.name}" is now required: a row must hold something.`); }
-      const next: TableSpec = { name: t.name, says: t.says, fields, belongsTo: [...parents].map((table) => ({ table, field: `${singular(table)}_id` })), public: t.public, employees: three ? choose(v["employees"] ?? "edit", ["nothing", "read", "edit"] as const, "choice", "employees") : "edit" };
+      // What only the panel can set, such as another name for people to read, stays.
+      const next: TableSpec = { ...t, fields: fields.map((f) => { const old = t.fields.find((x) => x.name === f.name); return { ...(old?.label === undefined ? {} : { label: old.label }), ...(old?.was === undefined ? {} : { was: old.was }), ...f }; }), belongsTo: [...parents].map((table) => t.belongsTo.find((b) => b.table === table) ?? ({ table, field: `${singular(table)}_id` })), public: t.public, employees: three ? choose(v["employees"] ?? "edit", ["nothing", "read", "edit"] as const, "choice", "employees") : "edit" };
       const clash = next.belongsTo.find((b) => fields.some((f) => f.name === b.field));
       if (clash !== undefined) next.fields = fields.filter((f) => f.name !== clash.field);
       inOrder([...p.tables.filter((x) => x.name !== t.name), next]);

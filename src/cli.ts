@@ -19,6 +19,7 @@ import { chunks, help, index, wholeManual } from "./manual.ts";
 import { serveMcp } from "./mcp.ts";
 import { newProject } from "./new.ts";
 import { setting, settingHelp, settingsHelp } from "./settings.ts";
+import { mustKnowAll, pull, type AskDb } from "./pull.ts";
 import { Project, VERSION } from "./project.ts";
 import { localBase, rideAlong } from "./ride.ts";
 import { missingPictures, putPicture } from "./pictures.ts";
@@ -74,6 +75,22 @@ const cloud = (args: string[], input?: string): { ok: boolean; out: string } => 
   return { ok: r.status === 0, out: r.stdout ?? "" };
 };
 const mustCloud = (args: string[], input?: string): string => { const r = cloud(args, input); if (!r.ok) throw new ScootError("cloud.failed", `Cloudflare refused: wrangler ${args.slice(0, 3).join(" ")}.`, "Read its message above. Often it is the sign-in.", { run: "npx wrangler login" }); return r.out; };
+
+/** Ask the database of the live site. Only for the fixed questions in pull.ts: they hold nothing but words, commas, = and numbers. */
+const askLive: AskDb = (query) => {
+  if (!/^[\w ,=]+$/.test(query)) throw new ScootError("cloud.argument", "This question cannot be passed on.", "Use letters, digits and commas.");
+  const win = process.platform === "win32";
+  const r = spawnSync("npx", ["--yes", "wrangler@4", "d1", "execute", "DB", "--remote", "--json", "--command", win ? `"${query}"` : query], { encoding: "utf8", shell: win, stdio: ["inherit", "pipe", "pipe"], maxBuffer: 64e6 });
+  const out = r.stdout ?? "";
+  if (r.status !== 0) {
+    // A site from before 0.5.0 has no such list yet, and a new database has nothing at all.
+    if (/no such table/.test(out + (r.stderr ?? ""))) return null;
+    process.stderr.write(r.stderr || out);
+    throw new ScootError("cloud.failed", "Cloudflare refused to show the database of the site.", "Read its message above. Often it is the sign-in.", { run: "npx wrangler login" });
+  }
+  try { return (JSON.parse(out.slice(out.indexOf("["))) as { results: Record<string, unknown>[] }[])[0]!.results; } catch { throw new ScootError("cloud.answer", "Cloudflare's answer could not be read.", "Try again in a minute."); }
+};
+const isLive = (p: Project): boolean => p.json<{ database?: string }>("context/cloudflare.json", {}).database !== undefined;
 
 /** Repairs that cannot destroy anything. */
 function fix(p: Project): string[] {
@@ -249,12 +266,25 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     try { mustCloud(["d1", "execute", "DB", "--remote", "--yes", "--file", ".vbs/admin.sql"]); } finally { p.remove(".vbs/admin.sql"); }
     say("Done. Sign in at /admin. You choose your own password there.");
   },
+  /** changes that admins made to the tables on the live site */
+  pull() {
+    const p = here();
+    if (p.config.mode !== "web") throw new ScootError("pull.web", "This site has no tables.", "Only web apps keep records.");
+    if (!isLive(p)) return say("This site is not on the internet yet, so there is nothing to bring in.");
+    process.chdir(p.root);
+    save(p, "before the pull");
+    const did = pull(p, askLive);
+    if (did.length === 0) return say("This project already knows everything that was changed in the panel.");
+    save(p, `${did.length} ${did.length === 1 ? "change" : "changes"} from the panel`);
+    say(`Brought in ${did.length === 1 ? "one change" : `${did.length} changes`} from the panel:\n${did.map((x) => `- ${x}`).join("\n")}\n\nTo take it back here: vbs undo`);
+  },
   async deploy() {
     const p = here();
     if (p.config.stage !== "production") throw new ScootError("deploy.stage", "This is still a development build.", "Switch to production first.", { why: "In development everyone could read the first password.", run: "vbs set stage production" });
     const stops = doctor(p).filter((x) => x.level === "error");
     if (stops.length > 0) { report(stops); return 1; }
     process.chdir(p.root);
+    if (p.config.mode === "web" && isLive(p)) mustKnowAll(p, askLive);
     await buildSite(p);
     const name = JSON.parse(p.text("wrangler.jsonc").replace(/^\/\/.*\n/, "")) as { name: string };
     if ((await ask(`Put "${name.name}" on the internet now? Type yes: `)).toLowerCase() !== "yes") return say("Stopped. Nothing was sent.");
@@ -270,6 +300,8 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
       p.save("context/cloudflare.json", { database: id });
       generate(p);
     }
+    // Once more: the question above may have waited for a while.
+    if (kept.database !== undefined) mustKnowAll(p, askLive);
     mustCloud(["d1", "migrations", "apply", "DB", "--remote"]);
     say(mustCloud(["deploy"]));
     for (const [key, value] of Object.entries(readSecrets(p))) mustCloud(["secret", "put", key], value);

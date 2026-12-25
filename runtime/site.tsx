@@ -10,9 +10,12 @@ import { csrf } from "hono/csrf";
 import { EFFECT_KINDS, SECTIONS, SECTION_NAMES, kindOf, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
 import { checkShape, isObject, type Json, type Known } from "../src/schema.ts";
 import { ScootError } from "../src/errors.ts";
-import { LAYERS, columnsOf, label, nameColumn, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
+import { LAYERS, columnName, columnsOf, fieldName, label, nameColumn, nameOf, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
 import { addPerson, address, checkPassword, otherAdmins, setPassword, signIn, signOut, tooMany, whoIs, type Db, type Person } from "./auth.ts";
-import { Refused, crud, type Crud, type Table } from "./data.ts";
+import { Refused, viewOf, type Table } from "./data.ts";
+import { live, type Live } from "./live.ts";
+import { tableRoutes, totals } from "./change.ts";
+import { fitColumns } from "../src/table-core.ts";
 import type { Ctx, Router } from "./http.ts";
 import * as own from "./tables.ts";
 
@@ -28,6 +31,8 @@ export interface Site {
   /** names the user gave to clicks: "home/hero/Join now" -> "join_now" */
   events: Record<string, string>;
   tables: TableSpec[]; schema: Record<string, any>;
+  /** tables that were put away, and the number of the last change from the panel that this build knows */
+  away?: TableSpec[]; change?: number;
   router: Router | null;
   files: { css: string; js: string; adminJs: string; adminCss: string };
   docs: string;
@@ -42,10 +47,15 @@ export const eventKey = (page: string, section: string, name: string): string =>
 
 export function createSite(site: Site) {
   const { config } = site;
-  const tables: Record<string, Table> = Object.fromEntries(site.tables.map((spec) => [spec.name, { spec, table: site.schema[spec.name], all: () => tables }]));
-  const cruds: Record<string, Crud> = Object.fromEntries(Object.entries(tables).map(([name, t]) => [name, crud(t)]));
-
-  const known: Known = { images: Object.keys(site.images), tables: Object.fromEntries(site.tables.map((t) => [t.name, columnsOf(t)])), paths: Object.values(site.pages).map((p) => p.spec.path) };
+  // The tables can change while the site runs, so everything below asks for them again.
+  const now = live({ tables: site.tables, away: site.away ?? [] }, site.change ?? 0, site.schema);
+  const at = (db: Db | null): Live => (db === null ? now.first : (viewOf(db) as Live | undefined) ?? now.first);
+  const known = (db: Db): Known => ({ images: Object.keys(site.images), tables: Object.fromEntries(at(db).specs.map((t) => [t.name, columnsOf(t)])), paths: Object.values(site.pages).map((p) => p.spec.path) });
+  /** The sections as they fit the tables of this moment: fields that were changed or put away are followed. */
+  const fitted = (items: Placed[], db: Db | null, visitor: boolean): Placed[] => items.map((item) => {
+    const t = at(db).tables[String(item.content["table"] ?? "")]?.spec, columns = item.content["columns"];
+    return t === undefined || !Array.isArray(columns) ? item : { ...item, content: { ...item.content, columns: fitColumns(t, columns.map(String), item.section === "form", visitor) } };
+  });
 
   const phoneLink = site.brand.phone === null ? null : { label: site.brand.phone, to: `tel:${site.brand.phone.replace(/[^+\d]/g, "")}` };
   const ways = (): Json[] => [
@@ -87,6 +97,7 @@ export function createSite(site: Site) {
     if (item.section === "message") return { ...out, ...ready(String(item.content["form"])), ways: ways() };
     const name = item.content["table"];
     if (typeof name !== "string") return out;
+    const { tables, cruds, specs } = at(db);
     const spec = tables[name]?.spec;
     if (spec === undefined || db === null) return { ...out, rows: [], inputs: [] };
     const columns = out["columns"] as string[];
@@ -98,22 +109,24 @@ export function createSite(site: Site) {
         const kind = spec.fields.find((f) => f.name === column)?.type;
         return names[column]?.[value as number] ?? (kind === "boolean" ? (value ? "Yes" : "No") : kind === "date" ? new Date(`${String(value)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : String(value));
       };
-      return { ...out, labels: Object.fromEntries(columns.map((c) => [c, label(c)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
+      return { ...out, labels: Object.fromEntries(columns.map((c) => [c, columnName(spec, c, specs)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
     }
     const inputs = await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || tables[b.table]!.spec.public === "read")).map(async (column) => {
       const f = spec.fields.find((x) => x.name === column);
-      if (f !== undefined) return { name: f.name, label: label(f.name), type: f.type, required: f.required, options: f.values?.map((v) => ({ value: v, label: label(v) })) };
-      const parent = spec.belongsTo.find((b) => b.field === column)!.table;
+      if (f !== undefined) return { name: f.name, label: fieldName(f), type: f.type, required: f.required, options: f.values?.map((v) => ({ value: v, label: label(v) })) };
+      const { table: parent, optional } = spec.belongsTo.find((b) => b.field === column)!;
       // Names of other records are only offered to people who may read them.
       const options = mayRead(tables[parent]!.spec, person) ? (await cruds[parent]!.list(db, { size: 100 })).rows : [];
-      return { name: column, label: label(column), type: "choice", required: person !== null, options: options.map((row) => ({ value: String(row.id), label: String(row[nameColumn(tables[parent]!.spec)]) })) };
+      return { name: column, label: columnName(spec, column, specs), type: "choice", required: person !== null && optional !== true, options: options.map((row) => ({ value: String(row.id), label: String(row[nameColumn(tables[parent]!.spec)]) })) };
     }));
     return { ...out, inputs };
   }
 
   async function show(name: string, placed: Placed[] | null, db: Db | null, person: Person | null, preview = false): Promise<string> {
     const page = site.pages[name]!;
-    const items = placed ?? page.spec.sections.map((s) => ({ ...s, content: page.contents[s.id] ?? {} }));
+    const { away } = at(db);
+    // What shows a list that was put away is hidden with it, and comes back with it.
+    const items = fitted(placed ?? page.spec.sections.map((s) => ({ ...s, content: page.contents[s.id] ?? {} })), db, person === null).filter((s) => !away.some((t) => t.name === s.content["table"]));
     const sections = await Promise.all(items.map(async (item, i) => ({ id: item.id, Section: site.designs?.[`${item.section}/${String(item.content["style"] ?? "")}`] ?? site.sections[item.section]!, top: i === 0, content: { ...(await fill(name, item, db, person)), turn: i } })));
     const menu = Object.values(site.pages).filter((p) => p.spec.menu !== null && allowed(p.spec.access, person)).map((p) => ({ label: p.spec.menu!, to: p.spec.path }));
     const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]])), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
@@ -155,7 +168,8 @@ export function createSite(site: Site) {
     app.use(async (c, next) => {
       const { pathname, search } = new URL(c.req.url);
       const db = drizzle(c.env["DB"]) as unknown as Db;
-      const rules: Rules = { ...NO_RULES, ...(await settingsOf(db, ["rules"])).get("rules") };
+      const [set] = await Promise.all([settingsOf(db, ["rules"]), now.look(db)]);
+      const rules: Rules = { ...NO_RULES, ...set.get("rules") };
       const inside = pathname.startsWith("/admin");
       c.set("db", db);
       c.set("person", null);
@@ -215,8 +229,9 @@ export function createSite(site: Site) {
     api.get("/overview", async (c) => {
       const person = need(c, "employee");
       const db = c.get("db");
-      const seen = site.tables.filter((t) => mayRead(t, person));
-      return c.json({ tables: await Promise.all(seen.map(async (t) => ({ ...t, total: (await cruds[t.name]!.list(db, { size: 1 })).total, edit: mayEdit(t, person) }))), pages: Object.values(site.pages).map(({ spec }) => ({ name: spec.name, title: spec.title, path: spec.path, access: spec.access })) });
+      const seen = at(db).specs.filter((t) => mayRead(t, person));
+      const counts = await totals(c.env["DB"], seen.map((t) => t.name));
+      return c.json({ tables: seen.map((t) => ({ ...t, total: counts[t.name] ?? 0, edit: mayEdit(t, person) })), pages: Object.values(site.pages).map(({ spec }) => ({ name: spec.name, title: spec.title, path: spec.path, access: spec.access })) });
     });
     api.get("/docs", (c) => { need(c, "employee"); return c.json({ text: site.docs }); });
 
@@ -259,7 +274,7 @@ export function createSite(site: Site) {
     });
 
     // ---- pages: the content editor ----
-    const placedOf = (name: string, value: unknown): Placed[] => {
+    const placedOf = (db: Db, value: unknown): Placed[] => {
       if (!Array.isArray(value) || value.length === 0 || value.length > 20) throw new Refused(400, "A page needs 1 to 20 sections.");
       const ids = new Set<string>();
       return value.map((item) => {
@@ -269,7 +284,7 @@ export function createSite(site: Site) {
         if (!SECTION_NAMES.includes(section as SectionName)) throw new Refused(400, `There is no section "${section}".`);
         if (!/^[a-z][a-z0-9-]{0,39}$/.test(id) || ids.has(id)) throw new Refused(400, `The section name "${id}" cannot be used twice.`);
         ids.add(id);
-        return { id, section, content: checkShape(item["content"], kindOf(section as SectionName).shape, id, known) };
+        return { id, section, content: checkShape(item["content"], kindOf(section as SectionName).shape, id, known(db)) };
       });
     };
     const current = async (db: Db, name: string): Promise<Placed[] | null> => (await settingsOf(db, [`page:${name}`])).get(`page:${name}`) ?? null;
@@ -279,17 +294,17 @@ export function createSite(site: Site) {
       const name = pageName(c);
       const page = site.pages[name]!;
       const changed = await current(c.get("db"), name);
-      return c.json({ page: page.spec, changed: changed !== null, sections: changed ?? page.spec.sections.map(({ design, ...s }) => ({ ...s, content: { ...(design === undefined ? {} : { style: design }), ...page.contents[s.id] } })), kinds: SECTIONS, images: Object.entries(site.images).map(([key, image]) => ({ name: key, src: image.src })), tables: known.tables, paths: known.paths, snippets: (await settingsOf(c.get("db"), ["snippets"])).get("snippets") ?? [] });
+      return c.json({ page: page.spec, changed: changed !== null, sections: fitted(changed ?? page.spec.sections.map(({ design, ...s }) => ({ ...s, content: { ...(design === undefined ? {} : { style: design }), ...page.contents[s.id] } })), c.get("db"), page.spec.access === "guest").filter((s) => !at(c.get("db")).away.some((t) => t.name === s.content["table"])), kinds: SECTIONS, images: Object.entries(site.images).map(([key, image]) => ({ name: key, src: image.src })), tables: known(c.get("db")).tables, labels: Object.fromEntries(at(c.get("db")).specs.map((t) => [t.name, { name: nameOf(t), columns: Object.fromEntries(columnsOf(t).map((x) => [x, columnName(t, x, at(c.get("db")).specs)])) }])), paths: known(c.get("db")).paths, snippets: (await settingsOf(c.get("db"), ["snippets"])).get("snippets") ?? [] });
     });
-    api.post("/pages/:name/preview", async (c) => { const me = need(c, "admin"); const name = pageName(c); return c.html(await show(name, placedOf(name, (await bodyOf(c))["sections"]), c.get("db"), me, true)); });
-    api.put("/pages/:name", async (c) => { need(c, "admin"); const name = pageName(c); await keep(c.get("db"), `page:${name}`, placedOf(name, (await bodyOf(c))["sections"])); return c.json({ ok: true }); });
+    api.post("/pages/:name/preview", async (c) => { const me = need(c, "admin"); const name = pageName(c); return c.html(await show(name, placedOf(c.get("db"), (await bodyOf(c))["sections"]), c.get("db"), me, true)); });
+    api.put("/pages/:name", async (c) => { need(c, "admin"); const name = pageName(c); await keep(c.get("db"), `page:${name}`, placedOf(c.get("db"), (await bodyOf(c))["sections"])); return c.json({ ok: true }); });
     api.delete("/pages/:name", async (c) => { need(c, "admin"); await c.get("db").delete(own.settings).where(eq(own.settings.key, `page:${pageName(c)}`)); return c.json({ ok: true }); });
     api.put("/snippets", async (c) => {
       need(c, "admin");
       const list = (await bodyOf(c))["snippets"];
       if (!Array.isArray(list) || list.length > 50) throw new Refused(400, "At most 50 snippets.");
       const names = list.map((s) => String(s?.name ?? "").trim().slice(0, 60));
-      const checked = placedOf("snippet", list.map((s, i) => ({ ...s, id: `s-${i}` })).concat(list.length === 0 ? [{ id: "x", section: "text", content: { title: "x", body: "x" } }] : []));
+      const checked = placedOf(c.get("db"), list.map((s, i) => ({ ...s, id: `s-${i}` })).concat(list.length === 0 ? [{ id: "x", section: "text", content: { title: "x", body: "x" } }] : []));
       await keep(c.get("db"), "snippets", list.map((_, i) => ({ name: names[i] || "Snippet", section: checked[i]!.section, content: checked[i]!.content })));
       return c.json({ ok: true });
     });
@@ -317,6 +332,12 @@ export function createSite(site: Site) {
     api.get("/messages", async (c) => { need(c, "employee"); return c.json((await c.get("db").select().from(own.messages).orderBy(desc(own.messages.at)).limit(200)).map((m) => ({ ...m, content: JSON.parse(m.content) }))); });
     api.put("/messages/:id", async (c) => { need(c, "employee"); await c.get("db").update(own.messages).set({ done: (await bodyOf(c))["done"] === true }).where(eq(own.messages.id, Number(c.req.param("id")))); return c.json({ ok: true }); });
     api.delete("/messages/:id", async (c) => { need(c, "admin"); await c.get("db").delete(own.messages).where(eq(own.messages.id, Number(c.req.param("id")))); return c.json({ ok: true }); });
+    // ---- the tables themselves ----
+    const addresses = new Set((site.router?.routes ?? []).filter((r) => !site.tables.some((t) => r.path === `/api/${t.name}` || r.path === `/api/${t.name}/:id`)).map((r) => /^\/api\/([^/]+)/.exec(r.path)?.[1]?.replaceAll("-", "_")));
+    tableRoutes(api, { need, bodyOf, look: now.look, mayRead, team: config.layers === 3, busy: (name) => addresses.has(name), shown: async (db, table) => {
+      const changed = await settingsOf(db, Object.keys(site.pages).map((n) => `page:${n}`));
+      return Object.entries(site.pages).flatMap(([n, p]) => ((changed.get(`page:${n}`) as Placed[] | undefined) ?? p.spec.sections.map((s): Placed => ({ ...s, content: p.contents[s.id] ?? {} }))).filter((s) => s.content["table"] === table).map((s) => `"${String(s.content["title"] ?? label(s.id))}" on the page "${p.spec.title}"`));
+    } });
     api.notFound((c) => c.json({ error: "There is nothing here." }, 404));
     app.route("/admin/api", api);
     const panel = (c: Context) => c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escape(site.brand.name)} panel</title><link rel="icon" href="/images/brand/favicon.png"><link rel="stylesheet" href="${site.files.adminCss}"><script src="${site.files.adminJs}" type="module"></script></head><body><div id="root"></div></body></html>`);
@@ -345,33 +366,61 @@ export function createSite(site: Site) {
     });
 
     // ---- everything in routes.ts ----
+    async function answer(c: Context, layer: Layer, isPage: boolean, run: (ctx: Ctx) => unknown): Promise<Response> {
+      const person = c.get("person") as Person | null;
+      const db = c.get("db") as Db;
+      if (!allowed(layer, person)) {
+        if (person === null && isPage) return c.redirect(`/admin/login?next=${encodeURIComponent(new URL(c.req.url).pathname)}`);
+        throw new Refused(person === null ? 401 : 403, person === null ? "Sign in first." : "You are not allowed to do this.");
+      }
+      if (person?.mustChange) { if (isPage && layer !== "guest") return c.redirect("/admin"); if (!isPage) throw new Refused(403, "Choose a new password first."); }
+      const adding = c.req.method !== "GET" && person === null;
+      let body: Record<string, unknown> | null = null;
+      if (adding) {
+        body = await bodyOf(c);
+        const trap = body["website_url"];
+        delete body["website_url"];
+        if (trap !== undefined && trap !== "") return c.json({ ok: true });
+        if (await tooMany(db, `add:${address(c)}`, 10, 10)) throw new Refused(429, "That was a lot at once. Please wait ten minutes.");
+      }
+      const ctx: Ctx = { c, db, config, person, params: c.req.param() as Record<string, string>, body: async () => { const sent = body ?? await bodyOf(c); delete sent["website_url"]; return sent; }, page: async (name) => c.html(await show(name, await current(db, name), db, person)) };
+      const said = await run(ctx);
+      if (said instanceof Response) return said;
+      if (adding && !c.req.header("content-type")?.includes("json")) return c.redirect(`${new URL(c.req.header("referer") ?? "/", c.req.url).pathname}?sent=1`, 303);
+      // Visitors who add something learn that it worked, not what is stored.
+      return adding ? c.json({ ok: true }, 201) : c.json((said ?? { ok: true }) as any);
+    }
+    /** Who may do what with the records of a table. The same rules as in the routes that are written for the project. */
+    const layerOf = (t: TableSpec, method: string): Layer => (method === "GET" ? (t.public === "read" ? "guest" : t.employees === "nothing" ? "admin" : "employee") : method === "POST" && t.public === "add" ? "guest" : t.employees === "edit" ? "employee" : "admin");
     for (const route of site.router?.routes ?? []) {
+      const built = site.tables.find((t) => route.path === `/api/${t.name}` || route.path === `/api/${t.name}/:id`);
+      // Rules that somebody wrote into the routes themselves stay as they are.
+      const follows = built !== undefined && route.layer === layerOf(built, route.method);
       app.on(route.method, route.path, async (c) => {
-        const person = c.get("person");
-        const db = c.get("db");
-        const isPage = route.method === "GET" && !route.path.startsWith("/api/");
-        if (!allowed(route.layer, person)) {
-          if (person === null && isPage) return c.redirect(`/admin/login?next=${encodeURIComponent(new URL(c.req.url).pathname)}`);
-          throw new Refused(person === null ? 401 : 403, person === null ? "Sign in first." : "You are not allowed to do this.");
-        }
-        if (person?.mustChange) { if (isPage && route.layer !== "guest") return c.redirect("/admin"); if (!isPage) throw new Refused(403, "Choose a new password first."); }
-        const adding = route.method !== "GET" && person === null;
-        let body: Record<string, unknown> | null = null;
-        if (adding) {
-          body = await bodyOf(c);
-          const trap = body["website_url"];
-          delete body["website_url"];
-          if (trap !== undefined && trap !== "") return c.json({ ok: true });
-          if (await tooMany(db, `add:${address(c)}`, 10, 10)) throw new Refused(429, "That was a lot at once. Please wait ten minutes.");
-        }
-        const ctx: Ctx = { c, db, config, person, params: c.req.param() as Record<string, string>, body: async () => { const sent = body ?? await bodyOf(c); delete sent["website_url"]; return sent; }, page: async (name) => c.html(await show(name, await current(db, name), db, person)) };
-        const answer = await route.run(ctx);
-        if (answer instanceof Response) return answer;
-        if (adding && !c.req.header("content-type")?.includes("json")) return c.redirect(`${new URL(c.req.header("referer") ?? "/", c.req.url).pathname}?sent=1`, 303);
-        // Visitors who add something learn that it worked, not what is stored.
-        return adding ? c.json({ ok: true }, 201) : c.json((answer ?? { ok: true }) as any);
+        const t = follows ? at(c.get("db")).tables[built.name]?.spec : undefined;
+        if (built !== undefined && at(c.get("db")).tables[built.name] === undefined) throw new Refused(404, "This list was put away.");
+        return answer(c, t === undefined ? route.layer : layerOf(t, route.method), route.method === "GET" && !route.path.startsWith("/api/"), route.run);
       });
     }
+    // Tables that were made in the panel after the site was built.
+    const others = async (c: Context): Promise<Response> => {
+      const name = c.req.param("table") ?? "", id = c.req.param("id"), { tables, cruds } = at(c.get("db")), { method } = c.req;
+      const does = id === undefined ? { GET: "index", POST: "store" }[method] : { GET: "show", PUT: "update", DELETE: "destroy" }[method];
+      if (!Object.hasOwn(tables, name) || site.tables.some((t) => t.name === name) || does === undefined) throw new Refused(404, "There is nothing here.");
+      const one = cruds[name]!;
+      return answer(c, layerOf(tables[name]!.spec, method), false, async ({ db, body, person }) => {
+        const q = c.req.query();
+        switch (does) {
+          case "index": return one.list(db, { q: q["q"], sort: q["sort"], down: q["order"] !== "asc", page: Number(q["page"] ?? 1), size: Number(q["size"] ?? 50) });
+          case "show": return one.get(db, Number(id));
+          case "store": return one.add(db, await body(), person === null);
+          case "update": return one.edit(db, Number(id), await body());
+          default: return one.remove(db, Number(id));
+        }
+      });
+    };
+    app.all("/api/:table", others);
+    app.all("/api/:table/:id", others);
     app.notFound((c) => sign(c, 404, "This page took another road", "Back to the start"));
     return app;
   }
