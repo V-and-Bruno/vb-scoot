@@ -2,6 +2,8 @@
 // Copyright 2026 V and Bruno LLC
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { accentFor, contrast, isNeon, readable, textOn } from "../src/color.ts";
 import { checkFacts, counts, Guide, ownPrices } from "../src/guide.ts";
@@ -10,7 +12,7 @@ import { newProject } from "../src/new.ts";
 import { readAnswer } from "../src/schema.ts";
 import { compileScoot } from "../src/scoot-file.ts";
 import { SECTIONS } from "../catalog/index.ts";
-import { library, must, NOTES, place } from "./help.ts";
+import { library, make, must, NOTES, place } from "./help.ts";
 
 test("answers are read the way small models write them", () => {
   for (const text of ['{"a":1}', '```json\n{"a":1}\n```', 'Here you go:\n{"a":1,}\nHope it helps!']) assert.deepEqual(readAnswer(text), { a: 1 });
@@ -188,4 +190,17 @@ test("what the notes settle is not asked, and nothing is said twice on a page", 
   must(g, "center");
   must(g, { title: "Books for you", text: "Come in and take a story home.", action: { label: "Ask us", to: "tel:+971501234567" } });
   assert.match(JSON.stringify(g.answer(JSON.stringify({ title: "Books for you!", items: [{ icon: "book", title: "Many", text: "So many books." }, { icon: "heart", title: "Kind", text: "Kind people." }, { icon: "star", title: "Near", text: "Close to you." }] }))), /already has the title/);
+});
+
+test("the same answers always give the same code", (t) => {
+  // Made twice from nothing, not copied. Only the random sign-in key and the diary of answers with its times may differ.
+  const files = (): Map<string, string> => {
+    const dir = place(t);
+    make(dir, 1);
+    return new Map(readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)).filter((f) => !/[\\/](\.dev\.vars|\.vbs[\\/].*)$/.test(f)).map((f) => [f.slice(dir.length), readFileSync(f, "utf8")]));
+  };
+  const [one, two] = [files(), files()];
+  assert.ok(one.size > 80, `${one.size} files`);
+  assert.deepEqual([...one.keys()].filter((f) => one.get(f) !== two.get(f)), []);
+  assert.deepEqual([...one.keys()], [...two.keys()]);
 });
