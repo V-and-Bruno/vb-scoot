@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+/* What moves in designs. Everything works without a script and for people who ask for less motion: a slider is then a row that wraps, a pile is a list. */
+
+/* data-move="glide": a row that glides past without an end. The script adds the copies and the pause button. */
+[data-move="glide"] { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+[data-move="glide"] > [data-track] { display: flex; flex-wrap: wrap; justify-content: center; }
+[data-move="glide"][data-on] > [data-track] { flex-wrap: nowrap; justify-content: flex-start; width: max-content; animation: parts-glide var(--for, 30s) linear infinite; }
+[data-move="glide"][data-on][data-back] > [data-track] { animation-direction: reverse; }
+[data-move="glide"][data-on]:is(:hover, :focus-within, [data-paused]) > [data-track] { animation-play-state: paused; }
+@keyframes parts-glide { to { transform: translateX(-50%); } }
+
+/* data-move="swipe": a row that snaps, with arrows the script adds. */
+[data-move="swipe"] > [data-track] { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+[data-move="swipe"] > [data-track] > * { scroll-snap-align: start; flex: none; }
+
+/* data-move="pile": every child stays in place while the next one comes over it. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 600px) {
+  [data-move="pile"] > * { position: sticky; top: calc(5rem + var(--n, 0) * 1rem); }
+}

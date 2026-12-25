@@ -2,6 +2,12 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.4.0
+
+- Pages that are not open to someone, and pages that break, now say so in plain words with a way back. They used to show raw data.
+- Sections have designs: the same words in another arrangement. VB Scoot chooses one that fits, `vbs set design:home/features stack` changes it.
+- Neighbours are checked: designs that clash are never chosen by themselves, and `vbs doctor` explains a clash and gives the command that solves it.
+
 ## 0.3.0
 
 - A starter for npm: `npm create vb-scoot my-site`. It downloads VB Scoot once in place of twice.

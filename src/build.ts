@@ -5,7 +5,7 @@ import { cpSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build as bundle, type BuildFailure, type Plugin } from "esbuild";
-import { SECTION_NAMES, sendingOf } from "../catalog/index.ts";
+import { SECTION_NAMES, designsOf, sendingOf } from "../catalog/index.ts";
 import { adminCss, buildImages, ogImage, siteCss } from "./assets.ts";
 import { ScootError, type Problem } from "./errors.ts";
 import { HOME, hash, type Project } from "./project.ts";
@@ -108,14 +108,19 @@ export async function buildSite(p: Project): Promise<Result> {
   p.write("docs/APP.md", docs);
 
   const used = SECTION_NAMES.filter((s) => web || pages.some((x) => x.sections.some((y) => y.section === s)));
+  // A static page needs only the designs it shows; in a web app the panel can choose any.
+  const shown = used.flatMap((s) => designsOf(s).slice(1).filter((d) => web || pages.some((x) => x.sections.some((y) => y.section === s && p.content(x.name, y.id)?.["style"] === d))).map((d) => `${s}/${d}`));
+  const fileOf = (d: string): string => { const own = p.path(`src/views/designs/${d}.scoot`); return existsSync(own) ? own : join(HOME, "template/designs", `${d}.scoot`); };
   const own = web && p.has("src/middleware/custom.ts");
   p.write(".vbs/entry.ts", `import { createSite } from "vb-scoot/site";
 ${used.map((s) => `import S_${s} from "@/views/sections/${s}.scoot";`).join("\n")}
+${shown.map((d, i) => `import D${i} from ${JSON.stringify(fileOf(d))};`).join("\n")}
 ${pages.map((x, i) => `import P${i} from "@/views/pages/${x.name}.scoot";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`).join("\n")}
 ${web ? 'import router from "@/routes";\nimport * as schema from "@/db/schema";' : "const router = null, schema = {};"}
 ${own ? 'import before from "@/middleware/custom";' : "const before = null;"}
 export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, tables: ${JSON.stringify(web ? tables : [])}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},
   sections: { ${used.map((s) => `${JSON.stringify(s)}: S_${s}`).join(", ")} },
+  designs: { ${shown.map((d, i) => `${JSON.stringify(d)}: D${i}`).join(", ")} },
   pages: { ${pages.map((x, i) => `${JSON.stringify(x.name)}: { view: P${i}, seo: E${i}, spec: ${JSON.stringify(x)}, contents: ${JSON.stringify(Object.fromEntries(x.sections.map((s) => [s.id, p.content(x.name, s.id)])))} }`).join(",\n    ")} } } as any);
 ${web ? "export default site.server();" : ""}
 `);

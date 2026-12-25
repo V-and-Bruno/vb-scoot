@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+/* Use translate, scale and rotate here, never transform: appearing (data-reveal) uses transform on the same element. */
+[data-cards="lift"] [data-card] { transition: box-shadow 200ms ease-out, translate 200ms ease-out; }
+[data-cards="lift"] [data-card]:hover { box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.25); }
+@media (prefers-reduced-motion: no-preference) { [data-cards="lift"] [data-card]:hover { translate: 0 -4px; } }

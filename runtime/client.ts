@@ -4,6 +4,7 @@
 import { onView } from "@/helpers/hooks/onView";
 import { numberUp } from "@/helpers/hooks/numberUp";
 import { foldOut } from "@/helpers/hooks/foldOut";
+import { startEffects } from "./effects/index.ts";
 // The only script visitors load. Pages work without it.
 declare global { interface Window { dataLayer?: unknown[] } }
 const script = document.currentScript as HTMLScriptElement | null;
@@ -19,6 +20,7 @@ if (gtm !== undefined && /^GTM-[A-Z0-9]+$/.test(gtm)) {
 }
 onView();
 numberUp();
+startEffects();
 const fold = foldOut();
 const menus = (): HTMLDetailsElement[] => [...document.querySelectorAll<HTMLDetailsElement>("[data-menu][open]")];
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") for (const menu of menus()) { fold(menu, false); menu.querySelector("summary")?.focus(); } });

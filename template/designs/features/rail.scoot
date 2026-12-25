@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div data-move="swipe"><ul data-track class="gap-4">{items.map((item) => <li key={item.title} class="flex w-72 max-w-full flex-col rounded-xl border bg-card p-6 md:w-80"><Icon name={item.icon} box /><h3 class="mt-6 text-h3">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></li>)}</ul></div>
+</Band>

@@ -14,7 +14,7 @@ export const HOME = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const VERSION = (JSON.parse(readFileSync(join(HOME, "package.json"), "utf8")) as { version: string }).version;
 export const hash = (data: string | Uint8Array, length = 10): string => createHash("sha256").update(data).digest("hex").slice(0, length);
 
-export const CONFIG: Config = { mode: "static", stage: "development", url: null, look: "clean", palette: "ocean", header: "button", footer: "columns", background: "glow", motion: "light", accent: null, forms: null, gtm: null, layers: 2, auth: "better-auth", hash: "scrypt" };
+export const CONFIG: Config = { mode: "static", stage: "development", url: null, look: "clean", palette: "ocean", header: "button", footer: "columns", background: "glow", titles: "none", cards: "lift", buttons: "arrow", photos: "none", extras: "none", motion: "light", accent: null, forms: null, gtm: null, layers: 2, auth: "better-auth", hash: "scrypt" };
 
 export class Project {
   readonly root: string;

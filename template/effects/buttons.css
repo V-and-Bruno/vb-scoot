@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+@media (prefers-reduced-motion: no-preference) {
+  [data-arrow] { transition: translate 200ms ease-out; }
+  [data-buttons="arrow"] [data-button]:hover [data-arrow] { translate: 4px 0; }
+}

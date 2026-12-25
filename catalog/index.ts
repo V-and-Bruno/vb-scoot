@@ -3,11 +3,15 @@
 
 import type { Shape } from "../src/schema.ts";
 import { FORMS } from "./forms.ts";
+import { designsOf } from "./designs/index.ts";
 import { HERO_NAMES } from "./heroes.ts";
+import { KINDS } from "./kinds.ts";
 
 export * from "./palettes.ts";
 export * from "./forms.ts";
 export * from "./heroes.ts";
+export * from "./designs/index.ts";
+export * from "./effects.ts";
 
 // Every section a page can have. `facts` marks sections whose numbers and names must come from the user, never from a model.
 
@@ -46,10 +50,15 @@ export const SECTIONS = {
   message: { says: "a ready-made form, so visitors can write to you", shape: { title, text: intro, form: { type: "choice", of: Object.keys(FORMS), hint: Object.entries(FORMS).map(([k, f]) => `${k} (${f.says})`).join("; ") }, style: { type: "choice", of: ["side", "card", "wide", "dark"], optional: true, hint: "side shows your phone and address beside it" }, thanks: { type: "text", max: 160 } } },
   records: { says: "a list of records from a table", web: true, shape: { title, text: intro, table: { type: "table" }, columns: { type: "columns", max: 5 }, style: { type: "choice", of: ["cards", "table"], optional: true }, empty: { type: "text", max: 120, optional: true, hint: "shown when there are none" } } },
   form: { says: "a form with your own fields, that adds one record to a table", web: true, shape: { title, text: intro, table: { type: "table" }, columns: { type: "columns", max: 8 }, button: { type: "text", max: 30 }, thanks: { type: "text", max: 160 } } },
+  ...KINDS,
 } as const satisfies Record<string, SectionKind>;
 export type SectionName = keyof typeof SECTIONS;
 export const SECTION_NAMES = Object.keys(SECTIONS) as SectionName[];
-export const kindOf = (name: SectionName): SectionKind => SECTIONS[name];
+/** A section with everything it can hold, the choice of its design included. */
+export function kindOf(name: SectionName): SectionKind {
+  const kind: SectionKind = SECTIONS[name], designs = designsOf(name);
+  return designs.length === 0 ? kind : { ...kind, shape: { ...kind.shape, style: { type: "choice", of: designs, optional: true, hint: "the design" } } };
+}
 
 /** Fonts and corners. The colours come from the palette. */
 export interface Look { says: string; font: string; heading: string; radius: string; weight: number }

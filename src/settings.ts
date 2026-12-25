@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Mood, type Send } from "../catalog/index.ts";
+import { BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, EFFECTS, EFFECT_KINDS, DESIGNS, clash, clashes, designFor, suits, designsOf, fitOf, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Clash, type EffectKind, type Stands, type Mood, type Send } from "../catalog/index.ts";
 import { accentFor, hex, rgb } from "./color.ts";
 import { ScootError, choose, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
 import type { Project } from "./project.ts";
-import type { Config } from "./spec.ts";
+import type { Config, PageSpec } from "./spec.ts";
 
 // Every setting of a site, with what it does, what it can be, and what it is now. `vbs set` shows all of it.
 
 interface Setting { says: string; now: (c: Config) => string; options?: () => Record<string, string>; example?: string; set: (p: Project, value: string) => string | void }
-const from = (key: "look" | "header" | "footer" | "background" | "motion", says: string, all: Record<string, unknown>): Setting => ({
+const from = (key: "look" | "header" | "footer" | "background" | "motion" | EffectKind, says: string, all: Record<string, unknown>): Setting => ({
   says, now: (c) => c[key], options: () => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, typeof v === "string" ? v : (v as { says: string }).says])), set: (p, value) => p.setConfig({ [key]: choose(value, Object.keys(all), key) }),
 });
 export const SETTINGS: Record<string, Setting> = {
@@ -27,6 +27,7 @@ export const SETTINGS: Record<string, Setting> = {
   footer: from("footer", "the end of every page", FOOTERS),
   background: from("background", "what moves softly behind the big words", BACKGROUNDS),
   motion: from("motion", "how things appear", MOTIONS),
+  ...Object.fromEntries(EFFECT_KINDS.map((k) => [k, from(k, EFFECTS[k].says, EFFECTS[k].all)])),
   forms: { says: "where ready-made forms are sent", now: (c) => c.forms === null ? "decided by itself" : c.forms.to, options: () => SENDS, example: "whatsapp +971501234567, web3forms <key>, other https://formspree.io/f/abc, database", set: (p, v) => setForms(p, v) },
   url: { says: "the address of the real site", now: (c) => c.url ?? "none yet", example: "https://my-site.com", set: (p, v) => { if (!/^https:\/\/[\w-]+(\.[\w-]+)+\/?$/.test(v)) throw new ScootError("url.form", `${JSON.stringify(v)} is not the address of a site.`, "Write it like https://my-site.com"); p.setConfig({ url: v.replace(/\/$/, "") }); } },
   stage: { says: "development while you work, production for the real site", now: (c) => c.stage, options: () => ({ development: "for working on it", production: "for the real site" }), set: (p, v) => p.setConfig({ stage: choose(v, ["development", "production"] as const, "stage") }) },
@@ -67,6 +68,7 @@ export function setting(p: Project, name: string, value: string): string {
     return who === "public" && value === "read" ? `Everyone on the internet can now read all of "${table}".` : "Saved.";
   }
   if (name.startsWith("hero:")) { setHero(p, name.slice(5), value); return "Saved."; }
+  if (name.startsWith("design:")) return setDesign(p, name.slice(7), value);
   return SETTINGS[choose(name, Object.keys(SETTINGS), "setting")]!.set(p, value) ?? "Saved.";
 }
 export function setHero(p: Project, page: string, design: string): void {
@@ -79,6 +81,36 @@ export function setHero(p: Project, page: string, design: string): void {
   if (content !== null) p.save(`src/data/${page}/${hero.id}.json`, { ...content, style: name });
 }
 
+/** The design of one section, by its place: home/features. @returns what to tell the user */
+export function setDesign(p: Project, at: string, design: string): string {
+  const [page = "", id = ""] = at.split("/");
+  const spec = p.page(page), section = spec?.sections.find((s) => s.id === id);
+  if (spec === undefined || section === undefined) throw new ScootError("design.place", `There is no section "${at}".`, "Write the page and the section, such as home/features.", { run: "vbs set design" });
+  if (section.section === "hero") { setHero(p, page, design); return "Saved."; }
+  const names = designsOf(section.section);
+  if (names.length === 0) throw new ScootError("design.one", `The section "${section.section}" has one design only.`, "Change another section.", { run: "vbs set design" });
+  const content = p.content(page, id);
+  if (content === null) throw new ScootError("content.none", `The section "${id}" has no words yet.`, "Write them first.", { run: `vbs go section:${at}` });
+  p.save(`src/data/${page}/${id}.json`, { ...content, style: choose(design, names, "design") });
+  const wrong = clashesOn(p, spec).filter((c) => c.upper === id || c.lower === id);
+  return wrong.length === 0 ? "Saved." : `Saved, but it does not go well with "${wrong[0]!.upper === id ? wrong[0]!.lower : wrong[0]!.upper}": ${wrong[0]!.why}.\nDesigns that fit here: ${fitting(p, page, id).join(", ") || "none, change the other section"}`;
+}
+const standing = (p: Project, page: PageSpec): Stands[] => page.sections.map((s) => { const style = p.content(page.name, s.id)?.["style"] ?? s.design; return { id: s.id, design: `${s.section}/${String(style ?? "")}`, fit: fitOf(s.section, style) }; });
+export const clashesOn = (p: Project, page: PageSpec): Clash[] => clashes(standing(p, page));
+/** The designs of a section that suit its words and go with its neighbours. */
+export function fitting(p: Project, page: string, id: string): string[] {
+  const spec = p.page(page)!, i = spec.sections.findIndex((s) => s.id === id), all = standing(p, spec), section = spec.sections[i]!.section;
+  const content = p.content(page, id) ?? {}, pictures = Object.keys(p.images).length > 0;
+  return designsOf(section).filter((n) => { const own = fitOf(section, n); return suits(DESIGNS[section]![n]!, content, pictures) && (all[i - 1] === undefined || clash(all[i - 1]!.fit, own) === null) && (all[i + 1] === undefined || clash(own, all[i + 1]!.fit) === null); });
+}
+/** Decide the design of a section that has none yet. */
+export function decideDesign(p: Project, page: PageSpec, id: string, content: Record<string, unknown>): string | null {
+  const i = page.sections.findIndex((s) => s.id === id), all = standing(p, page);
+  // A neighbour without words has no design yet, so it cannot clash.
+  const known = (n: number): Stands["fit"] | undefined => { const s = page.sections[n]; return s === undefined || p.content(page.name, s.id) === null ? undefined : all[n]!.fit; };
+  return designFor(page.sections[i]!.section, content, `${p.brand.name}/${page.name}/${id}`, { above: known(i - 1), below: known(i + 1), page: all.filter((s) => s.id !== id && p.content(page.name, s.id) !== null), pictures: Object.keys(p.images).length > 0, still: p.config.motion === "none" });
+}
+
 const pad = (text: string, to: number): string => text.padEnd(to);
 /** `vbs set` alone: every setting, what it is now, and how to change it. */
 export function settingsHelp(p: Project): string {
@@ -88,6 +120,14 @@ export function settingsHelp(p: Project): string {
 /** `vbs set palette` without a value: everything it can be. */
 export function settingHelp(p: Project, name: string): string {
   if (name === "hero" || name.startsWith("hero:")) return `The designs for the top of a page:\n\n${HERO_NAMES.map((n) => `  ${pad(n, 12)}${HEROES[n].says}`).join("\n")}\n\nChange it: vbs set hero:home ${HERO_NAMES[0]}`;
+  if (name === "design" || name.startsWith("design:")) {
+    const [page = "", id = ""] = name.slice(7).split("/");
+    const section = p.page(page)?.sections.find((s) => s.id === id);
+    const say = (n: string, of: string): string => `  ${pad(n, 14)}${DESIGNS[of]![n]!.says}`;
+    if (section !== undefined && designsOf(section.section).length > 0) { const fit = fitting(p, page, id), rest = designsOf(section.section).filter((n) => !fit.includes(n)); return `The designs for "${id}" on "${page}":\n\n${fit.map((n) => say(n, section.section)).join("\n")}${rest.length === 0 ? "" : `\n\nThese do not go with its words or its neighbours: ${rest.join(", ")}`}\n\nChange it: vbs set design:${page}/${id} ${fit[0] ?? rest[0]}`; }
+    const places = p.pages.flatMap((x) => x.sections.filter((s) => designsOf(s.section).length > 1).map((s) => `  ${pad(`${x.name}/${s.id}`, 24)}${pad(String(p.content(x.name, s.id)?.["style"] ?? designsOf(s.section)[0]), 14)}${designsOf(s.section).length} designs`));
+    return `The design of each section:\n\n${places.join("\n") || "  There are no sections yet."}\n\nSee the designs of one: vbs set design:home/features`;
+  }
   const key = choose(name, Object.keys(SETTINGS), "setting");
   const s = SETTINGS[key]!, options = s.options?.();
   return `${key}: ${s.says}\nNow: ${s.now(p.config)}\n${options === undefined ? "" : `\n${Object.entries(options).map(([k, v]) => `  ${pad(k, 14)}${v}`).join("\n")}\n`}\nChange it: vbs set ${key} ${s.example ?? Object.keys(options ?? {})[0]}`;

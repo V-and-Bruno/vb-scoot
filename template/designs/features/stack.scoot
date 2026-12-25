@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ol data-move="pile" class="mx-auto grid max-w-3xl gap-8">{items.map((item, i) => <li key={item.title} style={{ "--n": i }} class="flex min-h-64 flex-col justify-between gap-8 rounded-xl border bg-card p-6 shadow-lg md:p-8"><Icon name={item.icon} box /><div><h3 class="text-h3">{item.title}</h3><p class="mt-2 text-lead text-muted-foreground">{item.text}</p></div></li>)}</ol>
+</Band>

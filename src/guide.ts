@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, heroOf, kindOf, palettesOf, sendingOf, type Hero, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
+import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, palettesOf, sendingOf, type Hero, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { generate } from "./build.ts";
-import { missingForForms, setHero, setting } from "./settings.ts";
+import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
 import type { Project } from "./project.ts";
@@ -432,7 +432,7 @@ export class Guide {
   /** What to ask for a section. A hero is only asked for what its design shows. */
   #shape(s: { section: string; design?: string }): Shape {
     const full = kindOf(s.section as SectionName).shape;
-    if (s.section !== "hero") return full;
+    if (s.section !== "hero") { if (designsOf(s.section).length === 0) return full; const { style: _, ...words } = full; return words; }
     const h = heroOf(s.design ?? "classic"), out: Record<string, Field> = { ...full };
     delete out["style"];
     const pictures = Object.keys(this.p.images).length > 0 && (h.media !== undefined || h.photo === true);
@@ -465,7 +465,9 @@ export class Guide {
       const notes = this.#anchors(page, content);
       if (s.section === "menu") notes.push(...ownPrices(p.notes, content));
       if (s.section === "form" || s.section === "records") notes.push(...this.#opens(page, s.section, content));
-      p.save(`src/data/${page.name}/${s.id}.json`, s.design === undefined ? content : { ...content, style: s.design });
+      const before = p.content(page.name, s.id)?.["style"];
+      const style = s.design ?? (designsOf(s.section).length === 0 ? undefined : typeof before === "string" ? before : decideDesign(p, page, s.id, content));
+      p.save(`src/data/${page.name}/${s.id}.json`, style === undefined || style === null ? content : { ...content, style });
       return notes;
     } };
   }

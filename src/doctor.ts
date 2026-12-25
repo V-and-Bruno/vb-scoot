@@ -2,9 +2,9 @@
 // Copyright 2026 V and Bruno LLC
 
 import { readFileSync } from "node:fs";
-import { BACKGROUNDS, FOOTERS, HEADERS, LOOKS, MOTIONS, PALETTES, SECTIONS, colorsOf, heroOf, kindOf, sendingOf, type SectionName } from "../catalog/index.ts";
+import { BACKGROUNDS, EFFECTS, EFFECT_KINDS, FOOTERS, HEADERS, LOOKS, MOTIONS, PALETTES, SECTIONS, colorsOf, heroOf, kindOf, sendingOf, type SectionName } from "../catalog/index.ts";
 import { missingPictures } from "./pictures.ts";
-import { missingForForms } from "./settings.ts";
+import { clashesOn, fitting, missingForForms } from "./settings.ts";
 import { stampOf } from "./build.ts";
 import { accentFor } from "./color.ts";
 import { ScootError, closest, tell, warning, type Problem } from "./errors.ts";
@@ -76,6 +76,11 @@ export function doctor(p: Project): Problem[] {
     if (twin !== undefined) out.push(error("page.same", `"${page.name}" and "${twin}" have the same address ${page.path}.`, "Give one of them another address.", { where, run: "vbs go pages" }));
     paths.set(page.path, page.name);
     if (config.mode !== "web" && page.access !== "guest") out.push(error("page.locked", `"${page.name}" should only open for people who sign in, but this site cannot sign anyone in.`, "Make it a web app, or open the page to everyone.", { where, run: "vbs set mode web" }));
+    for (const c of clashesOn(p, page)) {
+      const [id, other] = fitting(p, page.name, c.lower).length > 0 ? [c.lower, c.upper] : [c.upper, c.lower];
+      const now = p.content(page.name, id)?.["style"], better = fitting(p, page.name, id).find((n) => n !== now);
+      out.push(warning("design.clash", `"${c.upper}" and "${c.lower}" on the page "${page.name}" do not go together: ${c.why}.`, better === undefined ? "Put another section between them." : `Give "${id}" a design that goes with "${other}".`, { where, run: better === undefined ? `vbs go page:${page.name}` : `vbs set design:${page.name}/${id} ${better}` }));
+    }
     for (const s of page.sections) {
       const at = `src/data/${page.name}/${s.id}.json`;
       const go = `vbs go section:${page.name}/${s.id}`;
@@ -116,7 +121,7 @@ export function doctor(p: Project): Problem[] {
   }
   for (const [name, { file }] of Object.entries(p.images)) if (!p.has(file)) out.push(error("image.lost", `The picture "${name}" is missing.`, "Add it again.", { where: file, run: `vbs image <file> --name ${name} --alt "what it shows"` }));
   for (const file of p.files("public")) if (/\.(?:png|jpe?g|webp|gif|tiff?)$/i.test(file) && !file.startsWith("public/images/og/") && readFileSync(p.path(file)).length > 300_000) out.push(warning("image.heavy", `${file} is large, and pictures in public/ are not made smaller.`, "Add it as a picture of the site.", { where: file, run: `vbs image ${file} --alt "what it shows"` }));
-  for (const [name, all] of [["look", LOOKS], ["palette", PALETTES], ["header", HEADERS], ["footer", FOOTERS], ["background", BACKGROUNDS], ["motion", MOTIONS]] as const) if (!Object.hasOwn(all, config[name])) out.push(error(`${name}.unknown`, `There is no ${name} called "${config[name]}".`, `See what there is: vbs set ${name}`, { where: "vbs.json", run: `vbs set ${name} ${Object.keys(all)[0]}` }));
+  for (const [name, all] of [["look", LOOKS], ["palette", PALETTES], ["header", HEADERS], ["footer", FOOTERS], ["background", BACKGROUNDS], ["motion", MOTIONS], ...EFFECT_KINDS.map((k) => [k, EFFECTS[k].all] as const)] as const) if (!Object.hasOwn(all, config[name])) out.push(error(`${name}.unknown`, `There is no ${name} called "${config[name]}".`, `See what there is: vbs set ${name}`, { where: "vbs.json", run: `vbs set ${name} ${Object.keys(all)[0]}` }));
   if (config.accent !== null) attempt(() => { out.push(...accentFor(config.accent!, colorsOf(config.palette).ground).problems); });
   const sending = sendingOf(config, p.brand);
   if (!sending.ready && p.pages.some((x) => x.sections.some((s) => s.section === "message" || heroOf(s.design ?? "").extra === "form"))) out.push(error("forms.nowhere", "There is a form, but what people send would go nowhere.", missingForForms(sending.to), { where: "vbs.json", run: "vbs set forms" }));
