@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 V and Bruno LLC
+
+import { LOOKS, MOTIONS, SECTIONS, SECTION_NAMES, kindOf } from "../catalog/index.ts";
+import { ScootError, closest } from "./errors.ts";
+import { describe } from "./schema.ts";
+import { FIELD_TYPES } from "./spec.ts";
+
+// Help, one thing at a time. A model reads 100 to 300 tokens instead of a book.
+
+const COMMANDS: Record<string, string> = {
+  "new <folder> --mode static|web": "make a project", next: "show the question to answer now", "answer '<text>'": "answer it; --file <path> for a long answer",
+  "back, forward, go <step>": "move between the questions", where: "all steps, and which are done", "say '<facts>'": "save something the user told you",
+  "image <file> --alt \"…\"": "add a picture in any format", "logo <file> [--icon <file>]": "add the logo and make every icon",
+  "set <name> <value>": "look, motion, accent, url, gtm, stage, auth, hash, layers, mode, or public:<table>", "secret set|make|list": "keep keys and passwords; values are never shown",
+  build: "build the site into dist/", dev: "look at the site on this computer", doctor: "find every problem and its fix; --prompt writes a question for a stronger model", "fix": "do every repair that is safe to do by itself",
+  "history, undo <number>": "see saved states and go back to one", "own <file>, reset <file>": "keep your own version of a file, or take the framework's back", "make skeleton <name>": "a grey stand-in shown while something loads",
+  "admin <email>": "make the first admin of the real site", deploy: "put the site on Cloudflare", "ride --model <address>": "let a model on this computer answer every question", mcp: "offer all of this to a model as tools", "docs [thing]": "this help",
+};
+const TOPICS: Record<string, string> = {
+  start: "VB Scoot asks small questions and writes the code. Loop: `vbs next`, `vbs answer '…'`, until it says the site is ready. Then `vbs build`. A wrong answer changes nothing and says what to correct. Never write files yourself.",
+  commands: Object.entries(COMMANDS).map(([k, v]) => `- vbs ${k}: ${v}`).join("\n"),
+  about: "Ask the user, then send their words. Every number, price, name, phone and email on the site must come from them. If they tell you more later: vbs say '…'.",
+  brand: "The name, a short tagline and a description. Used in the header, for search engines and in link previews.",
+  mode: "static: pages only, runs on Cloudflare Pages for free. web: also keeps records and lets people sign in, runs on Cloudflare Workers with a D1 database. Change later with: vbs set mode web",
+  tables: "One table for each kind of thing the site keeps, in plural: members, classes, enquiries. Not for people who sign in: the panel has those.",
+  table: `A table has 1 to 12 fields. Types: ${FIELD_TYPES.join(", ")}.\n"belongsTo" says that each row belongs to one row of another table: a payment belongs to a member.\n"visitors": "nothing" (private), "read" (EVERYONE can see all of it), "add" (send in by a form, cannot see).\nFields can be added later. The kind of an existing field cannot change; give the new one another name.`,
+  layers: "guest: everyone. employee: signs in and works with records. admin: can do everything. Choose owner for guest and admin only, team for all three.",
+  auth: "better-auth keeps sessions in the database. jwt uses a signed token. Both hash passwords with scrypt, about 90 ms of computing for each sign-in. `vbs set hash argon2id` takes about 155 ms. Cloudflare documents 10 ms per request for its free plan; small sites are often fine, and the paid plan is recommended if sign-ins start to fail.",
+  link: "A record can belong to another one: each payment is of one member, and one member can have many payments. The framework adds the column, such as member_id, and shows a list to choose from.",
+  see: "Who can see the records. Details of people and money are never offered here. A person can open a table with `vbs set public:books read`.",
+  routes: `src/routes.ts is written for you. Your own routes go in src/routes.custom.ts:
+const HoursController = () => import("@/controllers/hours_controller");
+router.get("/api/hours/:day", [HoursController, "show"]).as("hours.show").access("guest");
+Make the file first: vbs make controller hours`,
+  pages: 'Each page has a name, a title (at most 60 characters) and a description (50 to 160). "home" is the first. The panel at /admin already exists.',
+  page: "Choose 2 to 7 sections from the numbered list. Start with hero, end with cta or contact. Leave out sections that need facts the user did not give.",
+  section: `Fill in the fields exactly as listed. Help for one kind: vbs docs <name>. Kinds: ${SECTION_NAMES.join(", ")}. If it does not fit: vbs answer drop`,
+  look: Object.entries(LOOKS).map(([k, v]) => `- ${k}: ${v.says}`).join("\n"),
+  motion: Object.entries(MOTIONS).map(([k, v]) => `- ${k}: ${v}`).join("\n"),
+  accent: "One main colour, by name or as #rrggbb. Text on it is black or white, whichever reads better. Colours that glow are made calmer, and links are darkened until they read well.",
+  spacing: "Spaces are fixed: 1 to 8 (4 to 32 pixels) inside a section, 16, 24 and 32 (64, 96 and 128 pixels) between sections. Text sizes are text-h1, text-h2, text-h3, text-lead and text-small.",
+  images: "vbs image <file> --alt \"what it shows\". Any format but HEIC. Pictures become WebP in several sizes. Files in public/ are copied as they are.",
+  logo: "vbs logo <file>. Any picture format. Empty edges are cut off. A wide logo needs a square mark for the small icon: --icon <file>.",
+  seo: "Titles, descriptions, link pictures, sitemap, robots, llms.txt and structured data are made from your answers. Only the address is needed: vbs set url https://my-site.com",
+  analytics: "vbs set gtm GTM-XXXXXXX. Every button and link reports a click under its own name. To choose a name: vbs dev, then \"Name a click\" at the bottom right.",
+  secrets: "The user types them: vbs secret set MAIL_KEY. Nobody sees the value again, and a model only ever sees the names.",
+  deploy: "vbs deploy. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. Before the first time, the user signs in with: npx wrangler login",
+  files: "src/views/pages, sections, layouts and components/<group> hold .vbh files. src/data holds the words. context holds what was answered. Files marked \"Written by VB Scoot\" are written again on every change.",
+  vbh: "A .vbh file starts with --- , then imports and values, then --- , then HTML with {values}. It runs on the server or at build time, never in the browser.",
+  limits: "Not for bookings, payments or anything where two people must not take the same thing at once. One language per site.",
+  step: "Go to any question again: vbs where shows the numbers, vbs go <number> opens one. A new answer replaces the old one.",
+};
+
+export const ITEMS: Record<string, string> = { ...TOPICS, ...Object.fromEntries(SECTION_NAMES.map((s) => [s, `Section "${s}": ${kindOf(s).says}.${kindOf(s).web ? " Only in web apps." : ""}${kindOf(s).facts ? " Only with facts from the user." : ""}\n${describe(SECTIONS[s].shape)}`])) };
+export const tokens = (text: string): number => Math.ceil(text.length / 3.6);
+
+export function help(thing: string): string {
+  const hit = ITEMS[thing.toLowerCase()] ?? ITEMS[thing.toLowerCase().replace(/s$/, "")];
+  if (hit !== undefined) return `# ${thing}\n\n${hit}`;
+  const near = closest(thing, Object.keys(ITEMS));
+  throw new ScootError("docs.none", `There is no help for "${thing}".`, `${near === null ? "" : `Did you mean "${near}"? `}There is help for: ${Object.keys(ITEMS).join(", ")}.`);
+}
+export const index = (): string => `Help for one thing: vbs docs <thing>\n\n${Object.keys(ITEMS).join(", ")}\n\nThe whole manual: vbs docs --all`;
+export const manual = (): string => `# VB Scoot, the whole manual\n\n${Object.entries(ITEMS).map(([k, v]) => `## ${k}\n\n${v}`).join("\n\n")}\n`;
+/** Parts of the manual, each at most `size` tokens, never cut in the middle of a topic. */
+export function chunks(size = 1500): string[] {
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(ITEMS)) {
+    const part = `## ${k}\n\n${v}`;
+    const last = out.at(-1);
+    if (last !== undefined && tokens(last) + tokens(part) <= size) out[out.length - 1] = `${last}\n\n${part}`; else out.push(part);
+  }
+  return out;
+}
+export function wholeManual(sure: boolean): string {
+  const n = tokens(manual());
+  if (sure) return manual();
+  return `CAREFUL: the whole manual is about ${n} tokens. In a model with a small memory (a context of 10,000 to 16,000 tokens) it can push out your instructions and your work.\n\nBetter:\n- one thing: vbs docs <thing>\n- in ${chunks().length} parts: vbs docs --part 1\n\nTo read it all anyway: vbs docs --all --yes`;
+}

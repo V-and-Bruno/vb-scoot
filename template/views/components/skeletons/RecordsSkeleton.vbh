@@ -1,0 +1,5 @@
+---
+import { Skeleton } from "@/views/components/ui/skeleton";
+const { rows = 3 } = props;
+---
+<div class="grid gap-4" aria-busy="true" aria-label="Loading">{Array.from({ length: rows }, (_, i) => <Skeleton key={i} class="h-16 w-full" />)}</div>

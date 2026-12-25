@@ -1,0 +1,6 @@
+---
+import { Star, Heart, Shield, Clock, MapPin, Phone, Users, Wrench, Leaf, Sparkles, Check, ChartColumn } from "lucide-react";
+const icons = { star: Star, heart: Heart, shield: Shield, clock: Clock, map: MapPin, phone: Phone, people: Users, tool: Wrench, leaf: Leaf, spark: Sparkles, check: Check, chart: ChartColumn };
+const Shape = icons[props.name] ?? Star;
+---
+<Shape class="size-6" aria-hidden="true" />

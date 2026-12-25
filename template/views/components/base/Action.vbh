@@ -1,0 +1,6 @@
+---
+import { Button } from "@/views/components/ui/button";
+// A link that looks like a button. Its click is reported under the name in data-event.
+const { link, variant = "default" } = props;
+---
+{link && <Button asChild size="lg" variant={variant}><a href={link.to} data-event={link.event}>{link.label}</a></Button>}

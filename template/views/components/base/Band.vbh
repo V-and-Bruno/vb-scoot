@@ -1,0 +1,15 @@
+---
+// One section of a page. All spacing between sections is decided here and nowhere else.
+const { id, title, text, tone = "plain", center = false, children, top = false } = props;
+---
+<section id={id} data-section={id} class={`px-4 py-16 md:px-8 md:py-24 ${tone === "soft" ? "bg-muted" : ""}`}>
+  <div class="mx-auto max-w-6xl">
+    {title && (
+      <header data-reveal class={`mb-8 max-w-2xl ${center ? "mx-auto text-center" : ""}`}>
+        {top ? <h1 class="text-h1">{title}</h1> : <h2 class="text-h2">{title}</h2>}
+        {text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}
+      </header>
+    )}
+    {children}
+  </div>
+</section>

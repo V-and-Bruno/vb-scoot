@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 V and Bruno LLC
+
+import { cpSync, existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { build as bundle, type BuildFailure, type Plugin } from "esbuild";
+import { SECTION_NAMES } from "../catalog/index.ts";
+import { adminCss, buildImages, ogImage, siteCss } from "./assets.ts";
+import { ScootError, type Problem } from "./errors.ts";
+import { HOME, hash, type Project } from "./project.ts";
+import { llms, robots, seoOf, sitemap } from "./seo.ts";
+import { camel } from "./spec.ts";
+import { controllerFile, functionsFile, inOrder, migrate, NOTE, pageFile, pagesController, routesFile, schemaFile, typesFile } from "./tables.ts";
+import { compileVbh } from "./vbh.ts";
+import { appDocs } from "./docs.ts";
+
+export const COMPATIBLE = "2026-09-01";
+const workerName = (p: Project): string => p.brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "my-site";
+
+/** Write every file that follows from the tables, the pages and the settings. */
+export function generate(p: Project): Problem[] {
+  const said: (Problem | null)[] = [];
+  const { config, brand, pages, tables } = p;
+  const web = config.mode === "web";
+  const wanted = new Set<string>();
+  const make = (file: string, text: string): void => { wanted.add(file); said.push(p.make(file, text)); };
+  for (const page of pages) {
+    make(`src/views/pages/${page.name}.vbh`, pageFile(page));
+    const contents = Object.fromEntries(page.sections.map((s) => [s.id, p.content(page.name, s.id) ?? {}]));
+    make(`src/seo/generated/${camel(page.name)}SEO.ts`, `// ${NOTE}\nexport default ${JSON.stringify(seoOf(brand, page, contents, config.url, "Home"), null, 2)};\n`);
+  }
+  make("src/seo/brand/BRAND.ts", `// ${NOTE}\n/** The facts about this site. Everything that shows a name, an address or a phone number reads them here. */\nexport const BRAND = ${JSON.stringify({ ...brand, url: config.url }, null, 2)} as const;\n`);
+  if (web) {
+    inOrder(tables);
+    make("src/db/schema.ts", schemaFile(tables));
+    make("src/db/tables.json", `${JSON.stringify(tables, null, 2)}\n`);
+    for (const t of tables) {
+      make(`src/helpers/types/${t.name}.ts`, typesFile(t));
+      make(`src/helpers/functions/server/${t.name}.ts`, functionsFile(t));
+      make(`src/controllers/${t.name}_controller.ts`, controllerFile(t));
+    }
+    make("src/controllers/pages_controller.ts", pagesController(p));
+    make("src/routes.ts", routesFile(p));
+    migrate(p, readFileSync(join(HOME, "runtime/tables.sql"), "utf8"));
+  }
+  const old = p.json<{ d1_databases?: { database_id?: string }[]; name?: string } | null>(".vbs/cloudflare.json", null);
+  make("wrangler.jsonc", `// ${NOTE}\n${JSON.stringify(web
+    ? { name: workerName(p), main: "dist/server/index.js", compatibility_date: COMPATIBLE, compatibility_flags: ["nodejs_compat"], no_bundle: true, assets: { directory: "dist/client" }, d1_databases: [{ binding: "DB", database_name: `${workerName(p)}-db`, database_id: p.json<{ database?: string }>("context/cloudflare.json", {}).database ?? old?.d1_databases?.[0]?.database_id ?? "local", migrations_dir: "src/db/migrations" }], observability: { enabled: true } }
+    : { name: workerName(p), pages_build_output_dir: "dist/client", compatibility_date: COMPATIBLE }, null, 2)}\n`);
+  // Files made for a page or a table that is gone go too, unless someone changed them.
+  for (const file of Object.keys(p.made)) if (!wanted.has(file) && p.made[file] !== "yours" && !p.isEdited(file)) { p.remove(file); delete p.made[file]; }
+  p.saveMade();
+  return said.filter((x) => x !== null);
+}
+
+const vbh = (p: Project): Plugin => ({ name: "vbh", setup(b) {
+  b.onLoad({ filter: /\.vbh$/ }, ({ path }) => ({ contents: compileVbh(readFileSync(path, "utf8"), path.slice(p.root.length + 1).replaceAll("\\", "/")), loader: "tsx", resolveDir: dirname(path) }));
+} });
+const scoot: Plugin = { name: "vb-scoot", setup(b) {
+  const at = (file: string) => () => ({ path: join(HOME, "runtime", file) });
+  b.onResolve({ filter: /^vb-scoot\/jsx\/jsx-(?:dev-)?runtime$/ }, at("jsx-runtime.ts"));
+  b.onResolve({ filter: /^vb-scoot\/http$/ }, at("http.ts"));
+  b.onResolve({ filter: /^vb-scoot\/auth$/ }, at("auth.ts"));
+  b.onResolve({ filter: /^vb-scoot\/site$/ }, at("site.tsx"));
+} };
+
+async function run(p: Project, options: Parameters<typeof bundle>[0]): Promise<void> {
+  const nodePaths: string[] = [];
+  for (let at = HOME; ; at = dirname(at)) { if (existsSync(join(at, "node_modules"))) nodePaths.push(join(at, "node_modules")); if (dirname(at) === at) break; }
+  try {
+    await bundle({ absWorkingDir: p.root, bundle: true, format: "esm", target: "es2023", jsx: "automatic", logLevel: "silent", nodePaths, plugins: [vbh(p), scoot], minify: p.config.stage === "production", alias: { "@/views/components/ui": existsSync(p.path("src/views/components/ui")) ? p.path("src/views/components/ui") : join(HOME, "template/ui"), "@": p.path("src") }, ...options, define: { "process.env.NODE_ENV": JSON.stringify(p.config.stage), ...options.define } });
+  } catch (e) {
+    const first = (e as BuildFailure).errors?.[0];
+    if (first === undefined) throw e;
+    const problem = (first.detail as { problem?: Problem } | undefined)?.problem;
+    if (problem !== undefined) throw new ScootError(problem.code, problem.what, problem.fix, problem);
+    const where = first.location === null ? undefined : `${first.location.file}:${first.location.line}`;
+    const lost = /Could not resolve "([^"]+)"/.exec(first.text)?.[1];
+    if (lost !== undefined) throw new ScootError("import.lost", `${where ?? "A file"} imports "${lost}", which does not exist.`, lost.startsWith("@/") ? "Check the name and the folder, or remove the import." : "Only what VB Scoot brings can be imported. Remove the import.", { ...(where === undefined ? {} : { where }), run: "vbs doctor" });
+    throw new ScootError("build.code", first.text, "Fix this line, or go back to the last state that worked.", { ...(where === undefined ? {} : { where }), run: "vbs history" });
+  }
+}
+
+export interface Result { pages: number; files: number; problems: Problem[]; web: boolean }
+/** Build the whole site into dist/. */
+export async function buildSite(p: Project): Promise<Result> {
+  const problems = generate(p);
+  const { config, brand, pages, tables } = p;
+  if (pages.length === 0) throw new ScootError("page.none", "There are no pages yet.", "Answer the next question first.", { run: "vbs next" });
+  if (!pages.some((x) => x.path === "/")) throw new ScootError("page.home", 'There is no page at "/".', "One page must be the home page.", { run: "vbs go pages" });
+  for (const page of pages) for (const s of page.sections) if (p.content(page.name, s.id) === null) throw new ScootError("content.none", `The section "${s.id}" on the page "${page.name}" has no words yet.`, "Write them.", { run: `vbs go section:${page.name}/${s.id}` });
+  const web = config.mode === "web";
+  p.remove("dist");
+  let files = 0;
+  const out = (file: string, data: string | Uint8Array): void => { files += 1; p.write(`dist/client/${file}`, data); };
+  if (p.has("public")) cpSync(p.path("public"), p.path("dist/client"), { recursive: true });
+  const named = (name: string, ext: string, data: string): string => { const file = `assets/${name}-${hash(data)}.${ext}`; out(file, data); return `/${file}`; };
+
+  const [{ images, logo }, css] = await Promise.all([buildImages(p, out), siteCss(p, out)]);
+  for (const page of pages) out(`images/og/${page.name}.png`, ogImage(p, page, brand));
+  await Promise.all([
+    run(p, { entryPoints: { site: join(HOME, "runtime/client.ts") }, outdir: p.path(".vbs/build"), platform: "browser", format: "iife" }),
+    web ? run(p, { entryPoints: { admin: join(HOME, "runtime/admin/main.tsx") }, outdir: p.path(".vbs/build"), platform: "browser" }) : null,
+  ]);
+  const urls = { css: named("site", "css", css), js: named("site", "js", p.text(".vbs/build/site.js")), adminJs: web ? named("admin", "js", p.text(".vbs/build/admin.js")) : "", adminCss: web ? named("admin", "css", await adminCss(out)) : "" };
+  const docs = appDocs(p);
+  p.write("docs/APP.md", docs);
+
+  const used = SECTION_NAMES.filter((s) => web || pages.some((x) => x.sections.some((y) => y.section === s)));
+  const own = web && p.has("src/middleware/custom.ts");
+  p.write(".vbs/entry.ts", `import { createSite } from "vb-scoot/site";
+${used.map((s) => `import S_${s} from "@/views/sections/${s}.vbh";`).join("\n")}
+${pages.map((x, i) => `import P${i} from "@/views/pages/${x.name}.vbh";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`).join("\n")}
+${web ? 'import router from "@/routes";\nimport * as schema from "@/db/schema";' : "const router = null, schema = {};"}
+${own ? 'import before from "@/middleware/custom";' : "const before = null;"}
+export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, tables: ${JSON.stringify(web ? tables : [])}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},
+  sections: { ${used.map((s) => `${JSON.stringify(s)}: S_${s}`).join(", ")} },
+  pages: { ${pages.map((x, i) => `${JSON.stringify(x.name)}: { view: P${i}, seo: E${i}, spec: ${JSON.stringify(x)}, contents: ${JSON.stringify(Object.fromEntries(x.sections.map((s) => [s.id, p.content(x.name, s.id)])))} }`).join(",\n    ")} } } as any);
+${web ? "export default site.server();" : ""}
+`);
+  await run(p, { entryPoints: { index: p.path(".vbs/entry.ts") }, outdir: p.path(web ? "dist/server" : ".vbs/build"), platform: "neutral", mainFields: ["module", "main"], conditions: ["workerd", "worker", "node", "module", "import"], external: ["node:*", "cloudflare:*"], banner: { js: 'import { createRequire as __r } from "node:module"; const require = __r("file:///C:/x.js");' } });
+  if (!web) {
+    const { site } = (await import(`${pathToFileURL(p.path(".vbs/build/index.js")).href}?v=${hash(p.text(".vbs/build/index.js"))}`)) as { site: { show(name: string): Promise<string> } };
+    for (const page of pages) out(page.path === "/" ? "index.html" : `${page.path.slice(1)}/index.html`, await site.show(page.name));
+    if (!p.has("public/404.html")) out("404.html", (await site.show(pages[0]!.name)).replace(/<main id="main">[\s\S]*<\/main>/, '<main id="main" class="flex min-h-96 flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">This page took another road</h1><a class="underline" href="/">Back to the start</a></main>').replace("</title>", '</title><meta name="robots" content="noindex">'));
+    const open = config.gtm !== null && config.stage === "production";
+    out("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; img-src 'self' data:${open ? " https:" : ""}; style-src 'self' 'unsafe-inline'; script-src 'self'${open ? " 'unsafe-inline' https:" : ""}; connect-src 'self'${open ? " https:; frame-src https:" : ""}\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`);
+  } else out("_headers", "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");
+  out("robots.txt", robots(config.url, web));
+  out("llms.txt", llms(brand, pages, config.url));
+  if (config.url !== null) out("sitemap.xml", sitemap(pages, config.url));
+  p.write(".vbs/built.json", JSON.stringify({ stamp: stampOf(p), stage: config.stage }));
+  return { pages: pages.length, files, problems, web };
+}
+/** Changes whenever something that goes into the site changes. */
+export const stampOf = (p: Project): string => hash(["vbs.json", ...p.files("src"), ...p.files("public")].map((f) => `${f}:${hash(readFileSync(p.path(f)))}`).join("\n"), 20);

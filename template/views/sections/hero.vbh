@@ -1,0 +1,15 @@
+---
+import Action from "@/views/components/base/Action.vbh";
+import Picture from "@/views/components/base/Picture.vbh";
+const { id, title, text, action, second, image } = props;
+---
+<section id={id} data-section={id} class="px-4 py-16 md:px-8 md:py-32">
+  <div class={`mx-auto max-w-6xl ${image ? "grid items-center gap-8 md:grid-cols-2" : "text-center"}`}>
+    <div data-reveal class={image ? "" : "mx-auto max-w-3xl"}>
+      <h1 class="text-h1">{title}</h1>
+      <p class="mt-6 text-lead text-muted-foreground">{text}</p>
+      <div class={`mt-8 flex flex-wrap gap-4 ${image ? "" : "justify-center"}`}><Action link={action} /><Action link={second} variant="outline" /></div>
+    </div>
+    {image && <div data-reveal><Picture image={image} first /></div>}
+  </div>
+</section>

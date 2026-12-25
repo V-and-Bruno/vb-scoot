@@ -1,0 +1,12 @@
+---
+import { Button } from "@/views/components/ui/button";
+const { id, title, text, action, top } = props;
+const Title = top ? "h1" : "h2";
+---
+<section id={id} data-section={id} class="px-4 py-16 md:px-8 md:py-24">
+  <div data-reveal class="mx-auto max-w-6xl rounded-xl bg-primary px-4 py-16 text-center text-primary-foreground md:px-8">
+    <Title class="mx-auto max-w-2xl text-h2">{title}</Title>
+    {text && <p class="mx-auto mt-4 max-w-2xl text-lead">{text}</p>}
+    <div class="mt-8"><Button asChild size="lg" variant="secondary"><a href={action.to} data-event={action.event}>{action.label}</a></Button></div>
+  </div>
+</section>

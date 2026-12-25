@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.vbh";
+const { id, title, items, top } = props;
+---
+<Band id={id} title={title} top={top} center tone="soft">
+  <dl class="flex flex-wrap justify-center gap-8 text-center">{items.map((item) => <div key={item.label} class="flex min-w-32 flex-col-reverse"><dt class="text-muted-foreground">{item.label}</dt><dd class="text-h1" data-number-up>{item.value}</dd></div>)}</dl>
+</Band>

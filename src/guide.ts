@@ -1,0 +1,440 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 V and Bruno LLC
+
+import { LOOKS, MOTIONS, SECTIONS, SECTION_NAMES, kindOf, type SectionName } from "../catalog/index.ts";
+import { generate } from "./build.ts";
+import { accentFor, rgb, hex } from "./color.ts";
+import { ScootError, choose, closest, tell } from "./errors.ts";
+import { webFiles } from "./new.ts";
+import type { Project } from "./project.ts";
+import { checkShape, describe, isObject, readAnswer, toJsonSchema, type Json } from "./schema.ts";
+import { FIELD_TYPES, columnsOf, label, singular, type FieldType, type Layer, type PageSpec, type TableSpec, snake } from "./spec.ts";
+import { inOrder } from "./tables.ts";
+
+// The whole conversation with a model. One small question at a time; every answer is checked before anything is written.
+// There is one piece of state: which step is open, and which are done. Everything else is read from the project.
+
+interface State { at: string | null; done: string[] }
+export interface Step { id: string; title: string; ask: () => string; take: (answer: string) => string[]; /** the only shape an answer can have, for model servers that can enforce it */ schema?: () => Json }
+const listSchema = (key: string, properties: Json, max: number, required = Object.keys(properties)): Json => ({ type: "object", properties: { [key]: { type: "array", minItems: 1, maxItems: max, items: { type: "object", properties, required, additionalProperties: false } } }, required: [key], additionalProperties: false });
+const short = (maxLength: number, minLength = 1): Json => ({ type: "string", minLength, maxLength });
+export interface Turn { ok: boolean; text: string }
+
+const COLORS: Record<string, string> = { blue: "#1f5fd6", navy: "#1e3a6e", teal: "#0f766e", green: "#2f7d32", olive: "#5c6b1e", orange: "#c2500f", red: "#c02626", pink: "#be2f72", purple: "#6d3fc4", brown: "#7a4a22", black: "#1b1c20" };
+const ALIAS: Record<string, FieldType> = { str: "string", varchar: "string", char: "string", name: "string", url: "string", address: "string", longtext: "text", textarea: "text", markdown: "text", description: "text", int: "integer", number: "integer", count: "integer", float: "decimal", double: "decimal", money: "decimal", price: "decimal", currency: "decimal", bool: "boolean", checkbox: "boolean", datetime: "date", timestamp: "date", time: "string", enum: "choice", select: "choice", status: "choice", tel: "phone", telephone: "phone", mail: "email" };
+const RESERVED = new Set(["user", "users", "session", "sessions", "account", "accounts", "verification", "settings", "admin", "api", "pages", "order", "orders_by", "group", "select", "table", "index", "values", "vbs_settings", "vbs_hits", "d1_migrations"]);
+const plural = (name: string): string => (singular(name) !== name || /(?:data|staff|news|equipment)$/.test(name) ? name : /[^aeiou]y$/.test(name) ? `${name.slice(0, -1)}ies` : /(?:s|sh|ch|x)$/.test(name) ? `${name}es` : `${name}s`);
+
+/** "2", "2.", "warm", "I choose warm" and {"choice": 2} all mean the same. */
+function pick(answer: string, all: readonly string[], what: string): string {
+  let text = answer.trim();
+  if (/^\s*[{["]/.test(text)) { const v = readJson(text); text = String(isObject(v) ? Object.values(v)[0] : Array.isArray(v) ? v[0] : v); }
+  const number = /^\D{0,12}?(\d+)\b/.exec(text)?.[1];
+  if (number !== undefined && all[Number(number) - 1] !== undefined) return all[Number(number) - 1]!;
+  const named = all.filter((x) => new RegExp(`\\b${x}\\b`, "i").test(text));
+  return named.length === 1 ? named[0]! : choose(text.slice(0, 40), all, what);
+}
+const readJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return readAnswer(text); } };
+const menu = (items: Record<string, string>): string => Object.entries(items).map(([k, says], i) => `${i + 1}. ${k}: ${says}`).join("\n");
+const an = (word: string): string => `${/^[aeio]|^u(?!s|ni)/i.test(word) ? "an" : "a"} ${word}`;
+/** Details of people and money are never shown to everyone by answering a question. Only a person can open them. */
+const isPrivate = (t: TableSpec): boolean => t.fields.some((f) => f.type === "email" || f.type === "phone" || /address|birth|salary|password|passport/.test(f.name)) || /payment|invoice|salar|loan|order|enquir|inquir|message|member|customer|client|patient|student|person|people|user|lead|request|application/.test(t.name);
+/** Things that happen, and the people they happen to. A payment is of a member; a member is never of a payment. */
+const HAPPENS = /payment|invoice|order|enquir|inquir|message|visit|booking|loan|request|application|review|note|attendance|purchase|sale|ticket|lead|question|comment|report|donation|subscription/;
+const PEOPLE = /member|customer|client|patient|student|person|people|user|reader|coach|teacher|trainer|staff|guest|employee|visitor/;
+const FIRST_CONTACT = /enquir|inquir|lead|application/;
+/** What only the team knows: never asked of a stranger. */
+const forTeam = (t: TableSpec, field: string): boolean => /status|(?:^|_)paid|payment|total|cost|_since$|^notes?$|^is_member|assigned/.test(field) || field === `${singular(t.name)}_date`;
+const inboxes = (p: Project): TableSpec[] => (p.config.mode === "web" ? p.tables.filter((t) => FIRST_CONTACT.test(t.name) || /message|question|request/.test(t.name)) : []);
+const listOf = (answer: string, key: string): unknown[] => { const v = readAnswer(answer); const list = Array.isArray(v) ? v : isObject(v) ? v[key] : undefined; if (!Array.isArray(list)) throw new ScootError("answer.shape", `The answer has no list "${key}".`, `Send {"${key}": [ … ]}.`); return list; };
+
+/** Numbers, addresses and names in a text must come from the user. This is what stops a model from making things up. */
+export function checkFacts(notes: string, section: string, content: unknown, where: string): void {
+  const plain = notes.toLowerCase().replace(/(\d)[ ,](?=\d)/g, "$1");
+  const phones = new Set((notes.match(/\+?\d[\d ()-]*\d/g) ?? []).map((x) => x.replace(/\D/g, "")));
+  const walk = (v: unknown, at: string, field: string): void => {
+    if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${at}[${i}]`, field));
+    if (isObject(v)) return Object.entries(v).forEach(([k, x]) => walk(x, `${at}.${k}`, k));
+    if (typeof v !== "string" || ["to", "image", "table", "columns", "icon", "side", "style"].includes(field)) return;
+    const invented = (what: string): never => { throw new ScootError("fact.unknown", `${JSON.stringify(what)} is not something the user told us.`, "Leave it out, or ask the user. When they answer, save it first, then send this again.", { where: at, why: "Made-up facts on a real website can hurt the business.", run: `vbs say "<what the user said>"` }); };
+    for (const mail of v.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? []) if (!plain.includes(mail.toLowerCase().replace(/\.$/, ""))) invented(mail);
+    for (const cut of v.match(/[\w.+-]+@[\w-]*(?![\w.-]*\.\w)/g) ?? []) invented(cut);
+    if (section === "stats" && field === "value" && (/@|https?:/.test(v) || v.replace(/\D/g, "").length > 7)) throw new ScootError("stats.value", `${JSON.stringify(v)} is not a quantity.`, 'A number here counts something, such as "250 members". Phone and email belong in the contact section. With fewer than two real numbers, answer: drop', { where: at });
+    for (const [number] of v.matchAll(/\+?\d[\d ,.()-]*\d|\d/g)) {
+      const bare = number.replace(/\D/g, "");
+      const small = bare.length === 1 && !/[%$€£]|\b(?:aed|usd|eur|years?|stars?)\b/i.test(v) && !["price", "value", "per"].includes(field);
+      // A long number is one phone number; a short one can be a range such as 20-45, whose parts count one by one.
+      const told = bare.length > 6 ? phones.has(bare) : (number.replace(/(\d)[ ,](?=\d{3})/g, "$1").match(/\d+/g) ?? []).every((n) => new RegExp(`(?<!\\d)${n}(?!\\d)`).test(plain));
+      if (!small && !told) invented(number.trim());
+    }
+    for (const [claim] of v.matchAll(/\b(?:dozens|hundreds|thousands|millions) of\b|\baward[- ]winning\b|\bguaranteed?\b|\bcertified\b|\bno\. ?1\b/gi)) if (!plain.includes(claim.toLowerCase())) invented(claim);
+    if (section === "team" && field === "name" && !new RegExp(`(?<!\\w)${v.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(notes)) invented(v);
+    if (["testimonials", "team"].includes(section) && ["name", "quote"].includes(field) && !plain.includes(v.toLowerCase().slice(0, 40).replace(/[."“”]+$/, ""))) invented(v);
+  };
+  walk(content, where, "");
+}
+
+export class Guide {
+  readonly p: Project;
+  constructor(p: Project) { this.p = p; }
+  get state(): State { return this.p.json("context/guide.json", { at: null, done: [] }); }
+  #keep(state: State): void { this.p.save("context/guide.json", state); }
+
+  /** Every step of this project, in order. New tables and pages bring new steps. */
+  get steps(): Step[] {
+    const p = this.p;
+    const web = p.config.mode === "web";
+    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" ? [this.#mode()] : []), this.#brand(), this.#look(), this.#motion(), this.#accent()];
+    if (web) {
+      out.push(this.#layers(), this.#auth(), this.#tables());
+      // Parents first, so a child can point to them.
+      let tables = p.tables;
+      try { tables = inOrder(tables); } catch { /* the doctor reports it */ }
+      out.push(...p.tables.flatMap((t) => (this.#parents(t).length === 0 ? [] : [this.#link(t)])));
+      out.push(...tables.flatMap((t) => [this.#table(t), ...(t.fields.length === 0 || isPrivate(t) ? [] : [this.#see(t)])]));
+    }
+    if (p.config.mode !== "blank") {
+      out.push(this.#pages());
+      for (const page of p.pages) out.push(this.#page(page), ...page.sections.map((s) => this.#section(page, s)));
+      out.push(this.#logo());
+    }
+    return out;
+  }
+  /** the open step, or null when everything is answered */
+  get current(): Step | null {
+    const { at, done } = this.state;
+    const steps = this.steps;
+    return steps.find((s) => s.id === at) ?? steps.find((s) => !done.includes(s.id)) ?? null;
+  }
+
+  next(): string {
+    const step = this.current;
+    if (step === null) return this.#finished();
+    const steps = this.steps;
+    const redo = this.state.done.includes(step.id);
+    return `STEP ${steps.findIndex((s) => s.id === step.id) + 1} of ${steps.length}: ${step.title}${redo ? " (answered before; a new answer replaces it)" : ""}\n\n${step.ask()}\n\nSend it with: vbs answer '<your answer>'   Other ways: vbs back, vbs where, vbs docs ${step.id.split(":")[0]}`;
+  }
+  #finished(): string {
+    return `EVERY QUESTION IS ANSWERED.\n\nNow run: vbs build\nThen tell the user to look at the site with: vbs dev\n\nTo change something, go to its step. Examples:\n${this.steps.filter((s) => /^(?:page|section|table|look|pages)/.test(s.id)).slice(0, 8).map((s) => `- vbs go ${s.id}`).join("\n")}\nAll steps: vbs where`;
+  }
+  /** Take an answer. A wrong one changes nothing and says what to fix. */
+  answer(text: string): Turn {
+    const step = this.current;
+    if (step === null) return { ok: true, text: this.#finished() };
+    try {
+      if (text.trim() === "") throw new ScootError("answer.empty", "The answer is empty.", "Read the question again and answer it.", { run: "vbs next" });
+      const notes = step.take(text);
+      if (this.p.config.mode !== "blank") generate(this.p);
+      const done = [...new Set([...this.state.done, step.id])];
+      const ids = new Set(this.steps.map((s) => s.id));
+      this.#keep({ at: null, done: done.filter((id) => ids.has(id)) });
+      return { ok: true, text: [`OK: ${step.title}.`, ...notes.map((n) => `Note: ${n}`), "", this.next()].join("\n") };
+    } catch (e) {
+      if (!(e instanceof ScootError)) throw e;
+      return { ok: false, text: `${tell({ ...e.problem, run: e.problem.run ?? "vbs answer '<the whole corrected answer>'" })}\n\nNothing was changed. This is still the step "${step.title}".` };
+    }
+  }
+  /** Mark a step as answered by another command, such as vbs logo. */
+  finish(id: string): void { const { at, done } = this.state; this.#keep({ at: at === id ? null : at, done: [...new Set([...done, id])] }); }
+  go(to: string): string {
+    const steps = this.steps;
+    const here = this.current;
+    const at = here === null ? steps.length : steps.findIndex((s) => s.id === here.id);
+    if (to === "back" || to === "forward") {
+      const next = steps[at + (to === "back" ? -1 : 1)];
+      if (next === undefined) return to === "back" ? `This is the first step.\n\n${this.next()}` : this.#finished();
+      if (to === "forward" && here !== null && !this.state.done.includes(here.id)) throw new ScootError("step.open", `The step "${here.title}" has no answer yet.`, "Answer it first.", { run: "vbs next" });
+      this.#keep({ ...this.state, at: next.id });
+      return this.next();
+    }
+    const id = /^\d+$/.test(to) ? steps[Number(to) - 1]?.id : steps.find((s) => s.id === to)?.id;
+    if (id === undefined) { const near = closest(to, steps.map((s) => s.id)); throw new ScootError("step.none", `There is no step "${to}".`, near === null ? "Look at the list of steps." : `Did you mean "${near}"?`, { run: near === null ? "vbs where" : `vbs go ${near}` }); }
+    this.#keep({ ...this.state, at: id });
+    return this.next();
+  }
+  where(): string {
+    const { done } = this.state;
+    const now = this.current?.id;
+    return `${this.steps.map((s, i) => `${s.id === now ? ">" : done.includes(s.id) ? "x" : " "} ${i + 1}. ${s.title}  [${s.id}]`).join("\n")}\n\nx answered, > open now. Go to one with: vbs go <number>`;
+  }
+  say(text: string): string {
+    const fact = text.trim();
+    if (fact.length < 3) throw new ScootError("say.empty", "There is nothing to save.", "Write what the user said, in their words.");
+    this.p.write("context/notes.md", `${this.p.notes.trimEnd()}\n\n${fact.slice(0, 6000)}\n`.trimStart());
+    return "Saved. You may use these facts now.";
+  }
+
+  #facts(max = 1600): string { const n = this.p.notes.trim(); return `What the user said:\n"""\n${n.length > max ? `${n.slice(0, max)} …` : n}\n"""`; }
+  #choice(id: string, title: string, why: string, items: Record<string, string>, save: (name: string) => string[] | void): Step {
+    return { id, title, ask: () => `${id === "mode" || id === "layers" || id === "auth" ? `${this.#facts(700)}\n\n` : ""}${why}\n\n${menu(items)}\n\nAnswer with one number.`, take: (a) => save(pick(a, Object.keys(items), "choice")) ?? [] };
+  }
+
+  #notes(): Step {
+    return { id: "about", title: "What the user wants", ask: () => `Ask the user these questions and wait for the answers:\n1. What is the business or project called, and what does it do?\n2. Who will use the site? Describe those people.\n3. What should they be able to do on it?\n4. Which email, phone, address, opening hours and prices may be shown?\n\nThen send everything they said, in their own words. Add nothing.`, take: (a) => {
+      if (a.trim().length < 40) throw new ScootError("about.short", "This is too short to build a site from.", "Ask the user the questions above and send all of their answers.");
+      this.p.write("context/notes.md", `${a.trim().slice(0, 12_000)}\n`);
+      return [];
+    } };
+  }
+  #mode = (): Step => this.#choice("mode", "The kind of site", "Does the site need to save things or let people sign in?", { static: "no; pages that people read, such as a company site or a portfolio", web: "yes; it keeps records such as members or enquiries, and people sign in to work with them" }, (mode) => { this.p.setConfig({ mode: mode as "static" }); if (mode === "web") webFiles(this.p); });
+  #brand(): Step {
+    const shape = { name: { type: "text", max: 40, hint: "the name of the business" }, tagline: { type: "text", max: 70, hint: "a few words, no full stop" }, description: { type: "text", max: 200, hint: "what it is, for whom and where, in one or two sentences" }, email: { type: "text", max: 80, optional: true }, phone: { type: "text", max: 30, optional: true }, address: { type: "text", max: 160, optional: true } } as const;
+    return { id: "brand", title: "The name and the basics", schema: () => toJsonSchema(shape, this.p.known), ask: () => `${this.#facts()}\n\nAnswer with JSON:\n${describe(shape)}\n\nLeave out email, phone and address when the user did not give them.\nExample: {"name": "Blue Door Bakery", "tagline": "Bread worth waking up for", "description": "A small bakery in Ajman that bakes sourdough every morning."}`, take: (a) => {
+      const brand = checkShape(readAnswer(a), shape, "brand", this.p.known);
+      if (!this.p.notes.toLowerCase().includes(String(brand["name"]).toLowerCase())) throw new ScootError("fact.unknown", `The user never mentioned the name ${JSON.stringify(brand["name"])}.`, "Use the name exactly as the user wrote it, or ask them.", { where: "brand.name" });
+      checkFacts(this.p.notes, "brand", brand, "brand");
+      this.p.save("src/data/brand.json", { ...brand, email: brand["email"] ?? null, phone: brand["phone"] ?? null, address: brand["address"] ?? null });
+      return [];
+    } };
+  }
+  #look = (): Step => this.#choice("look", "The look", "Choose the look that fits the people who will use the site. It sets the fonts, corners and background.", Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.says])), (look) => this.p.setConfig({ look }));
+  #motion = (): Step => this.#choice("motion", "The movement", "Choose how things appear on the page.", MOTIONS, (motion) => this.p.setConfig({ motion }));
+  #accent(): Step {
+    return { id: "accent", title: "The main colour", ask: () => `Which colour belongs to this brand? If the user named one, use that. Otherwise choose one that fits.\n\n${Object.keys(COLORS).map((c, i) => `${i + 1}. ${c}`).join("\n")}\n\nAnswer with one number, or with an exact colour such as #1f5fd6.`, take: (a) => {
+      const own = /#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/i.exec(a)?.[0];
+      const color = own === undefined ? COLORS[pick(a, Object.keys(COLORS), "colour")]! : hex(rgb(own));
+      const { accent, problems } = accentFor(color, LOOKS[this.p.config.look as keyof typeof LOOKS].ground);
+      this.p.setConfig({ accent });
+      return problems.map((x) => `${x.what} ${x.fix}`);
+    } };
+  }
+  #layers = (): Step => this.#choice("layers", "Who can sign in", "Visitors never sign in. Who does?", { owner: "only the owner; one kind of sign-in that can do everything", team: "the owner and employees; employees work with records, only the owner changes the site" }, (who) => this.p.setConfig({ layers: who === "team" ? 3 : 2 }));
+  #auth = (): Step => this.#choice("auth", "How signing in works", "When in doubt, take the first.", { "better-auth": "sessions kept in the database by Better Auth; signing someone out works at once", "jwt": "a signed token in a cookie; fewer database reads" }, (auth) => this.p.setConfig({ auth: auth as "jwt" }));
+
+  #tables(): Step {
+    return { id: "tables", title: "What the site keeps", schema: () => listSchema("tables", { name: short(30, 3), says: short(120, 5) }, 6), ask: () => `${this.#facts()}\n\nWhich lists of things must the site keep? Take 1 to 6. Only what the user needs. People who sign in are already taken care of.\n${this.p.tables.length > 0 ? `Already there: ${this.p.tables.map((t) => t.name).join(", ")}. Send the ones to add.\n` : ""}\nAnswer with one JSON object that has one list called "tables". Each item has "name" (one word, plural) and "says" (one sentence: what one of them is). Prices and opening hours are text on a page, not a list.\nExample for a library:\n{"tables": [{"name": "books", "says": "A book that can be borrowed."}, {"name": "loans", "says": "One time a reader borrowed a book."}]}`, take: (a) => {
+      const notes: string[] = [];
+      const list = listOf(a, "tables").map((x) => (isObject(x) ? x : { name: x, says: "" }));
+      if (list.length === 0 && this.p.tables.length === 0) throw new ScootError("table.none", "A web app keeps at least one list.", "Name one, such as enquiries.");
+      const now = this.p.tables;
+      const fresh = list.map((x) => {
+        const name = plural(snake(x["name"]));
+        if (name === "s" || name === "") throw new ScootError("table.name", "A table has no name.", 'Give each one a "name", such as "members".');
+        if (RESERVED.has(name)) throw new ScootError("table.reserved", `"${name}" is already used by the framework.`, name.startsWith("user") || name.startsWith("account") ? "People who sign in are taken care of. For customers or members, use \"customers\" or \"members\"." : `Choose another name, such as "my_${name}".`);
+        if (name !== String(x["name"])) notes.push(`"${String(x["name"])}" is called "${name}" here.`);
+        const says = String(x["says"] ?? x["description"] ?? "").trim().slice(0, 160) || `One of the ${label(name).toLowerCase()}.`;
+        return { name, says };
+      }).filter((x, i, all) => all.findIndex((y) => y.name === x.name) === i && !now.some((t) => t.name === x.name));
+      if (now.length + fresh.length > 12) throw new ScootError("table.many", "That is more than 12 tables.", "Keep the ones the user really needs.", { why: "VB Scoot is for small and simple apps." });
+      for (const t of fresh) this.p.save(`context/db/${t.name}.json`, { ...t, fields: [{ name: "name", type: "string", required: true }], belongsTo: [], public: "nothing", employees: "edit" } satisfies TableSpec);
+      return notes;
+    } };
+  }
+  /** The tables this one can belong to. One that already belongs to this one, directly or not, cannot be its parent. */
+  #parents(t: TableSpec): string[] {
+    const below = new Set([t.name]);
+    for (let size = 0; size !== below.size;) { size = below.size; for (const x of this.p.tables) if (x.belongsTo.some((b) => below.has(b.table))) below.add(x.name); }
+    return this.p.tables.map((x) => x.name).filter((x) => !below.has(x) && !(HAPPENS.test(x) && !HAPPENS.test(t.name)) && !(FIRST_CONTACT.test(t.name) && PEOPLE.test(x)));
+  }
+  /** Relations are a plain choice: small models get the direction wrong when they write it themselves. */
+  #link(t: TableSpec): Step {
+    const one = label(singular(t.name)).toLowerCase();
+    const items: Record<string, string> = { nothing: `${an(one)} stands on its own` };
+    for (const parent of this.#parents(t)) { const p1 = label(singular(parent)).toLowerCase(); items[parent] = `each ${one} is of exactly one ${p1}, and one ${p1} can have many ${label(t.name).toLowerCase()}`; }
+    return { id: `link:${t.name}`, title: `What ${an(one)} belongs to`, ask: () => `${this.#facts(700)}\n\n${this.p.tables.map((x) => `${label(x.name)}: ${x.says}`).join("\n")}\n\nWhat does one ${one} belong to?\n\n${menu(items)}\n\nAnswer with one number. When it belongs to two of them, both numbers: 2, 3`, take: (a) => {
+      const all = Object.keys(items);
+      const numbers = a.match(/\d+/g);
+      const chosen = numbers === null ? [pick(a, all, "choice")] : [...new Set(numbers.map((n) => pick(n, all, "choice")))];
+      const parents = chosen.filter((x) => x !== "nothing").slice(0, 3);
+      const next: TableSpec = { ...t, belongsTo: parents.map((table) => ({ table, field: `${singular(table)}_id` })) };
+      inOrder([...this.p.tables.filter((x) => x.name !== t.name), next]);
+      this.p.save(`context/db/${t.name}.json`, next);
+      return [];
+    } };
+  }
+  #see(t: TableSpec): Step {
+    const all = label(t.name).toLowerCase();
+    return this.#choice(`see:${t.name}`, `Who can see the ${all}`, `May everyone on the internet see ALL ${all}? When in doubt, take the first.`, { no: "only people who sign in", yes: `everyone, for example as a list on a page` }, (x) => {
+      const now = this.p.table(t.name)!;
+      this.p.save(`context/db/${t.name}.json`, { ...now, public: x === "yes" ? "read" : now.public === "add" ? "add" : "nothing" });
+    });
+  }
+  #table(t: TableSpec): Step {
+    const p = this.p;
+    const three = p.config.layers === 3;
+    const one = label(singular(t.name)).toLowerCase();
+    const mine = t.belongsTo.map((b) => b.table);
+    return { id: `table:${t.name}`, title: `What ${an(one)} has`, schema: () => ({ type: "object", properties: { fields: { type: "array", minItems: 1, maxItems: FIRST_CONTACT.test(t.name) ? 5 : 10, items: { type: "object", properties: { name: short(30, 2), type: { type: "string", enum: FIELD_TYPES }, required: { type: "boolean" }, values: { type: "array", items: short(24), minItems: 2, maxItems: 8 } }, required: ["name", "type", "required"], additionalProperties: false } }, ...(three ? { employees: { type: "string", enum: ["nothing", "read", "edit"] } } : {}) }, required: ["fields", ...(three ? ["employees"] : [])], additionalProperties: false }), ask: () => `${this.#facts(1000)}\n\nTable "${t.name}": ${t.says}${mine.length === 0 ? "" : `\nEach ${one} already knows its ${mine.map((x) => label(singular(x)).toLowerCase()).join(" and ")}. Do not list that again, nor its email or phone.`}${FIRST_CONTACT.test(t.name) ? `\nA visitor types this into a form. Keep to 3 to 5 things a stranger can answer, such as name, phone and message.` : ""}\n\nAnswer with JSON:\n- "fields": 1 to 12 objects {"name", "type", "required": true or false, "values": only for type "choice", one or two words each}\n  types: ${FIELD_TYPES.join(", ")} (string is one short line, text is long)${three ? `\n- "employees": "nothing", "read" or "edit"` : ""}\n\nDo not list id or dates of creation: they are automatic.\nExample for loans in a library:\n{"fields": [{"name": "due_on", "type": "date", "required": true}, {"name": "state", "type": "choice", "values": ["open", "returned"], "required": true}]${three ? ', "employees": "edit"' : ""}}`, take: (a) => {
+      const v = readAnswer(a);
+      if (!isObject(v)) throw new ScootError("answer.shape", "The answer must be one JSON object.", 'Send {"fields": […]}.');
+      const notes: string[] = [];
+      const tables = p.tables.map((x) => x.name);
+      const open = this.#parents(t);
+      const parents = new Set<string>(mine);
+      const parentOf = (x: unknown): string | undefined => { const n = snake(isObject(x) ? (x["table"] ?? x["name"]) : x).replace(/_id$/, ""); return tables.find((y) => y === n || y === plural(n) || singular(y) === n); };
+      const fields: TableSpec["fields"] = [];
+      if (!Array.isArray(v["fields"]) || v["fields"].length === 0) throw new ScootError("table.fields", 'The list "fields" is missing.', `Name what ${an(one)} has, such as {"name": "name", "type": "string", "required": true}.`);
+      for (const [i, x] of v["fields"].entries()) {
+        const f: Json = isObject(x) ? x : { name: x };
+        const name = snake(f["name"]);
+        const at = `fields[${i}]`;
+        if (name === "") throw new ScootError("field.name", "A field has no name.", 'Give it a "name", such as "due_on".', { where: at });
+        if (["id", "created_at", "updated_at", "created", "updated"].includes(name)) { notes.push(`"${name}" was left out: it is automatic.`); continue; }
+        // "member" or "member_id" is a row of another table, not a word to type.
+        const parent = parentOf(name);
+        if (parent !== undefined && (parent !== t.name || /_ids?$/.test(name))) {
+          if (parents.has(parent) || !open.includes(parent)) notes.push(`"${name}" was left out: ${parents.has(parent) ? "that relation is already there" : "it belongs to the other table"}.`);
+          else { parents.add(parent); notes.push(`"${name}" became "belongs to ${parent}".`); }
+          continue;
+        }
+        const twice = mine.find((m) => name.startsWith(`${singular(m)}_`) && (["name", "email", "phone"].includes(name.slice(singular(m).length + 1)) || p.table(m)?.fields.some((y) => y.name === name.slice(singular(m).length + 1))));
+        if (twice !== undefined) { notes.push(`"${name}" was left out: the ${singular(twice)} already has it.`); continue; }
+        if (["email", "phone"].includes(name) && mine.some((m) => p.table(m)?.fields.some((y) => y.name === name))) { notes.push(`"${name}" was left out: the ${singular(mine[0]!)} already has it.`); continue; }
+        if (fields.some((y) => y.name === name)) continue;
+        const said = snake(f["type"] ?? "string");
+        let type = ALIAS[said] ?? (FIELD_TYPES.includes(said as FieldType) ? (said as FieldType) : choose(f["type"], FIELD_TYPES, "field type", at));
+        const values = Array.isArray(f["values"]) ? [...new Set(f["values"].map((y) => String(y).trim()).filter(Boolean))].slice(0, 20) : [];
+        if (type === "choice" && values.length < 2) { if (values.length === 0 && ALIAS[said] === "choice" && said === "status") type = "string"; else throw new ScootError("field.values", `The choice "${name}" needs at least two values.`, 'Add them: "values": ["open", "closed"].', { where: at }); }
+        const long = values.find((y) => y.length > 24 || y.split(/\s+/).length > 3);
+        if (type === "choice" && long !== undefined) throw new ScootError("field.values", `${JSON.stringify(long)} is too long for a choice.`, 'Use one to three words for each value, such as ["open", "closed"]. If people type it themselves, use the type "string".', { where: at });
+        fields.push({ name, type, required: f["required"] === true || f["required"] === "true", ...(type === "choice" ? { values } : {}) });
+      }
+      if (fields.length === 0) throw new ScootError("table.fields", "No field is left.", "Name at least one real field.");
+      if (fields.length > 12) throw new ScootError("table.wide", `There are ${fields.length} fields; 12 is the most.`, "Keep the ones the user really needs.");
+      if (FIRST_CONTACT.test(t.name)) for (const f of fields) if (f.required && forTeam(t, f.name)) { f.required = false; notes.push(`"${f.name}" is not required: a visitor cannot know it. Your team fills it in.`); }
+      if (!fields.some((f) => f.required)) { fields[0]!.required = true; notes.push(`"${fields[0]!.name}" is now required: a row must hold something.`); }
+      const next: TableSpec = { name: t.name, says: t.says, fields, belongsTo: [...parents].map((table) => ({ table, field: `${singular(table)}_id` })), public: t.public, employees: three ? choose(v["employees"] ?? "edit", ["nothing", "read", "edit"] as const, "choice", "employees") : "edit" };
+      const clash = next.belongsTo.find((b) => fields.some((f) => f.name === b.field));
+      if (clash !== undefined) next.fields = fields.filter((f) => f.name !== clash.field);
+      inOrder([...p.tables.filter((x) => x.name !== t.name), next]);
+      p.save(`context/db/${t.name}.json`, next);
+      if (next.public === "read" && isPrivate(next)) { p.save(`context/db/${t.name}.json`, { ...next, public: "nothing" }); notes.push(`Visitors can no longer see the ${label(t.name).toLowerCase()}: they hold details of people.`); }
+      else if (next.public === "read") notes.push(`Everyone on the internet can read all ${label(t.name).toLowerCase()}. Tell the user.`);
+      return notes;
+    } };
+  }
+
+  #pages(): Step {
+    const web = this.p.config.mode === "web";
+    const layers = this.p.config.layers === 3 ? ["guest", "employee", "admin"] : ["guest", "admin"];
+    return { id: "pages", title: "The pages", schema: () => listSchema("pages", { name: short(20, 3), title: short(60, 5), description: short(165, 50), ...(web ? { access: { type: "string", enum: layers } } : {}) }, 6), ask: () => `${this.#facts()}\n\nWhich pages does the site need? Take 1 to 6. The first must be "home".${web ? " The panel for signing in and working with records already exists: do not list it." : ""}\n${this.p.pages.length > 0 ? `Already there: ${this.p.pages.map((x) => x.name).join(", ")}. A page with the same name is replaced; the others stay.\n` : ""}\nAnswer with one JSON object that has one list called "pages". Each item has:\n- "name": one word\n- "title": at most 60 characters, for search engines\n- "description": 50 to 160 characters, for search engines${web ? `\n- "access": who can open it: ${layers.map((l) => `"${l}"`).join(", ")} ("guest" is everyone)` : ""}\n\nExample: {"pages": [{"name": "home", "title": "Blue Door Bakery in Ajman", "description": "Fresh sourdough every morning from a small family bakery in Ajman. Come by or order for tomorrow."${web ? ', "access": "guest"' : ""}}]}`, take: (a) => {
+      const notes: string[] = [];
+      const made = listOf(a, "pages").map((x, i): PageSpec => {
+        if (!isObject(x)) throw new ScootError("answer.shape", "Each page must be an object.", 'Send {"name": …, "title": …, "description": …}.', { where: `pages[${i}]` });
+        let name = snake(x["name"]).replaceAll("_", "-");
+        if (["index", "homepage", "home-page", "main", "landing"].includes(name)) name = "home";
+        if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new ScootError("page.name", "A page has no name.", 'Give it a "name", such as "about".', { where: `pages[${i}]` });
+        if (["admin", "api", "assets", "images", "login"].includes(name)) throw new ScootError("page.reserved", `A page cannot be called "${name}".`, web ? "The panel already exists at /admin. Leave this page out." : "Choose another name.", { where: `pages[${i}]` });
+        const words = checkShape({ title: x["title"], description: x["description"] }, { title: { type: "text", max: 70 }, description: { type: "text", max: 170 } }, `pages[${i}]`, this.p.known);
+        checkFacts(this.p.notes, "page", words, `pages[${i}]`);
+        const access = web ? choose(x["access"] ?? "guest", layers, "choice", `pages[${i}].access`) as Layer : "guest";
+        const old = this.p.page(name);
+        return { name, path: name === "home" ? "/" : `/${name}`, title: String(words["title"]), description: String(words["description"]), access, menu: label(name.replaceAll("-", "_")), brandOnly: old?.brandOnly ?? false, sections: old?.sections ?? [] };
+      });
+      const names = new Set([...this.p.pages.map((x) => x.name), ...made.map((x) => x.name)]);
+      if (!names.has("home")) throw new ScootError("page.home", 'There is no page "home".', 'The first page must have the name "home".');
+      if (names.size > 12) throw new ScootError("page.many", "That is more than 12 pages.", "Keep the ones the user really needs.");
+      if (new Set(made.map((x) => x.name)).size < made.length) throw new ScootError("page.same", "Two pages have the same name.", "Give each its own name.");
+      for (const page of made) this.p.savePage(page);
+      return notes;
+    } };
+  }
+  /** Sections that say the same thing twice belong on one page only: a page with that name gets it first. */
+  #elsewhere(page: PageSpec): Map<string, string> {
+    const out = new Map<string, string>();
+    for (const s of ["pricing", "team", "testimonials", "stats", "gallery", "faq", "contact"]) {
+      if (page.name === s) continue;
+      const home = this.p.pages.find((x) => x.name === s) ?? this.p.pages.find((x) => x.name !== page.name && x.sections.some((y) => y.section === s));
+      if (home !== undefined) out.set(s, home.path);
+    }
+    return out;
+  }
+  #offered(page: PageSpec): Record<string, string> {
+    const elsewhere = this.#elsewhere(page);
+    const tables = this.p.tables.length > 0 && this.p.config.mode === "web";
+    return Object.fromEntries(SECTION_NAMES.filter((s) => (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(this.p.notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(this.p.notes)) && !elsewhere.has(s) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
+  }
+  #page(page: PageSpec): Step {
+    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => `${this.#facts(900)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => s.section).join(", ")}.\n` : ""}Choose 2 to 7 sections, from top to bottom.\n\n${menu(this.#offered(page))}${this.#elsewhere(page).size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...this.#elsewhere(page)].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\nAnswer with the numbers in order. Example: 1, 2, 3`, take: (a) => {
+      const all = Object.keys(this.#offered(page));
+      const parts = /[a-z]/i.test(a.replace(/\band\b|sections?|"/gi, "")) ? all.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(a)).sort((x, y) => a.toLowerCase().search(new RegExp(`\\b${x}\\b`)) - a.toLowerCase().search(new RegExp(`\\b${y}\\b`))) : (a.match(/\d+/g) ?? []).map((n) => { const s = all[Number(n) - 1]; if (s === undefined) throw new ScootError("choice.unknown", `There is no number ${n} in the list.`, `Use numbers from 1 to ${all.length}.`); return s; });
+      if (parts.length === 0) throw new ScootError("choice.unknown", "No section was chosen.", `Answer with numbers from 1 to ${all.length}, such as: 1, 2, 3`);
+      if (parts.length > 9) throw new ScootError("page.long", "That is a very long page.", "Choose at most 7 sections.");
+      const notes: string[] = [];
+      for (const s of SECTION_NAMES) if (/[a-z]/i.test(a) && !all.includes(s) && new RegExp(`\\b${s}\\b`, "i").test(a)) notes.push(`"${s}" was left out: ${this.#elsewhere(page).has(s) ? `it has its place on ${this.#elsewhere(page).get(s)}` : "the user has not said enough for it yet"}.`);
+      if (parts.indexOf("hero") > 0) { parts.splice(parts.indexOf("hero"), 1); parts.unshift("hero"); notes.push("The hero always comes first."); }
+      // People came to this page to send something. Without a form they could not.
+      const inbox = inboxes(this.p).find((t) => [t.name, singular(t.name), "contact"].includes(snake(page.name)));
+      if (inbox !== undefined && page.access === "guest" && !parts.includes("form") && !this.p.pages.some((x) => x.name !== page.name && x.sections.some((y) => y.section === "form"))) { parts.splice(parts[0] === "hero" ? 1 : 0, 0, "form"); notes.push(`A form was added, so visitors can send their ${label(singular(inbox.name)).toLowerCase()}.`); }
+      const used = new Set<string>();
+      const sections = parts.filter((s, i) => s !== parts[i - 1]).map((section) => { let id = section; for (let n = 2; used.has(id); n += 1) id = `${section}-${n}`; used.add(id); return { id, section }; });
+      for (const old of page.sections) if (!used.has(old.id)) this.p.remove(`src/data/${page.name}/${old.id}.json`);
+      this.p.savePage({ ...page, sections });
+      const state = this.state;
+      this.#keep({ ...state, done: state.done.filter((id) => !id.startsWith(`section:${page.name}/`) || this.p.content(page.name, id.split("/")[1]!) !== null) });
+      return notes;
+    } };
+  }
+  /** Every place a link on this page can lead to. */
+  #links(page: PageSpec, id: string): string[] {
+    const { email, phone } = this.p.brand;
+    const other = this.p.pages.filter((x) => x.name !== page.name && x.access === "guest").map((x) => x.path);
+    const parts = page.sections.filter((x) => x.id !== id && x.section !== "hero").map((x) => `${page.path}#${x.id}`);
+    const forms = this.p.pages.filter((x) => x.name !== page.name).flatMap((x) => x.sections.filter((y) => y.section === "form").map((y) => `${x.path}#${y.id}`));
+    return [...parts.filter((x) => /#(?:form|contact)/.test(x)), ...forms, ...other, ...parts.filter((x) => !/#(?:form|contact)/.test(x)), ...(email === null ? [] : [`mailto:${email}`]), ...(phone === null ? [] : [`tel:${phone.replace(/[^+\d]/g, "")}`])];
+  }
+  #section(page: PageSpec, s: { id: string; section: string }): Step {
+    const p = this.p;
+    const kind = Object.hasOwn(SECTIONS, s.section) ? kindOf(s.section as SectionName) : null;
+    return { id: `section:${page.name}/${s.id}`, title: `The words of "${s.id}" on "${page.name}"`, ...(kind === null ? {} : { schema: () => toJsonSchema(kind.shape, { ...p.known, links: this.#links(page, s.id) }) }), ask: () => {
+      if (kind === null) return `This section is not known. Choose the sections again: vbs go page:${page.name}`;
+      const pictures = Object.entries(p.images);
+      const uses = JSON.stringify(kind.shape);
+      const now = p.content(page.name, s.id);
+      return `${this.#facts(1300)}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${uses.includes('"table"') ? `\nTables: ${p.tables.map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\nWrite simply and warmly, for the people who use the site. Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
+    }, take: (a) => {
+      if (/^\W*drop\W*$/i.test(a)) {
+        if (page.sections.length < 2) throw new ScootError("page.empty", "This is the only section of the page.", "Write its words, or choose other sections first.", { run: `vbs go page:${page.name}` });
+        p.remove(`src/data/${page.name}/${s.id}.json`);
+        p.savePage({ ...page, sections: page.sections.filter((x) => x.id !== s.id) });
+        return [`The section "${s.id}" was removed.`];
+      }
+      const content = checkShape(readAnswer(a), kind!.shape, s.id, p.known);
+      checkFacts(p.notes, s.section, content, s.id);
+      const notes = this.#anchors(page, content);
+      if (s.section === "form" || s.section === "records") notes.push(...this.#opens(page, s.section, content));
+      p.save(`src/data/${page.name}/${s.id}.json`, content);
+      return notes;
+    } };
+  }
+  /** Links to a part of a page must lead somewhere. */
+  #anchors(page: PageSpec, content: Json): string[] {
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (!isObject(v)) return;
+      const to = v["to"];
+      if (typeof to === "string" && /^[/#]/.test(to) && to.includes("#")) {
+        const [path, id] = to.split("#");
+        const goal = path === "" ? page : this.p.pages.find((x) => x.path === path);
+        if (goal !== undefined && !goal.sections.some((s) => s.id === id)) throw new ScootError("content.link", `The page "${goal.name}" has no section "${id}".`, `Use one of: ${goal.sections.map((s) => `${goal.path}#${s.id}`).join(", ") || this.p.pages.map((x) => x.path).join(", ")}.`, { where: to });
+      }
+      Object.values(v).forEach(walk);
+    };
+    walk(content);
+    return [];
+  }
+  /** A form or a list must be allowed to do its work. */
+  #opens(page: PageSpec, section: string, content: Json): string[] {
+    const t = this.p.table(String(content["table"]))!;
+    if (section === "form") {
+      const columns = content["columns"] as string[];
+      const notes: string[] = [];
+      // A visitor cannot know which member or order a record belongs to. The team fills that in later.
+      const hidden = page.access === "guest" ? t.belongsTo.filter((b) => this.p.table(b.table)?.public !== "read").map((b) => b.field).concat(t.fields.filter((f) => !f.required && forTeam(t, f.name)).map((f) => f.name)) : [];
+      const missing = [...t.fields.filter((f) => f.required).map((f) => f.name), ...(page.access === "guest" ? [] : t.belongsTo.map((b) => b.field))].filter((f) => !columns.includes(f));
+      const fixed = [...columns.filter((c) => !hidden.includes(c)), ...missing];
+      if (missing.length > 0) notes.push(`Added to the form, because every ${label(singular(t.name)).toLowerCase()} needs it: ${missing.join(", ")}.`);
+      if (columns.some((c) => hidden.includes(c))) notes.push(`Not on the form, because visitors cannot know it: ${hidden.join(", ")}. Your team can fill it in.`);
+      if (fixed.length === 0) throw new ScootError("form.empty", "This form would ask for nothing.", `Add a field to "${t.name}" first.`, { where: "columns", run: `vbs go table:${t.name}` });
+      if (fixed.length > 8) throw new ScootError("form.long", `This form would ask ${fixed.length} questions; 8 is the most.`, missing.length > 0 ? `Ask only for what is needed: ${t.fields.filter((f) => f.required).map((f) => f.name).slice(0, 8).join(", ")}.` : "Leave some out.", { where: "columns" });
+      content["columns"] = fixed;
+      if (page.access === "guest" && t.public === "nothing") { this.p.save(`context/db/${t.name}.json`, { ...t, public: "add" }); notes.push(`Visitors may now add to "${t.name}" with this form. They cannot read it.`); }
+      if (page.access === "guest" && t.public === "read") throw new ScootError("form.closed", `Everyone can read "${t.name}", so visitors should not send their details into it.`, "Use another table for this form, or answer: drop", { where: "table" });
+      return notes;
+    } else if (page.access === "guest" && t.public !== "read") throw new ScootError("records.closed", `Visitors may not read "${t.name}", so this list would stay empty for them.`, `Ask the user: may EVERYONE on the internet see all ${label(t.name).toLowerCase()}? If yes, allow it. If no, choose another table or answer: drop`, { where: "table", run: `vbs set public:${t.name} read` });
+    return [];
+  }
+  #logo(): Step {
+    return { id: "logo", title: "The logo", ask: () => `Ask the user: "Do you have a logo? Any picture file works: PNG, JPG, SVG or WebP. A square one is best for the small icon."\n\nIf yes, run: vbs logo <file>\nIf they have none, answer: none`, take: () => (this.p.has("src/assets/brand/logo.png") ? [] : ["The first letter of the name is the icon for now."]) };
+  }
+}

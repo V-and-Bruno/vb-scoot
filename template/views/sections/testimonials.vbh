@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.vbh";
+import { Card, CardContent } from "@/views/components/ui/card";
+const { id, title, items, top } = props;
+---
+<Band id={id} title={title} top={top}>
+  <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{items.map((item) => <li key={item.quote} data-reveal><Card class="h-full"><CardContent><figure><blockquote>“{item.quote}”</blockquote><figcaption class="mt-4 text-small"><strong>{item.name}</strong>{item.role && <span class="text-muted-foreground">, {item.role}</span>}</figcaption></figure></CardContent></Card></li>)}</ul>
+</Band>

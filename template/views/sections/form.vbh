@@ -1,0 +1,25 @@
+---
+import Band from "@/views/components/base/Band.vbh";
+import { Button } from "@/views/components/ui/button";
+import { Input } from "@/views/components/ui/input";
+import { Label } from "@/views/components/ui/label";
+import { Textarea } from "@/views/components/ui/textarea";
+// `inputs` is filled in by the framework from the table. Without JavaScript the form still works.
+const { id, title, text, table, inputs = [], button, thanks, top } = props;
+const kind = { integer: "number", decimal: "number", date: "date", email: "email", phone: "tel" };
+---
+<Band id={id} title={title} text={text} top={top}>
+  <form method="post" action={`/api/${table}`} data-vbs-form data-thanks={thanks} class="grid max-w-xl gap-6">
+    {inputs.map((f) => (
+      <div key={f.name} class="grid gap-2"><Label htmlFor={`${id}-${f.name}`}>{f.label}{!f.required && <span class="text-muted-foreground"> (optional)</span>}</Label>
+        {f.type === "text" ? <Textarea id={`${id}-${f.name}`} name={f.name} required={f.required} rows={4} />
+          : f.options ? <select id={`${id}-${f.name}`} name={f.name} required={f.required} class="h-9 rounded-md border bg-transparent px-3"><option value="">Choose</option>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+          : f.type === "boolean" ? <input id={`${id}-${f.name}`} name={f.name} type="checkbox" value="true" class="size-4" />
+          : <Input id={`${id}-${f.name}`} name={f.name} type={kind[f.type] ?? "text"} step={f.type === "decimal" ? "any" : undefined} required={f.required} />}
+      </div>
+    ))}
+    <p hidden aria-hidden="true"><label>Leave this empty <input name="website_url" tabIndex={-1} autoComplete="off" /></label></p>
+    <div><Button type="submit" size="lg" data-event={`submit_${table}`}>{button}</Button></div>
+    <p data-says role="status"></p>
+  </form>
+</Band>

@@ -1,0 +1,15 @@
+/* Eleven ways to move. <html data-motion="premium"> picks one for the whole site. People who ask their device for less motion get none. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="none"]).js [data-reveal] { opacity: 0; transform: var(--from, none); filter: var(--blur, none); clip-path: var(--clip, none); transition: opacity var(--time, 400ms) var(--curve, ease-out), transform var(--time, 400ms) var(--curve, ease-out), filter var(--time, 400ms) ease-out, clip-path var(--time, 400ms) var(--curve, ease-out); transition-delay: calc(var(--turn, 0) * var(--step, 60ms)); }
+  html.js [data-reveal][data-seen] { opacity: 1 !important; transform: none !important; filter: none !important; clip-path: inset(0) !important; }
+  [data-motion="light"] { --time: 400ms; --step: 40ms; }
+  [data-motion="quick"] { --time: 180ms; --step: 25ms; --from: translateY(8px); }
+  [data-motion="premium"] { --time: 900ms; --step: 110ms; --from: translateY(24px); --curve: cubic-bezier(0.16, 1, 0.3, 1); }
+  [data-motion="sharp"] { --time: 320ms; --step: 50ms; --from: translateX(-24px); --curve: cubic-bezier(0.9, 0, 0.1, 1); }
+  [data-motion="playful"] { --time: 550ms; --step: 70ms; --from: translateY(16px) scale(0.94); --curve: cubic-bezier(0.34, 1.56, 0.64, 1); }
+  [data-motion="calm"] { --time: 1400ms; --step: 160ms; }
+  [data-motion="reveal"] { --time: 800ms; --step: 90ms; --clip: inset(100% 0 0 0); --curve: cubic-bezier(0.65, 0, 0.35, 1); }
+  [data-motion="zoom"] { --time: 500ms; --step: 60ms; --from: scale(0.92); }
+  [data-motion="drift"] { --time: 700ms; --step: 90ms; --from: translateX(32px); --curve: cubic-bezier(0.22, 1, 0.36, 1); }
+  [data-motion="focus"] { --time: 700ms; --step: 80ms; --blur: blur(12px); }
+}

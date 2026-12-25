@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.vbh";
+const { id, title, items, top } = props;
+---
+<Band id={id} title={title} top={top} center>
+  <div class="mx-auto max-w-3xl divide-y border-y">{items.map((item) => <details key={item.question} class="group py-4"><summary class="flex cursor-pointer items-center justify-between gap-4 font-semibold">{item.question}<span aria-hidden="true" class="text-h3 transition-transform group-open:rotate-45">+</span></summary><p class="mt-4 text-muted-foreground">{item.answer}</p></details>)}</div>
+</Band>

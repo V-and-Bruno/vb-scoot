@@ -1,0 +1,13 @@
+---
+import Band from "@/views/components/base/Band.vbh";
+import Action from "@/views/components/base/Action.vbh";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/views/components/ui/card";
+const { id, title, text, plans, top } = props;
+---
+<Band id={id} title={title} text={text} top={top} center>
+  <ul class="flex flex-wrap justify-center gap-4">
+    {plans.map((plan) => (
+      <li key={plan.name} data-reveal class="w-full sm:w-80"><Card class="h-full"><CardHeader><CardTitle><h3 class="text-h3">{plan.name}</h3></CardTitle><p class="mt-2"><strong class="text-h2">{plan.price}</strong>{plan.per && <span class="text-muted-foreground"> {plan.per}</span>}</p></CardHeader><CardContent class="flex-1"><ul class="grid list-disc gap-2 pl-6">{plan.points.map((p) => <li key={p}>{p}</li>)}</ul></CardContent><CardFooter><Action link={plan.action} /></CardFooter></Card></li>
+    ))}
+  </ul>
+</Band>
