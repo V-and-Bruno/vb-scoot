@@ -25,13 +25,15 @@ import { missingPictures, putPicture } from "./pictures.ts";
 import { makeSecret, readSecrets, secretNames, setSecret } from "./secrets.ts";
 import { hashPassword } from "../runtime/password.ts";
 
-const say = (text = ""): void => { process.stdout.write(`${text}\n`); };
+/** Commands shown to a person can be copied as they are: without npx, their terminal would not find vbs. Programs and models get the short form. */
+const forPeople = (text: string): string => text.replace(/(?<![\w./-])(?<!npx )vbs (?=[a-z])/g, "npx vbs ");
+const say = (text = ""): void => { process.stdout.write(`${process.stdout.isTTY === true ? forPeople(text) : text}\n`); };
 const color = process.stdout.isTTY === true && process.env["NO_COLOR"] === undefined;
 const [, , command = "", ...rest] = process.argv;
 const here = (): Project => Project.find(flags.get("project") ?? process.cwd());
 const words: string[] = [];
 const flags = new Map<string, string>();
-const SWITCHES = new Set(["all", "yes", "prompt", "no-git", "help"]);
+const SWITCHES = new Set(["all", "yes", "prompt", "no-git", "no-install", "help"]);
 for (let i = 0; i < rest.length; i += 1) {
   const word = rest[i]!;
   if (!word.startsWith("--") || word === "--") { if (word !== "--") words.push(word); continue; }
@@ -102,8 +104,14 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     const folder = need(words[0], "The name of the folder", "vbs new my-site");
     const p = newProject(folder, choose(flags.get("mode") ?? "blank", ["blank", "static", "web"] as const, "kind of site"), !flags.has("no-git"));
     if (color) say(scooter({ color }));
-    say(`\nYour project is in ${folder}.\n\nNow type:\n\n  cd ${folder}\n  vbs next\n`);
-    void p;
+    let ready = false;
+    if (!flags.has("no-install")) {
+      say("\nGetting the parts it needs. This takes a minute or two, once.");
+      // Fixed words only, so the shell that npm needs on Windows has nothing to misread. Scripts of packages stay off.
+      ready = spawnSync("npm", ["install", "--ignore-scripts", "--no-fund", "--no-audit", "--loglevel=error"], { cwd: p.root, shell: process.platform === "win32", stdio: ["ignore", "ignore", "inherit"], windowsHide: true }).status === 0;
+      if (ready) new History(p.root).save("installed");
+    }
+    say(`\nYour project is in ${folder}. Made with VB Scoot ${VERSION}.\n\nNow type:\n\n  cd ${folder}\n${ready ? "" : "  npm install\n"}  npx vbs next\n`);
   },
   next() { const g = new Guide(here()); if (color) say(progress(g)); say(g.next()); },
   async answer() {
@@ -277,6 +285,6 @@ try {
   process.exitCode = (await COMMANDS[name]!()) || 0;
 } catch (e) {
   if (!(e instanceof ScootError)) throw e;
-  process.stderr.write(`${color ? `${cheer(e.problem.code.length)}\n\n` : ""}${tell(e.problem)}\n`);
+  process.stderr.write(`${color ? `${cheer(e.problem.code.length)}\n\n` : ""}${process.stderr.isTTY === true ? forPeople(tell(e.problem)) : tell(e.problem)}\n`);
   process.exitCode = 1;
 }

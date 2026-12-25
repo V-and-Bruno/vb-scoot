@@ -5,6 +5,8 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 ## 0.1.1
 
 - Installing from GitHub is much faster: npm no longer downloads the tools that only we need.
+- `new` also installs the project, so there is one step less.
+- Commands shown in your terminal start with `npx`, so they work when you copy them.
 
 ## 0.1.0
 
