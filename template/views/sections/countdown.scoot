@@ -1,0 +1,16 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, day, time, after, action, top, turn } = props;
+const at = [`${day} ${time ?? ""} UTC`, `${day} UTC`].map((x) => new Date(x)).find((x) => !Number.isNaN(x.getTime()));
+const to = at?.toISOString().slice(0, 16);
+---
+<!-- The date is always there in words. The script adds what is left until then. -->
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <div data-reveal data-move="count" data-to={to} class="mx-auto max-w-3xl rounded-xl border bg-card p-6 text-center md:p-8">
+    <div data-left hidden role="timer" class="mb-8 grid grid-cols-3 divide-x border-b pb-8">{[["d", "days"], ["h", "hours"], ["m", "minutes"]].map(([unit, name]) => <p key={unit}><span data-unit={unit} class="block text-h2 tabular-nums md:text-h1"></span><span data-name={name} class="text-small text-muted-foreground">{name}</span></p>)}</div>
+    {after && <p data-after hidden class="mb-4 text-h2">{after}</p>}
+    <p class="text-h3"><time dateTime={to}>{day}{time && `, ${time}`}</time></p>
+    {action && <div class="mt-6"><Action link={action} /></div>}
+  </div>
+</Band>

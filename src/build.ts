@@ -91,6 +91,8 @@ export async function buildSite(p: Project): Promise<Result> {
   if (!pages.some((x) => x.path === "/")) throw new ScootError("page.home", 'There is no page at "/".', "One page must be the home page.", { run: "vbs go pages" });
   for (const page of pages) for (const s of page.sections) if (p.content(page.name, s.id) === null) throw new ScootError("content.none", `The section "${s.id}" on the page "${page.name}" has no words yet.`, "Write them.", { run: `vbs go section:${page.name}/${s.id}` });
   const web = config.mode === "web";
+  // A project made with an older version does not have the newer kinds of sections yet.
+  for (const s of SECTION_NAMES) if (!p.has(`src/views/sections/${s}.scoot`)) cpSync(join(HOME, "template/views/sections", `${s}.scoot`), p.path(`src/views/sections/${s}.scoot`));
   p.remove("dist");
   let files = 0;
   const out = (file: string, data: string | Uint8Array): void => { files += 1; p.write(`dist/client/${file}`, data); };

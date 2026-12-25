@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+import Art from "@/views/components/base/Art.scoot";
+const { id, title, text, items, top, turn, seed } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div data-move="swipe"><ul data-track class="gap-4">{items.map((item, i) => <li key={i} class="flex w-72 max-w-full flex-col overflow-hidden rounded-xl border bg-card md:w-80"><div class="aspect-[4/3] overflow-hidden">{item.image ? <Picture image={item.image} class="size-full! rounded-none!" sizes="(min-width: 768px) 33vw, 100vw" /> : <span class="block size-full" data-empty={`items.${i}.image`}><Art seed={seed + i} /></span>}</div><div class="flex flex-1 flex-col p-6"><div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h3 class="text-h3">{item.name}</h3>{item.price && <p class="font-semibold text-link tabular-nums">{item.price}</p>}</div>{item.text && <p class="mt-2 text-muted-foreground">{item.text}</p>}{item.action && <div class="mt-auto pt-6"><Action link={item.action} variant="outline" /></div>}</div></li>)}</ul></div>
+</Band>
