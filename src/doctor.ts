@@ -12,7 +12,7 @@ import type { Project } from "./project.ts";
 import { checkShape } from "./schema.ts";
 import { secretNames } from "./secrets.ts";
 import { seoProblems } from "./seo.ts";
-import { compileVbh } from "./vbh.ts";
+import { compileScoot } from "./scoot-file.ts";
 import { Guide } from "./guide.ts";
 import { inOrder } from "./tables.ts";
 
@@ -38,24 +38,24 @@ export function doctor(p: Project): Problem[] {
   for (const t of p.tables) if (/enquir|inquir|lead|application/.test(t.name) && !p.pages.some((x) => x.sections.some((s) => s.section === "form" && p.content(x.name, s.id)?.["table"] === t.name))) out.push(warning("form.none", `Nobody can send you ${t.name}: no page has a form for them.`, "Add a form to a page.", { run: `vbs go page:${p.pages.find((x) => /contact|enquir/.test(x.name))?.name ?? "home"}` }));
 
   // Every kind of file has one place.
-  const views = p.files("src").filter((f) => f.endsWith(".vbh"));
+  const views = p.files("src").filter((f) => f.endsWith(".scoot"));
   for (const file of views) {
     const name = file.split("/").at(-1)!;
-    if (!/^src\/views\/(?:pages|sections|layouts)\/[^/]+\.vbh$/.test(file) && !/^src\/views\/components\/[^/]+\/[^/]+\.vbh$/.test(file)) {
-      const stem = name.replace(/\.vbh$/, "");
+    if (!/^src\/views\/(?:pages|sections|layouts)\/[^/]+\.scoot$/.test(file) && !/^src\/views\/components\/[^/]+\/[^/]+\.scoot$/.test(file)) {
+      const stem = name.replace(/\.scoot$/, "");
       const kind = file.includes("section") || stem in SECTIONS ? "sections" : file.includes("layout") || /Layout/.test(stem) ? "layouts" : file.includes("page") ? "pages" : "components/custom";
       out.push(error("place.wrong", `${file} is in the wrong place.`, `Move it to src/views/${kind}/.`, { where: file, why: "Pages, sections, layouts and components each have one folder, so everyone finds them.", run: `vbs move ${file} src/views/${kind}/${name}` }));
     }
-    attempt(() => { compileVbh(p.text(file), file); });
+    attempt(() => { compileScoot(p.text(file), file); });
   }
   const homes: [RegExp, string][] = [[/\.(?:tsx?)$/, "src/helpers/ or src/lib/"], [/\.css$/, "src/views/styles/"], [/\.(?:png|jpe?g|webp|avif|gif|svg)$/i, "src/assets/image/ (made small by itself) or public/images/ (kept as it is)"], [/\.json$/, "src/data/<page>/"], [/\.sql$/, "src/db/migrations/"]];
-  const KNOWN = /^src\/(?:routes(?:\.custom)?\.ts$|views\/.+\.vbh$|views\/components\/.+\.(?:tsx|ts)$|views\/styles\/.+\.css$|(?:controllers|middleware|helpers|lib|seo|db)\/.+\.ts$|helpers\/.+\.tsx$|db\/migrations\/.+\.sql$|db\/tables\.json$|data\/.+\.json$|assets\/)/;
+  const KNOWN = /^src\/(?:routes(?:\.custom)?\.ts$|views\/.+\.scoot$|views\/components\/.+\.(?:tsx|ts)$|views\/styles\/.+\.css$|(?:controllers|middleware|helpers|lib|seo|db)\/.+\.ts$|helpers\/.+\.tsx$|db\/migrations\/.+\.sql$|db\/tables\.json$|data\/.+\.json$|assets\/)/;
   for (const file of p.files("src")) {
-    if (KNOWN.test(file) || file.endsWith(".vbh") || /(?:^|\/)\.gitkeep$/.test(file)) continue;
+    if (KNOWN.test(file) || file.endsWith(".scoot") || /(?:^|\/)\.gitkeep$/.test(file)) continue;
     const home = homes.find(([kind]) => kind.test(file))?.[1];
     out.push(warning("place.stray", `${file} does not belong there.`, home === undefined ? "Remove it, or keep it outside src/. Code is written in TypeScript (.ts)." : `Move it to ${home}.`, { where: file, why: "Every kind of file has one folder, so everyone finds it." }));
   }
-  for (const file of p.files("src").filter((f) => /^src\/views\/(?:pages|sections|components\/(?!ui\/))/.test(f) && /\.(?:vbh|tsx)$/.test(f))) {
+  for (const file of p.files("src").filter((f) => /^src\/views\/(?:pages|sections|components\/(?!ui\/))/.test(f) && /\.(?:scoot|tsx)$/.test(f))) {
     p.text(file).split("\n").forEach((line, i) => {
       for (const [whole, , value] of line.matchAll(/(?<![\w-])-?((?:p|m)[trblxyse]?|gap(?:-[xy])?|space-[xy])-(\[[^\]]+\]|[\d.]+|px|auto)(?![\w-])/g)) {
         if (!STEPS.has(value!)) out.push(warning("space.step", `"${whole}" is not one of the fixed spaces.`, "Use 1 to 8 (4 to 32 pixels), or 16, 24 and 32 between sections.", { where: `${file}:${i + 1}`, why: "Fixed steps keep every page even, on phones too." }));
@@ -65,7 +65,7 @@ export function doctor(p: Project): Problem[] {
   for (const file of p.files("src/views/components").filter((f) => !f.includes("/ui/") && !f.includes("/skeletons/"))) {
     if (!/\bfetch\s*\(|\bawait\b/.test(p.text(file))) continue;
     const name = file.split("/").at(-1)!.replace(/\.\w+$/, "");
-    if (!p.has(`src/views/components/skeletons/${name}Skeleton.vbh`)) out.push(warning("skeleton.none", `${name} loads something, but has no skeleton to show while it does.`, "Make one.", { where: file, run: `vbs make skeleton ${name}` }));
+    if (!p.has(`src/views/components/skeletons/${name}Skeleton.scoot`)) out.push(warning("skeleton.none", `${name} loads something, but has no skeleton to show while it does.`, "Make one.", { where: file, run: `vbs make skeleton ${name}` }));
   }
 
   // Pages and their words.

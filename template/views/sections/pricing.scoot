@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, plans, top, turn } = props;
+const best = plans.length === 3 ? 1 : -1;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ul class="flex flex-wrap items-stretch justify-center gap-4">{plans.map((plan, i) => <li key={plan.name} data-reveal class={`flex w-full flex-col gap-6 rounded-xl p-6 sm:w-80 md:p-8 ${i === best ? "shadow-xl on-deep" : "border bg-card"}`}><h3 class="text-h3">{plan.name}</h3><p><strong class="block text-h1">{plan.price}</strong>{plan.per && <span class="text-muted-foreground">{plan.per}</span>}</p><ul class="grid flex-1 content-start gap-3 border-t pt-6">{plan.points.map((p) => <li key={p} class="flex gap-3"><span class="mt-1 text-link"><Icon name="check" /></span>{p}</li>)}</ul><Action link={plan.action} variant={best === -1 || i === best ? "default" : "outline"} /></li>)}</ul>
+</Band>

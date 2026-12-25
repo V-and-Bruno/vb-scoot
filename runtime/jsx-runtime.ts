@@ -2,9 +2,9 @@
 // Copyright 2026 V and Bruno LLC
 
 import { jsx as make, jsxs as makeAll, Fragment } from "react/jsx-runtime";
-// .vbh files say `class`, as HTML does. React says `className`.
+// .scoot files say `class`, as HTML does. React says `className`.
 const plain = (type: any, props: any): any => {
-  if (type?.vbh === true || props === null || !("class" in props)) return props;
+  if (type?.scoot === true || props === null || !("class" in props)) return props;
   const { class: name, className, ...rest } = props;
   return { ...rest, className: className === undefined ? name : `${className} ${name}` };
 };

@@ -1,0 +1,22 @@
+---
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+// The menu button for phones: three lines that turn into a cross. It works without JavaScript.
+const { page, always = false, floating = false } = props;
+const { site } = page;
+---
+<details class={`group/menu ${always ? "" : "md:hidden"}`} data-menu>
+  <summary class="flex size-11 cursor-pointer list-none items-center justify-center rounded-md border" aria-label="Menu">
+    <span class="relative block h-4 w-5" aria-hidden="true">
+      <span class="absolute inset-x-0 top-0 h-0.5 rounded-full bg-current transition-transform duration-200 group-open/menu:translate-y-[7px] group-open/menu:rotate-45"></span>
+      <span class="absolute inset-x-0 top-[7px] h-0.5 rounded-full bg-current transition-opacity duration-200 group-open/menu:opacity-0"></span>
+      <span class="absolute inset-x-0 top-[14px] h-0.5 rounded-full bg-current transition-transform duration-200 group-open/menu:-translate-y-[7px] group-open/menu:-rotate-45"></span>
+    </span>
+  </summary>
+  <div data-drawer class={`absolute inset-x-0 top-full bg-background text-foreground shadow-xl ${floating ? "mt-2 rounded-xl border" : "border-b"}`}>
+    <div class="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:px-8">
+      <nav class="grid" aria-label="Menu">{site.menu.map((item) => <a key={item.to} href={item.to} class="flex min-h-11 items-center justify-between border-b py-3 text-h3 aria-[current]:text-link" aria-current={item.to === page.path ? "page" : undefined}>{item.label}<span aria-hidden="true">→</span></a>)}</nav>
+      <div class="flex flex-wrap items-center gap-4"><Action link={site.contact} />{site.phone && <a class="flex min-h-11 items-center gap-2" href={site.phone.to} data-event="click_menu_phone"><Icon name="phone" />{site.phone.label}</a>}</div>
+    </div>
+  </div>
+</details>

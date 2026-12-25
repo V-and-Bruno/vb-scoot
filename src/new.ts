@@ -41,7 +41,8 @@ export function newProject(folder: string, mode: Config["mode"], git = true): Pr
   const web = mode === "web";
   p.save("vbs.json", { ...CONFIG, mode });
   p.write(".gitignore", IGNORE);
-  p.write(".gitattributes", "* text=auto eol=lf\n");
+  p.write(".gitattributes", "* text=auto eol=lf\n*.scoot linguist-language=HTML\n");
+  p.save(".vscode/settings.json", { "files.associations": { "*.scoot": "html" } });
   p.save("package.json", { name: basename(root).toLowerCase().replace(/[^a-z0-9-]+/g, "-") || "site", private: true, type: "module", scripts: { dev: "vbs dev", build: "vbs build", doctor: "vbs doctor" }, devDependencies: { "vb-scoot": "github:V-and-Bruno/vb-scoot" } });
   p.save("tsconfig.json", TSCONFIG);
   cpSync(join(HOME, "template/views"), join(root, "src/views"), { recursive: true });

@@ -1,8 +1,0 @@
----
-import Band from "@/views/components/base/Band.vbh";
-import Icon from "@/views/components/base/Icon.vbh";
-const { id, title, text, items, top, turn } = props;
----
-<Band id={id} title={title} text={text} top={top} turn={turn}>
-  <ul class="grid gap-4 md:grid-cols-2">{items.map((item) => <li key={item.title} data-reveal><a href={item.action.to} data-event={item.action.event} class="group flex h-full gap-6 rounded-xl border bg-card p-6 transition-shadow hover:border-primary hover:shadow-lg md:p-8"><Icon name={item.icon} box /><span class="grid gap-2"><strong class="text-h3">{item.title}</strong><span class="text-muted-foreground">{item.text}</span><span class="mt-2 font-semibold text-link">{item.action.label} <span aria-hidden="true" class="inline-block transition-transform group-hover:translate-x-1">→</span></span></span></a></li>)}</ul>
-</Band>

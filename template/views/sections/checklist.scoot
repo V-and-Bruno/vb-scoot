@@ -1,0 +1,10 @@
+---
+import Action from "@/views/components/base/Action.scoot";
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, points, action, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div class="grid gap-8 rounded-xl border bg-card p-6 md:grid-cols-2 md:gap-16 md:p-16"><div data-reveal><span class="mb-4 block h-1 w-8 rounded-full bg-second" aria-hidden="true"></span><Title class="text-h2">{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}{action && <div class="mt-8"><Action link={action} /></div>}</div><ul class="grid content-center gap-4">{points.map((p) => <li key={p} data-reveal class="flex gap-3"><span class="mt-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Icon name="check" /></span>{p}</li>)}</ul></div>
+</Band>

@@ -1,6 +1,0 @@
----
-import PublicLayout from "@/views/layouts/PublicLayout.vbh";
-// Pages only the admin can open. The framework checks who is signed in before this runs.
-const { page, children } = props;
----
-<PublicLayout page={page}><p class="border-b bg-muted px-4 py-2 text-center text-small">Signed in as {page.user?.name ?? "Admin"}. <a class="underline underline-offset-4" href="/admin">Open the panel</a></p>{children}</PublicLayout>

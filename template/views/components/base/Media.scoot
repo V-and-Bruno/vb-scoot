@@ -1,0 +1,24 @@
+---
+import Art from "@/views/components/base/Art.scoot";
+// A picture in a frame. Without a picture, artwork in the colours of the site takes its place.
+const { images = [], kind = "plain", seed = 1, first = false } = props;
+const Fill = ({ n = 0, sizes = "(min-width: 768px) 50vw, 100vw" }) => images[n]
+  ? <img src={images[n].src} srcSet={images[n].srcset} sizes={sizes} width={images[n].width} height={images[n].height} alt={images[n].alt} loading={first ? "eager" : "lazy"} fetchPriority={first && n === 0 ? "high" : undefined} decoding="async" class="size-full object-cover" />
+  : <div class="relative size-full" data-empty={n === 0 ? "image" : `image${n + 1}`}><Art seed={seed + n * 7} /></div>;
+const wide = "100vw";
+---
+<>
+  {kind === "plain" && <div class="aspect-[4/3] overflow-hidden rounded-xl shadow-lg"><Fill /></div>}
+  {kind === "wide" && <div class="aspect-[4/3] overflow-hidden rounded-xl shadow-lg md:aspect-[21/9]"><Fill sizes={wide} /></div>}
+  {kind === "tall" && <div class="mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-xl shadow-lg"><Fill /></div>}
+  {kind === "arch" && <div class="mx-auto aspect-[4/5] w-full max-w-md rounded-t-full border-2 border-primary/40 p-4"><div class="size-full overflow-hidden rounded-t-full rounded-b-lg"><Fill /></div></div>}
+  {kind === "circle" && <div class="mx-auto aspect-square w-full max-w-md rounded-full border border-primary/30 p-6"><div class="size-full rounded-full border-2 border-second p-4"><div class="size-full overflow-hidden rounded-full"><Fill /></div></div></div>}
+  {kind === "leaf" && <div class="relative mx-auto aspect-square w-full max-w-lg"><div class="absolute inset-0 translate-x-4 translate-y-4 rounded-tl-[6rem] rounded-br-[6rem] bg-second/60"></div><div class="relative size-full overflow-hidden rounded-tl-[6rem] rounded-br-[6rem]"><Fill /></div></div>}
+  {kind === "browser" && <div class="overflow-hidden rounded-xl border bg-card shadow-2xl"><div class="flex items-center gap-2 border-b px-4 py-3" aria-hidden="true"><span class="size-3 rounded-full bg-primary"></span><span class="size-3 rounded-full bg-second"></span><span class="size-3 rounded-full bg-border"></span><span class="ml-4 h-5 max-w-xs flex-1 rounded-full bg-muted"></span></div><div class="aspect-video"><Fill sizes={wide} /></div></div>}
+  {kind === "phone" && <div class="mx-auto w-64 rounded-[2.5rem] border bg-foreground p-2 shadow-2xl"><div class="relative aspect-[9/18] overflow-hidden rounded-[2rem]"><Fill sizes="256px" /><span class="absolute top-2 left-1/2 h-5 w-20 -translate-x-1/2 rounded-full bg-foreground" aria-hidden="true"></span></div></div>}
+  {kind === "tilt" && <div class="relative mx-auto aspect-[4/3] w-full max-w-xl"><div class="absolute inset-0 -rotate-6 rounded-xl bg-second"></div><div class="absolute inset-0 rotate-2 overflow-hidden rounded-xl shadow-xl"><Fill /></div></div>}
+  {kind === "stack" && <div class="relative mx-auto aspect-[4/3] w-full max-w-xl"><div class="absolute inset-x-8 -top-8 bottom-8 rounded-xl bg-foreground/15"></div><div class="absolute inset-x-4 -top-4 bottom-4 rounded-xl bg-second"></div><div class="absolute inset-0 overflow-hidden rounded-xl shadow-xl"><Fill /></div></div>}
+  {kind === "trio" && <div class="grid aspect-square grid-cols-5 grid-rows-6 gap-4"><div class="col-span-3 row-span-4 overflow-hidden rounded-xl shadow-lg"><Fill /></div><div class="col-span-2 row-span-3 mt-8 overflow-hidden rounded-xl shadow-lg"><Fill n={1} sizes="25vw" /></div><div class="col-span-2 col-start-4 row-span-3 overflow-hidden rounded-xl shadow-lg"><Fill n={2} sizes="25vw" /></div><div class="col-span-3 col-start-1 row-span-2 row-start-5 rounded-xl bg-primary/15"></div></div>}
+  {kind === "strip" && <div class="grid grid-cols-3 gap-4">{[0, 1, 2].map((n) => <div key={n} class={`aspect-[3/4] overflow-hidden rounded-xl shadow-lg md:aspect-[4/3] ${n === 1 ? "translate-y-4" : ""}`}><Fill n={n} sizes="33vw" /></div>)}</div>}
+  {kind === "edge" && <div class="aspect-[4/3] size-full md:aspect-auto md:min-h-full"><Fill /></div>}
+</>

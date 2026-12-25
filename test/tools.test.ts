@@ -130,5 +130,5 @@ test("the database file is made from the migrations alone", (t) => {
 
 test("every section of the catalog has its view, and every view its section", () => {
   const dir = resolve(import.meta.dirname, "../template/views/sections");
-  for (const name of Object.keys(SECTIONS)) assert.ok([`${name}.vbh`, `${name[0]!.toUpperCase()}${name.slice(1)}.vbh`].some((f) => existsSync(join(dir, f))), name);
+  for (const name of Object.keys(SECTIONS)) assert.ok([`${name}.scoot`, `${name[0]!.toUpperCase()}${name.slice(1)}.scoot`].some((f) => existsSync(join(dir, f))), name);
 });

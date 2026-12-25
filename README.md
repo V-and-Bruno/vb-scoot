@@ -60,6 +60,12 @@ Every mistake a 4B model made in our test runs became a rule or a simpler questi
 - **A way back:** every answer is saved. `vbs undo` goes back, and typing it again returns.
 - **Its own manual:** `docs/APP.md` explains your site in plain words, and is rewritten at every build.
 
+## Page files
+
+<img src="docs/media/file.svg" alt="" width="56" align="left"> Pages are `.scoot` files: imports and values between two `---` lines, then HTML with `{values}` in it. VB Scoot writes them for you. Open one if you are curious; you never have to.
+
+<br clear="left">
+
 ## Change anything later
 
 ```
