@@ -21,11 +21,11 @@ export const viewOf = (db: Db): View | undefined => views.get(db);
 async function write(db: Db, work: any[]): Promise<any[]> {
   const view = views.get(db);
   if (view === undefined) return db.batch(work as [any]);
-  // Only when the newest change is another one, this inserts its number a second time, which the database refuses.
-  const guard = db.run(sql`INSERT INTO ${own.changes} (number, name, what, sql, before, after, who, at) SELECT number, name, what, sql, before, after, who, at FROM ${own.changes} WHERE number = (SELECT max(number) FROM ${own.changes}) AND name <> ${view.name}`);
+  // Only when the newest change is another one, this tries to set a NOT NULL column to NULL, which the database refuses.
+  const guard = db.update(own.changes).set({ name: sql`NULL` as any }).where(sql`${own.changes.number} = (SELECT max(number) FROM ${own.changes}) AND ${own.changes.name} <> ${view.name}`);
   return (await db.batch([guard, ...work] as [any])).slice(1);
 }
-const isOld = (e: unknown): boolean => { for (let x = e as any; x instanceof Error; x = x.cause) if (/UNIQUE constraint failed: vbs_changes/.test(x.message)) return true; return false; };
+const isOld = (e: unknown): boolean => { for (let x = e as any; x instanceof Error; x = x.cause) if (/(?:UNIQUE|NOT NULL) constraint failed: vbs_changes/.test(x.message)) return true; return false; };
 
 /** A form that was opened before the kind of a field changed still sends the old name. Its value is taken along. */
 function renamed(spec: TableSpec, input: Record<string, unknown>): Record<string, unknown> {
