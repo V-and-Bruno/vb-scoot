@@ -2,16 +2,19 @@
 // Copyright 2026 V and Bruno LLC
 
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { build as esbuild } from "esbuild";
 import { sql as drizzleSql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { buildSite } from "../src/build.ts";
 import { FIRST, applyMigrations, localD1, openApp } from "../src/dev.ts";
 import { ScootError } from "../src/errors.ts";
 import * as L from "../src/lists.ts";
-import type { Project } from "../src/project.ts";
+import { HOME, type Project } from "../src/project.ts";
 import { mustKnowAll, missing, pull, type AskDb } from "../src/pull.ts";
 import { Refused } from "../src/refused.ts";
 import { fieldName, nameOf, oneOf, type FieldType, type Kept, type TableField, type TableSpec } from "../src/spec.ts";
@@ -774,3 +777,232 @@ function nextPrefix(p: Project): string {
   const nums = p.files("src/db/migrations").map((f) => Number.parseInt(f.split("/").at(-1) ?? "0", 10) || 0);
   return String(Math.max(0, ...nums) + 1).padStart(4, "0");
 }
+
+test("admin UI: routes, bundle, access control and rendered Tables views", async (t) => {
+  const dir = place(t);
+  const { p } = library(dir, 1);
+  await buildSite(p);
+  const app = await openApp(p);
+  t.after(() => app.close());
+
+  // Built admin HTML routes serve the panel shell and built admin bundle includes the Tables UI.
+  for (const route of ["/admin", "/admin/tables", "/admin/tables/new", "/admin/tables/books"]) {
+    const res = await app.handle(new Request(`http://localhost:4600${route}`));
+    assert.equal(res.status, 200, route);
+    const html = await res.text();
+    assert.match(html, /<div id="root"><\/div>/);
+    assert.match(html, /\/assets\/admin-[a-f0-9]+\.js/);
+    assert.match(html, /\/assets\/admin-[a-f0-9]+\.css/);
+  }
+  const adminJsFile = p.files("dist/client/assets").find((f) => /admin-[a-f0-9]+\.js$/.test(f));
+  assert.ok(adminJsFile, "built admin JS bundle exists");
+  const adminBundle = readFileSync(p.path(adminJsFile), "utf8");
+  for (const phrase of ["Add or change tables", "Keep something new", "Change this table", "Something missing?", "Make these changes", "Show the SQL"]) {
+    assert.ok(adminBundle.includes(phrase), `admin bundle includes ${JSON.stringify(phrase)}`);
+  }
+
+  // Non-admins cannot call Tables API routes (even check/change/undo).
+  const ORIGIN = "http://localhost:4600";
+  const jar = new Map<string, string>();
+  const req = async (path: string, method = "GET", body?: unknown) => {
+    const r = await app.handle(new Request(ORIGIN + path, {
+      method,
+      headers: {
+        origin: ORIGIN,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(jar.size === 0 ? {} : { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }));
+    for (const c of r.headers.getSetCookie()) {
+      const [pair = ""] = c.split(";");
+      const at = pair.indexOf("=");
+      if (/max-age=0/i.test(c) || pair.slice(at + 1) === "") jar.delete(pair.slice(0, at));
+      else jar.set(pair.slice(0, at), pair.slice(at + 1));
+    }
+    return r;
+  };
+  assert.equal((await req("/admin/api/tables")).status, 401);
+  assert.equal((await req("/admin/api/tables/check", "POST", { stamp: "0", action: { do: "undo" } })).status, 401);
+  assert.equal((await req("/admin/api/tables/change", "POST", { stamp: "0", action: { do: "undo" } })).status, 401);
+  assert.equal((await req("/admin/api/login", "POST", FIRST)).status, 200);
+  assert.equal((await req("/admin/api/password", "POST", { old: FIRST.password, password: "admin long password" })).status, 200);
+  assert.equal((await req("/admin/api/people", "POST", { name: "Sam", email: "sam@blueshelf.ae", role: "employee", password: "first staff pass" })).status, 201);
+  assert.equal((await req("/admin/api/tables")).status, 200);
+  assert.equal((await req("/admin/api/logout", "POST", {})).status, 200);
+  assert.equal((await req("/admin/api/login", "POST", { email: "sam@blueshelf.ae", password: "first staff pass" })).status, 200);
+  assert.equal((await req("/admin/api/password", "POST", { old: "first staff pass", password: "second staff pass" })).status, 200);
+  assert.equal((await req("/admin/api/tables")).status, 403);
+  assert.equal((await req("/admin/api/tables/check", "POST", { stamp: "0", action: { do: "undo" } })).status, 403);
+  assert.equal((await req("/admin/api/tables/change", "POST", { stamp: "0", action: { do: "undo" } })).status, 403);
+
+  // Render the actual React admin UI components to static HTML and verify admin vs non-admin views and flows.
+  const nodePaths: string[] = [];
+  for (let at = HOME; ; at = dirname(at)) {
+    if (existsSync(join(at, "node_modules"))) nodePaths.push(join(at, "node_modules"));
+    if (dirname(at) === at) break;
+  }
+  const ssrEntry = join(dir, "ssr-admin.mjs");
+  await esbuild({
+    stdin: {
+      contents: `
+        export { createElement } from "react";
+        export { renderToStaticMarkup } from "react-dom/server";
+        export { PanelShell, Start } from ${JSON.stringify(join(HOME, "runtime/admin/main.tsx"))};
+        export { Records, RecordEditor } from ${JSON.stringify(join(HOME, "runtime/admin/records.tsx"))};
+        export { TablesList, NewTablePicker, TableEditor, CheckView, DoneView, IDEAS, KIND_INFO, draftFromTable, toUiDraft, buildSaveAction } from ${JSON.stringify(join(HOME, "runtime/admin/tables.tsx"))};
+        export { Sheet } from "@/views/components/ui/sheet";
+        export { TooltipProvider } from "@/views/components/ui/tooltip";
+      `,
+      resolveDir: HOME,
+      loader: "ts",
+    },
+    outfile: ssrEntry,
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    jsx: "automatic",
+    nodePaths,
+    external: ["node:*"],
+    banner: { js: 'import { createRequire as __r } from "node:module"; const require = __r("file:///C:/x.js");' },
+    alias: {
+      "@/views/components/ui": join(HOME, "template/ui"),
+      "@/helpers/hooks": join(HOME, "template/hooks"),
+    },
+  });
+  const ui = await import(pathToFileURL(ssrEntry).href);
+  const { createElement, renderToStaticMarkup } = ui;
+  const render = (el: unknown): string => renderToStaticMarkup(createElement(ui.TooltipProvider, null, el as any));
+
+  const books = table("books", [field("title", "string", { required: true }), field("pages", "integer")], {
+    label: "Books", one: "Book", says: "Every book on the shelf.", public: "read", employees: "edit",
+    away: { fields: [field("isbn", "string")], belongsTo: [] },
+  });
+  const loans = table("loans", [field("reader", "string", { required: true })], {
+    label: "Loans", one: "Loan", says: "Who borrowed what.", belongsTo: [{ table: "books", field: "book_id" }],
+  });
+  const adminMe = { person: { id: "1", name: "Ada", email: "ada@example.com", role: "admin" as const, mustChange: false }, site: "Blue Shelf", stage: "development", messages: false, layers: 3 as const, logo: null };
+  const staffMe = { ...adminMe, person: { ...adminMe.person, id: "2", name: "Sam", role: "employee" as const } };
+  const overview = { tables: [{ ...books, total: 12, edit: true }, { ...loans, total: 4, edit: true }], pages: [] };
+  const emptyOverview = { tables: [], pages: [] };
+  const noop = () => {};
+
+  // Admin vs non-admin sidebar and start cards.
+  const adminPanelHtml = render(createElement(ui.PanelShell, { me: adminMe, path: "/admin", overview: { is: "ready", data: overview }, reloadOverview: noop, changed: noop }));
+  assert.ok(adminPanelHtml.includes('href="/admin/tables"'));
+  assert.ok(adminPanelHtml.includes("Add or change tables"));
+  const adminEmptyHtml = render(createElement(ui.Start, { me: adminMe, data: emptyOverview }));
+  assert.ok(adminEmptyHtml.includes("Add or change tables"));
+  assert.ok(adminEmptyHtml.includes('href="/admin/tables/new"'));
+  assert.ok(adminEmptyHtml.includes("Keep something new"));
+
+  const staffPanelHtml = render(createElement(ui.PanelShell, { me: staffMe, path: "/admin", overview: { is: "ready", data: overview }, reloadOverview: noop, changed: noop }));
+  assert.ok(!staffPanelHtml.includes('href="/admin/tables"'));
+  assert.ok(!staffPanelHtml.includes("Add or change tables"));
+  const staffOnTablesRouteHtml = render(createElement(ui.PanelShell, { me: staffMe, path: "/admin/tables", overview: { is: "ready", data: overview }, reloadOverview: noop, changed: noop }));
+  assert.ok(staffOnTablesRouteHtml.includes("Hello, Sam"), "non-admin falls back to Start instead of Tables UI");
+  assert.ok(!staffOnTablesRouteHtml.includes("Keep something new"));
+
+  // Records list & form links for admin vs employee.
+  const adminRecordsHtml = render(createElement(ui.Records, { table: { ...books, edit: true }, tables: [books, loans], changed: noop, admin: true }));
+  assert.ok(adminRecordsHtml.includes('href="/admin/tables/books"'));
+  assert.ok(adminRecordsHtml.includes("Change this table"));
+  assert.ok(adminRecordsHtml.includes('href="/admin/api/tables/books/csv"'));
+  const staffRecordsHtml = render(createElement(ui.Records, { table: { ...books, edit: true }, tables: [books, loans], changed: noop, admin: false }));
+  assert.ok(!staffRecordsHtml.includes("Change this table"));
+
+  const adminFormHtml = render(createElement(ui.Sheet, { open: true }, createElement(ui.RecordEditor, { table: { ...books, edit: true }, tables: [books, loans], row: null, one: "book", admin: true, close: noop, saved: noop })));
+  assert.ok(adminFormHtml.includes("Something missing?"));
+  assert.ok(adminFormHtml.includes("Add a field"));
+  assert.ok(adminFormHtml.includes('href="/admin/tables/books"'));
+  const staffFormHtml = render(createElement(ui.Sheet, { open: true }, createElement(ui.RecordEditor, { table: { ...books, edit: true }, tables: [books, loans], row: null, one: "book", admin: false, close: noop, saved: noop })));
+  assert.ok(!staffFormHtml.includes("Something missing?"));
+
+  // List view: active tables, put-away tables, changes history + Undo button, and no forbidden jargon.
+  const tablesData = {
+    stamp: "2:0002_panel_2_abc.sql",
+    team: true,
+    tables: [{ ...books, total: 12 }, { ...loans, total: 4 }],
+    away: [{ name: "archived_notes", label: "Archived notes", total: 3 }],
+    changes: [
+      { number: 2, what: 'A new field "Pages".', who: "Ada", at: Date.UTC(2026, 3, 3, 10, 0), undo: true },
+      { number: 1, what: 'A new list "Books".', who: "Ada", at: Date.UTC(2026, 3, 2, 9, 0), undo: false },
+    ],
+  };
+  const listHtml = render(createElement(ui.TablesList, { data: tablesData, onNew: noop, onEdit: noop, onAway: noop, onBack: noop, onUndo: noop }));
+  for (const text of ["Books", "12 records", "A book has many loans.", "Each loan belongs to one book.", "Keep something new", "Put away", "Archived notes", "3 records", "Bring back", "Changes", 'A new field &quot;Pages&quot;.', "Undo"]) {
+    assert.ok(listHtml.includes(text), `list view includes ${text}`);
+  }
+  assert.equal((listHtml.match(/Undo<\/button>/g) ?? []).length, 1, "only newest change gets an Undo button");
+  for (const jargon of [/migration/i, /schema/i, /column/i, /foreign key/i, /varchar/i]) {
+    assert.doesNotMatch(listHtml, jargon);
+  }
+
+  // Keep something new: spreadsheet import, 8 ready-made ideas (none payments/bookings), empty start.
+  const newHtml = render(createElement(ui.NewTablePicker, { onBack: noop, onPick: noop }));
+  assert.equal(ui.IDEAS.length, 8);
+  for (const idea of ["Customers", "Orders to follow up", "Stock", "Tasks", "Events", "Members", "Documents list", "Suppliers"]) {
+    assert.ok(newHtml.includes(idea), `ideas include ${idea}`);
+  }
+  assert.ok(newHtml.includes("From a list you have"));
+  assert.ok(newHtml.includes("Choose a CSV file"));
+  assert.ok(newHtml.includes("Start empty"));
+
+  // Single-table editor: fields, kinds, put-away fields, relations, access warning, live preview.
+  const booksUi = ui.toUiDraft(ui.draftFromTable(books));
+  const editorHtml = render(createElement(ui.TableEditor, {
+    data: tablesData, existing: tablesData.tables[0], draft: booksUi, imported: null,
+    checkState: { is: "idle" }, onChange: noop, onChangeImported: noop, onBack: noop, onAway: noop, onCheck: noop,
+  }));
+  for (const text of ["Name and description", "Fields", "Must be filled in", "Bring back Isbn", "A book has many loans.", "Who may do what", "Open to the whole internet", "How staff will see the form", "Check changes"]) {
+    assert.ok(editorHtml.includes(text), `editor includes ${text}`);
+  }
+
+  // Check -> Confirm view: inWords, asks, stops, SQL fold-out, and Undo label.
+  const checkedWithIssues = {
+    stamp: tablesData.stamp,
+    name: "books",
+    lines: [
+      { text: 'A new field "Phone". Your 12 records keep everything.' },
+      { text: 'Everyone on the internet can also see "Phone".', care: true as const },
+    ],
+    sql: "ALTER TABLE books ADD COLUMN phone TEXT;",
+    asks: [{ column: "phone", label: "Phone", records: 12, place: { list: "fields" as const, at: 0 } }],
+    stops: [{ label: "Pages", text: "1 of 12 records says something that does not fit.", examples: ["A1"] }],
+    wrongRows: [],
+    wrongTotal: 0,
+  };
+  const checkHtml = render(createElement(ui.CheckView, {
+    data: tablesData, title: 'Change "Books"', action: { do: "save", draft: ui.draftFromTable(books) }, checked: checkedWithIssues, uiDraft: booksUi,
+    onBack: noop, onReload: noop, onRecheck: noop, onDone: noop,
+  }));
+  for (const text of ["What will change", "Your 12 records keep everything.", "Pages cannot change yet", "A1", "What should existing records get?", "Give them one value", "Leave empty until edited", "Show the SQL", "ALTER TABLE books ADD COLUMN phone TEXT;", "Make these changes"]) {
+    assert.ok(checkHtml.includes(text), `check view includes ${text}`);
+  }
+  const undoCheckHtml = render(createElement(ui.CheckView, {
+    data: tablesData, title: "Undo the newest change", action: { do: "undo" },
+    checked: { stamp: tablesData.stamp, name: "", lines: [{ text: '"Pages" is put away.' }], sql: "", asks: [], stops: [], wrongRows: [], wrongTotal: 0 },
+    onBack: noop, onReload: noop, onRecheck: noop, onDone: noop,
+  }));
+  assert.ok(undoCheckHtml.includes("Undo this change"));
+
+  // Done view.
+  const doneHtml = render(createElement(ui.DoneView, {
+    title: "All done", lines: [{ text: 'A new field "Phone".' }], tableName: "books", tableLabel: "Books", canOpen: true, onList: noop,
+  }));
+  assert.ok(doneHtml.includes("All done"));
+  assert.ok(doneHtml.includes('href="/admin/records/books"'));
+  assert.ok(doneHtml.includes("Open Books"));
+  assert.ok(doneHtml.includes("Back to tables"));
+
+  // CSV row conversion tracks sourceColumn across field reorders and kind edits.
+  const csvDraft = ui.toUiDraft({
+    name: null, label: "Orders", one: "Order", says: "",
+    fields: [draftField("Customer", "string", { required: true }), draftField("Price", "decimal"), draftField("When", "date")],
+    belongsTo: [], both: [], public: "nothing", employees: "nothing",
+  }, true);
+  // Swap Customer and Price after import; rows must still map each original column to the moved field.
+  const reordered = { ...csvDraft, fields: [csvDraft.fields[1]!, csvDraft.fields[0]!, csvDraft.fields[2]!] };
+  const built = ui.buildSaveAction(reordered, { rows: [["Ann", "12,50", "03/04/2026"]], style: "month", ambiguous: true, include: true });
+  assert.deepEqual(built.rows, [[12.5, "Ann", "2026-03-04"]]);
+});

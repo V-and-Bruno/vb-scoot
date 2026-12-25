@@ -11,8 +11,8 @@ import { Switch } from "@/views/components/ui/switch";
 import { Textarea } from "@/views/components/ui/textarea";
 import type { Doing, Loaded } from "./api";
 
-export function Head({ title, text, children }: { title: string; text?: string | undefined; children?: ReactNode }) {
-  return <header className="mb-8 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-2xl font-bold tracking-tight">{title}</h1>{text && <p className="mt-1 max-w-xl text-muted-foreground">{text}</p>}</div>{children}</header>;
+export function Head({ title, text, beside, children }: { title: string; text?: string | undefined; beside?: ReactNode; children?: ReactNode }) {
+  return <header className="mb-8 flex flex-wrap items-end justify-between gap-4"><div><div className="flex flex-wrap items-baseline gap-3"><h1 className="text-2xl font-bold tracking-tight">{title}</h1>{beside}</div>{text && <p className="mt-1 max-w-xl text-muted-foreground">{text}</p>}</div>{children}</header>;
 }
 export function Show<T>({ state, again, children }: { state: Loaded<T>; again: () => void; children: (data: T) => ReactNode }) {
   if (state.is === "loading") return <div className="grid gap-4" aria-busy="true" aria-label="Loading"><Skeleton className="h-10 w-64" /><Skeleton className="h-16" /><Skeleton className="h-16" /><Skeleton className="h-16" /></div>;
