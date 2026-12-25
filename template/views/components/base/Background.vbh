@@ -1,0 +1,5 @@
+---
+// What moves softly behind the words. One of the backgrounds of the site: vbs set background
+const { kind } = props;
+---
+{kind && kind !== "none" && <div data-fx={kind} aria-hidden="true">{kind === "shapes" && [1, 2, 3, 4, 5].map((n) => <i key={n}></i>)}</div>}

@@ -1,0 +1,5 @@
+---
+// An optimised picture. The framework fills in the sizes, the formats and the description.
+const { image, first = false, class: extra = "", sizes = "(min-width: 768px) 50vw, 100vw" } = props;
+---
+{image && <img src={image.src} srcSet={image.srcset} sizes={sizes} width={image.width} height={image.height} alt={image.alt} loading={first ? "eager" : "lazy"} fetchPriority={first ? "high" : undefined} decoding="async" class={`h-auto w-full rounded-lg object-cover ${extra}`} />}

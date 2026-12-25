@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.vbh";
+import Icon from "@/views/components/base/Icon.vbh";
+const { id, title, text, email, phone, address, hours, top, turn } = props;
+const rows = [["Email", email, email && `mailto:${email}`, "mail"], ["Phone", phone, phone && `tel:${phone.replace(/[^+\d]/g, "")}`, "phone"], ["Address", address, address && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "map"], ["Hours", hours, null, "clock"]].filter((row) => row[1]);
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <dl class={`grid gap-4 sm:grid-cols-2 ${rows.length === 3 ? "lg:grid-cols-3" : rows.length > 3 ? "lg:grid-cols-4" : ""}`}>{rows.map(([name, value, to, icon]) => <div key={name} data-reveal class="rounded-xl border bg-card p-6"><Icon name={icon} box /><dt class="mt-6 text-small text-muted-foreground">{name}</dt><dd class="mt-1 font-semibold break-words">{to ? <a class="underline underline-offset-4" href={to} data-event={`click_${name.toLowerCase()}`}>{value}</a> : value}</dd></div>)}</dl>
+</Band>

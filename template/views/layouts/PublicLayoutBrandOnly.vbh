@@ -1,0 +1,4 @@
+---
+import PublicLayout from "@/views/layouts/PublicLayout.vbh";
+---
+<PublicLayout page={props.page} brand="only">{props.children}</PublicLayout>

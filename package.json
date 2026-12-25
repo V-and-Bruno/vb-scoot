@@ -1,0 +1,84 @@
+{
+  "name": "vb-scoot",
+  "version": "0.1.0",
+  "description": "A strict, batteries-included web framework for Cloudflare that small local AI models can drive: they answer small questions, the framework writes the code.",
+  "license": "Apache-2.0",
+  "author": "V and Bruno LLC (https://vandbruno.net/)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/V-and-Bruno/vb-scoot.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "vbs": "bin/vbs.js",
+    "vb-scoot": "bin/vbs.js"
+  },
+  "exports": {
+    "./http": "./runtime/http.ts",
+    "./auth": "./runtime/auth.ts",
+    "./jsx/jsx-runtime": "./runtime/jsx-runtime.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin/",
+    "dist/",
+    "src/",
+    "scripts/build.js",
+    "runtime/",
+    "template/",
+    "catalog/",
+    "docs/media/favicon.svg",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "vbs": "node src/cli.ts",
+    "build": "node scripts/build.js",
+    "prepare": "node scripts/build.js",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.runtime.json",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.7.32",
+    "@expo-google-fonts/inter": "^0.4.3",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "@fontsource-variable/dm-sans": "^6.0.0",
+    "@fontsource-variable/fraunces": "^5.2.0",
+    "@fontsource-variable/inter": "^5.2.0",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource-variable/playfair-display": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.2.0",
+    "@hono/node-server": "^2.2.0",
+    "@noble/hashes": "^2.5.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
+    "better-auth": "^1.7.32",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "drizzle-orm": "^0.45.4",
+    "esbuild": "^0.28.2",
+    "hono": "^5.0.5",
+    "lucide-react": "^1.96.0",
+    "next-themes": "^0.4.6",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "sonner": "^2.0.8",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^5.9.0",
+    "wrangler": "^4.177.0"
+  }
+}

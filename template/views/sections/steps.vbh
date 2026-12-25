@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.vbh";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ol class="grid gap-8 md:auto-cols-fr md:grid-flow-col">{items.map((item, i) => <li key={item.title} data-reveal class="relative"><span class="relative z-10 flex size-12 items-center justify-center rounded-full bg-primary text-h3 text-primary-foreground">{i + 1}</span>{i < items.length - 1 && <span class="absolute top-6 left-12 hidden w-full border-t-2 border-dashed border-primary/40 md:block" aria-hidden="true"></span>}<h3 class="mt-6 text-h3">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></li>)}</ol>
+</Band>

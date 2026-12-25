@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.json", "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "noUncheckedIndexedAccess": true, "baseUrl": ".", "paths": { "@/views/components/ui/*": ["./template/ui/*"], "@/helpers/hooks/*": ["./template/hooks/*"] } }, "include": ["runtime", "catalog", "template/hooks"] }

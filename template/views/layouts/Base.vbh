@@ -1,0 +1,24 @@
+---
+// The document around every page: title, search engines, fonts and scripts. Layouts wrap this one.
+const { page, children } = props;
+const { site, seo } = page;
+---
+<html lang="en" data-motion={site.motion} data-look={site.look}>
+  <head>
+    <meta charSet="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{seo.title}</title>
+    <meta name="description" content={seo.description} />
+    {seo.noindex && <meta name="robots" content="noindex" />}
+    {seo.url && <link rel="canonical" href={seo.url} />}
+    <meta property="og:type" content="website" /><meta property="og:site_name" content={site.name} /><meta property="og:title" content={seo.title} /><meta property="og:description" content={seo.description} />
+    {seo.url && <meta property="og:url" content={seo.url} />}
+    {seo.image && <><meta property="og:image" content={seo.image} /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" /></>}
+    <link rel="icon" href="/images/brand/favicon.png" type="image/png" /><link rel="apple-touch-icon" href="/images/brand/icon-180.png" />
+    <meta name="theme-color" content={site.ground} />
+    <link rel="stylesheet" href={site.css} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(seo.schema).replace(/</g, "\\u003c") }}></script>
+    <script src={site.js} data-gtm={site.gtm || undefined} defer></script>
+  </head>
+  <body><a class="sr-only focus:not-sr-only" href="#main">Skip to the content</a>{children}{site.dev && <script src="/__vbs/toolbar.js" data-page={page.name} defer></script>}</body>
+</html>

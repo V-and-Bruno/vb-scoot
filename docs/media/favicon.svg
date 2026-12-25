@@ -1,0 +1,10 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 V and Bruno LLC -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VB Scoot">
+  <title>VB Scoot</title>
+  <defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="60" y2="14"><stop stop-color="#62d6ff"/><stop offset=".5" stop-color="#a58bff"/><stop offset="1" stop-color="#ff8ac4"/></linearGradient></defs>
+  <rect width="64" height="64" rx="12" fill="#14161a"/>
+  <path d="M4 4H12L18 26L24 4H32L22.5 40H13.5ZM36 4H56L60 8V18L56 22L60 26V36L56 40H36ZM44 12V20H52V12ZM44 24V32H52V24Z" fill="#fff" fill-rule="evenodd"/>
+  <path d="M3 51L13 48V56L3 53Z" fill="url(#b)"/>
+  <circle cx="24" cy="52" r="8" fill="url(#b)"/><circle cx="52" cy="52" r="8" fill="url(#b)"/><circle cx="24" cy="52" r="2.6" fill="#14161a"/><circle cx="52" cy="52" r="2.6" fill="#14161a"/>
+</svg>
