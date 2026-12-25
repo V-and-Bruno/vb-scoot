@@ -65,7 +65,7 @@ export function checkRecord(spec: TableSpec, input: Record<string, unknown>, par
     out[f.name] = text;
     if (f.type === "email" && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(text)) wrong[f.name] = "Write an email address, like sam@mail.com.";
     else if (f.type === "phone" && !/^\+?[\d ()-]{5,24}$/.test(text)) wrong[f.name] = "Write a phone number, like +971 50 123 4567.";
-    else if (f.type === "date" && (!/^\d{4}-\d\d-\d\d$/.test(text) || new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) !== text)) wrong[f.name] = "Write a date like 2026-12-31.";
+    else if (f.type === "date" && (!/^\d{4}-\d\d-\d\d$/.test(text) || Number.isNaN(Date.parse(`${text}T00:00:00Z`)) || new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) !== text)) wrong[f.name] = "Write a date like 2026-12-31.";
     else if (f.type === "choice" && !f.values!.includes(text)) wrong[f.name] = `Choose one of: ${f.values!.join(", ")}.`;
     else if (text.length > (f.type === "text" ? 10_000 : 300)) wrong[f.name] = "This is too long.";
   }
@@ -103,12 +103,13 @@ export const crud = (built: Table) => {
   return {
     list: (db: Db, ask: Ask = {}): Promise<{ rows: Row[]; total: number; names: Record<string, Record<number, string>> }> => on(db, async (t) => {
       const { spec, table } = t;
-      const size = Math.min(100, Math.max(1, ask.size ?? 50));
+      const size = Math.min(100, Math.max(1, Number.isSafeInteger(ask.size) ? ask.size! : 50));
+      const page = Number.isSafeInteger(ask.page) && ask.page! > 0 ? ask.page! : 1;
       const words = searchable(ask.q);
       const where = words ? or(...spec.fields.filter((f) => !["integer", "decimal", "boolean"].includes(f.type)).map((f) => like(table[f.name], `%${words}%`))) : undefined;
       const column = table[ask.sort !== undefined && [...columnsOf(spec), "id", "created_at"].includes(ask.sort) ? ask.sort : "id"];
       const [rows, [total]] = await Promise.all([
-        db.select().from(table).where(where).orderBy(ask.down === false ? asc(column) : desc(column)).limit(size).offset((Math.max(1, ask.page ?? 1) - 1) * size) as unknown as Promise<Row[]>,
+        db.select().from(table).where(where).orderBy(ask.down === false ? asc(column) : desc(column)).limit(size).offset((page - 1) * size) as unknown as Promise<Row[]>,
         db.select({ n: count() }).from(table).where(where),
       ]);
       const names: Record<string, Record<number, string>> = {};
@@ -160,5 +161,5 @@ export const crud = (built: Table) => {
   };
 };
 /** D1 takes at most 50 bytes for what is searched. */
-const searchable = (q: string | undefined): string => { let words = q?.trim().slice(0, 48).replace(/[%_]/g, " ") ?? ""; while (new TextEncoder().encode(words).length > 48) words = words.slice(0, -1); return words; };
+const searchable = (q: string | undefined): string => { let words = q?.trim().slice(0, 48).replace(/[%_]/g, " ").trim() ?? ""; while (new TextEncoder().encode(words).length > 48) words = words.slice(0, -1); return words; };
 export type Crud = ReturnType<typeof crud>;

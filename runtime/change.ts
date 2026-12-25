@@ -67,8 +67,8 @@ export function tableRoutes(api: Hono<any>, { need, bodyOf, look, shown, busy, m
     const lines = inWords(now.kept, next, counts, team);
     const checked: Checked = { stamp: now.stamp, name, lines, sql: "", asks: [], stops: [], wrongRows: [], wrongTotal: 0 };
 
-    // Values of a changed kind: every one has to fit.
-    const takes = takesOf(now.kept, next).filter((x) => (counts[x.table] ?? 0) > 0 && (x.from.type !== x.to.type));
+    // Values of a changed kind: every one has to fit. The guard is kept even when the list has no records yet, because one may be saved before the change.
+    const takes = takesOf(now.kept, next).filter((x) => x.from.type !== x.to.type);
     const sql = sqlBetween(now.kept, next);
     const work = sql.map((s) => d1.prepare(s.replace(/;$/, "")));
     for (const x of takes) {
@@ -84,7 +84,7 @@ export function tableRoutes(api: Hono<any>, { need, bodyOf, look, shown, busy, m
     const [names] = action.do === "save" ? [name] : [""];
     const t = next.tables.find((x) => x.name === names), old = now.specs.find((x) => x.name === names);
     if (action.do === "save" && t !== undefined && stored.has(name) && (counts[name] ?? 0) > 0) {
-      const must = [...t.fields.map((f, at) => ({ column: f.name, on: f.required, was: old?.fields.find((x) => x.name === f.name || f.was?.includes(x.name)), label: fieldName(f), place: { list: "fields" as const, at } })).map((x) => ({ ...x, already: x.was?.required === true, from: x.was?.name })), ...t.belongsTo.map((b, at) => { const was = old?.belongsTo.find((x) => x.field === b.field); return { column: b.field, on: b.optional !== true, label: columnName(t, b.field, next.tables), place: { list: "belongsTo" as const, at }, already: was !== undefined && was.optional !== true, from: was?.field }; })].filter((x) => x.on && !x.already);
+      const must = [...t.fields.map((f, at) => ({ column: f.name, on: f.required, was: [...(old?.fields ?? []), ...(old?.away?.fields ?? [])].find((x) => x.name === f.name || f.was?.includes(x.name)), label: fieldName(f), place: { list: "fields" as const, at } })).map((x) => ({ ...x, already: x.was?.required === true, from: x.was?.name })), ...t.belongsTo.map((b, at) => { const was = [...(old?.belongsTo ?? []), ...(old?.away?.belongsTo ?? [])].find((x) => x.field === b.field); return { column: b.field, on: b.optional !== true, label: columnName(t, b.field, next.tables), place: { list: "belongsTo" as const, at }, already: was !== undefined && was.optional !== true, from: was?.field }; })].filter((x) => x.on && !x.already);
       const hidden = [...(old?.away?.fields ?? []).map((f) => f.name), ...(old?.away?.belongsTo ?? []).map((b) => b.field)];
       for (const m of must) {
         const column = m.from ?? (hidden.includes(m.column) ? m.column : null);
