@@ -81,7 +81,8 @@ export async function openApp(p: Project): Promise<{ handle: Handler; ask(query:
   const file = p.path("dist/server/index.js");
   const app = ((await import(`${pathToFileURL(file).href}?v=${hash(readFileSync(file))}`)) as { default: { fetch(r: Request, env: unknown): Promise<Response> } }).default;
   const env = { ...readSecrets(p), DB: d1 };
-  return { handle: async (request) => app.fetch(request, env), ask: (query) => sql.prepare(query).all() as Record<string, unknown>[], close: () => sql.close() };
+  let closed = false;
+  return { handle: async (request) => app.fetch(request, env), ask: (query) => sql.prepare(query).all() as Record<string, unknown>[], close: () => { if (!closed) { closed = true; sql.close(); } } };
 }
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".ico": "image/x-icon", ".json": "application/json", ".pdf": "application/pdf" };
