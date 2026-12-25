@@ -170,7 +170,7 @@ export function pageFile(page: { name: string; title: string; access: string; br
   return `---
 // ${NOTE}
 // The sections and their order: src/data/${page.name}/page.json. Their words: src/data/${page.name}/<section>.json.
-import ${layout} from "@/views/layouts/${layout}.vbh";
+import ${layout} from "@/views/layouts/${layout}.scoot";
 const { page } = props;
 ---
 <${layout} page={page}>

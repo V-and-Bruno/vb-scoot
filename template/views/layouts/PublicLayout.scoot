@@ -1,0 +1,12 @@
+---
+import Base from "@/views/layouts/Base.scoot";
+import Header from "@/views/components/site/Header.scoot";
+import Footer from "@/views/components/site/Footer.scoot";
+// brand="only" shows just the logo: for pages with a single goal.
+const { page, brand = "full", children } = props;
+---
+<Base page={page}>
+  <Header page={page} brand={brand} />
+  <main id="main">{children}</main>
+  <Footer page={page} brand={brand} />
+</Base>

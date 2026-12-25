@@ -1,7 +1,0 @@
----
-import Band from "@/views/components/base/Band.vbh";
-const { id, title, text, items, top, turn } = props;
----
-<Band id={id} title={title} text={text} top={top} turn={turn}>
-  <ol class="grid max-w-3xl border-l-2 border-primary/40">{items.map((item) => <li key={item.title} data-reveal class="relative pb-8 pl-8 last:pb-0"><span class="absolute top-1 -left-[9px] size-4 rounded-full border-4 border-background bg-primary" aria-hidden="true"></span><p class="text-small font-semibold text-link">{item.when}</p><h3 class="mt-1 text-h3">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></li>)}</ol>
-</Band>

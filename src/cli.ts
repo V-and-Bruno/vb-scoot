@@ -87,7 +87,7 @@ function fix(p: Project): string[] {
   }
   return did;
 }
-const skeleton = (p: Project, name: string): void => { if (!/^[A-Z]\w{0,40}$/.test(name)) throw new ScootError("name.form", `${JSON.stringify(name)} is not a component name.`, "Start with a capital letter, such as PriceList."); p.write(`src/views/components/skeletons/${name}Skeleton.vbh`, `---\nimport { Skeleton } from "@/views/components/ui/skeleton";\n---\n<div class="grid gap-4" aria-busy="true" aria-label="Loading"><Skeleton class="h-8 w-48" /><Skeleton class="h-24 w-full" /></div>\n`); };
+const skeleton = (p: Project, name: string): void => { if (!/^[A-Z]\w{0,40}$/.test(name)) throw new ScootError("name.form", `${JSON.stringify(name)} is not a component name.`, "Start with a capital letter, such as PriceList."); p.write(`src/views/components/skeletons/${name}Skeleton.scoot`, `---\nimport { Skeleton } from "@/views/components/ui/skeleton";\n---\n<div class="grid gap-4" aria-busy="true" aria-label="Loading"><Skeleton class="h-8 w-48" /><Skeleton class="h-24 w-full" /></div>\n`); };
 function importController(p: Project, name: string): boolean {
   const file = `${name.replace(/Controller$/, "").replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()}_controller`;
   if (!p.has(`src/controllers/${file}.ts`)) return false;

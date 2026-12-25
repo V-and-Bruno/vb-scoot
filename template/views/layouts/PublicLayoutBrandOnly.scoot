@@ -1,0 +1,4 @@
+---
+import PublicLayout from "@/views/layouts/PublicLayout.scoot";
+---
+<PublicLayout page={props.page} brand="only">{props.children}</PublicLayout>

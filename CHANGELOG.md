@@ -2,6 +2,11 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.2.0
+
+- Page files now end in `.scoot`. `.vbh` sounded like VB Harness, which is another program. A project made before this needs its `.vbh` files, and the imports that name them, renamed.
+- `.scoot` files have an icon of their own, and editors that read `.vscode` colour them like HTML.
+
 ## 0.1.1
 
 - Installing from GitHub is much faster: npm no longer downloads the tools that only we need.

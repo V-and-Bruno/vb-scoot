@@ -12,7 +12,7 @@ import { HOME, hash, type Project } from "./project.ts";
 import { llms, robots, seoOf, sitemap } from "./seo.ts";
 import { camel } from "./spec.ts";
 import { controllerFile, functionsFile, inOrder, migrate, NOTE, pageFile, pagesController, routesFile, schemaFile, typesFile } from "./tables.ts";
-import { compileVbh } from "./vbh.ts";
+import { compileScoot } from "./scoot-file.ts";
 import { appDocs } from "./docs.ts";
 
 export const COMPATIBLE = "2026-09-01";
@@ -26,7 +26,7 @@ export function generate(p: Project): Problem[] {
   const wanted = new Set<string>();
   const make = (file: string, text: string): void => { wanted.add(file); said.push(p.make(file, text)); };
   for (const page of pages) {
-    make(`src/views/pages/${page.name}.vbh`, pageFile(page));
+    make(`src/views/pages/${page.name}.scoot`, pageFile(page));
     const contents = Object.fromEntries(page.sections.map((s) => [s.id, p.content(page.name, s.id) ?? {}]));
     make(`src/seo/generated/${camel(page.name)}SEO.ts`, `// ${NOTE}\nexport default ${JSON.stringify(seoOf(brand, page, contents, config.url, "Home"), null, 2)};\n`);
   }
@@ -54,8 +54,8 @@ export function generate(p: Project): Problem[] {
   return said.filter((x) => x !== null);
 }
 
-const vbh = (p: Project): Plugin => ({ name: "vbh", setup(b) {
-  b.onLoad({ filter: /\.vbh$/ }, ({ path }) => ({ contents: compileVbh(readFileSync(path, "utf8"), path.slice(p.root.length + 1).replaceAll("\\", "/")), loader: "tsx", resolveDir: dirname(path) }));
+const pageFiles = (p: Project): Plugin => ({ name: "page-files", setup(b) {
+  b.onLoad({ filter: /\.scoot$/ }, ({ path }) => ({ contents: compileScoot(readFileSync(path, "utf8"), path.slice(p.root.length + 1).replaceAll("\\", "/")), loader: "tsx", resolveDir: dirname(path) }));
 } });
 const scoot: Plugin = { name: "vb-scoot", setup(b) {
   const at = (file: string) => () => ({ path: join(HOME, "runtime", file) });
@@ -69,7 +69,7 @@ async function run(p: Project, options: Parameters<typeof bundle>[0]): Promise<v
   const nodePaths: string[] = [];
   for (let at = HOME; ; at = dirname(at)) { if (existsSync(join(at, "node_modules"))) nodePaths.push(join(at, "node_modules")); if (dirname(at) === at) break; }
   try {
-    await bundle({ absWorkingDir: p.root, bundle: true, format: "esm", target: "es2023", jsx: "automatic", logLevel: "silent", nodePaths, plugins: [vbh(p), scoot], minify: p.config.stage === "production", alias: { "@/views/components/ui": existsSync(p.path("src/views/components/ui")) ? p.path("src/views/components/ui") : join(HOME, "template/ui"), "@": p.path("src") }, ...options, define: { "process.env.NODE_ENV": JSON.stringify(p.config.stage), ...options.define } });
+    await bundle({ absWorkingDir: p.root, bundle: true, format: "esm", target: "es2023", jsx: "automatic", logLevel: "silent", nodePaths, plugins: [pageFiles(p), scoot], minify: p.config.stage === "production", alias: { "@/views/components/ui": existsSync(p.path("src/views/components/ui")) ? p.path("src/views/components/ui") : join(HOME, "template/ui"), "@": p.path("src") }, ...options, define: { "process.env.NODE_ENV": JSON.stringify(p.config.stage), ...options.define } });
   } catch (e) {
     const first = (e as BuildFailure).errors?.[0];
     if (first === undefined) throw e;
@@ -110,8 +110,8 @@ export async function buildSite(p: Project): Promise<Result> {
   const used = SECTION_NAMES.filter((s) => web || pages.some((x) => x.sections.some((y) => y.section === s)));
   const own = web && p.has("src/middleware/custom.ts");
   p.write(".vbs/entry.ts", `import { createSite } from "vb-scoot/site";
-${used.map((s) => `import S_${s} from "@/views/sections/${s}.vbh";`).join("\n")}
-${pages.map((x, i) => `import P${i} from "@/views/pages/${x.name}.vbh";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`).join("\n")}
+${used.map((s) => `import S_${s} from "@/views/sections/${s}.scoot";`).join("\n")}
+${pages.map((x, i) => `import P${i} from "@/views/pages/${x.name}.scoot";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`).join("\n")}
 ${web ? 'import router from "@/routes";\nimport * as schema from "@/db/schema";' : "const router = null, schema = {};"}
 ${own ? 'import before from "@/middleware/custom";' : "const before = null;"}
 export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, tables: ${JSON.stringify(web ? tables : [])}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},

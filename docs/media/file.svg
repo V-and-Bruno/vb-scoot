@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 V and Bruno LLC -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="A VB Scoot file">
+  <title>A VB Scoot file</title>
+  <defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="2" y1="6" x2="62" y2="30"><stop stop-color="#62d6ff"/><stop offset=".5" stop-color="#a58bff"/><stop offset="1" stop-color="#ff8ac4"/></linearGradient></defs>
+  <path d="M25.500 3H47L60 16L52.500 47.500Q51.600 51 48 51H16.500Q12.300 51 13.300 47L22 6Q22.700 3 25.500 3Z" fill="url(#b)"/>
+  <path d="M27 7H44.500L42.500 15.500Q41.900 18.500 45 18.500H55.200L48.800 45.200Q48.400 47 46.500 47H19Q17 47 17.400 45L25 8.600Q25.400 7 27 7Z" fill="#14161a"/>
+  <path d="M48.300 7.800L55.600 15H46.600Z" fill="#fff"/>
+  <path d="M2 18.500L31 16V21.500L2 20.300ZM5 29L42 26V32L5 30.800ZM1 39.500L35 36.500V42.500L1 41.300Z" fill="#45c1ff"/>
+  <circle cx="21" cy="52.500" r="10.500" fill="#14161a"/><circle cx="46" cy="52.500" r="10.500" fill="#14161a"/>
+  <circle cx="21" cy="52.500" r="8" fill="url(#b)"/><circle cx="46" cy="52.500" r="8" fill="url(#b)"/>
+  <circle cx="21" cy="52.500" r="2.600" fill="#14161a"/><circle cx="46" cy="52.500" r="2.600" fill="#14161a"/>
+</svg>

@@ -50,7 +50,7 @@ test("there is a lot to choose from, and every name leads somewhere", (t) => {
   const p = newProject(place(t), "static", false);
   const css = p.text("src/views/styles/backgrounds.css");
   for (const b of Object.keys(BACKGROUNDS)) if (b !== "none") assert.ok(css.includes(`[data-fx="${b}"]`), b);
-  const header = p.text("src/views/components/site/Header.vbh"), footer = p.text("src/views/components/site/Footer.vbh");
+  const header = p.text("src/views/components/site/Header.scoot"), footer = p.text("src/views/components/site/Footer.scoot");
   for (const h of Object.keys(HEADERS)) assert.ok(header.includes(`"${h}"`), h);
   for (const f of Object.keys(FOOTERS)) assert.ok(footer.includes(`"${f}"`), f);
   assert.match(bandCss(p), /@utility on-deep/);

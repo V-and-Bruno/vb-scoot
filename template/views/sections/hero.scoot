@@ -1,0 +1,44 @@
+---
+import Action from "@/views/components/base/Action.scoot";
+import Background from "@/views/components/base/Background.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+import Media from "@/views/components/base/Media.scoot";
+import MessageForm from "@/views/components/base/MessageForm.scoot";
+import Art from "@/views/components/base/Art.scoot";
+// The top of a page. `design` is one of the designs in the catalogue; choose another with: vbs go hero:<page>
+const { id, small, title, text, action, second, points = [], image, image2, image3, design, background, seed, form, send } = props;
+const { place, tone, media, extra } = design;
+const images = [image, image2, image3];
+const over = place === "cover" || place === "bottom";
+const middle = place === "center" || place === "cover" || place === "wide";
+const beside = place === "split" || place === "flip" || place === "half";
+const ground = { plain: "", soft: "bg-muted", dark: "on-deep", main: "on-main" }[tone];
+const size = design.title === "giant" ? "text-mega" : "text-h1";
+const Words = ({ center = middle }) => <div data-reveal class={center ? "mx-auto max-w-4xl text-center" : beside ? "" : "max-w-3xl"}>
+  {small && <p class="mb-6 inline-flex items-center gap-2 rounded-full border bg-card px-4 py-1 text-small font-semibold text-card-foreground"><span class="size-2 rounded-full bg-second" aria-hidden="true"></span>{small}</p>}
+  <h1 class={size}>{title}</h1>
+  <p class={`mt-6 max-w-2xl text-lead text-muted-foreground ${center ? "mx-auto" : ""}`}>{text}</p>
+  {extra === "points" && place !== "bento" && points.length > 0 && <ul class={`mt-6 flex flex-wrap gap-x-6 gap-y-3 ${center ? "justify-center" : ""}`}>{points.map((p) => <li key={p} class="flex items-center gap-2 font-medium"><span class="text-link"><Icon name="check" /></span>{p}</li>)}</ul>}
+  {extra !== "form" && <div class={`mt-8 flex flex-wrap gap-4 ${center ? "justify-center" : ""}`}><Action link={action} /><Action link={second} variant="outline" /></div>}
+</div>;
+---
+<section id={id} data-section={id} data-hero={place} class={`relative isolate overflow-hidden ${ground}`}>
+  {!over && <Background kind={background} />}
+  {over && <div class="absolute inset-0 -z-10" aria-hidden={image ? undefined : "true"}>{image ? <img src={image.src} srcSet={image.srcset} sizes="100vw" width={image.width} height={image.height} alt={image.alt} fetchPriority="high" class="size-full object-cover" /> : <div class="size-full" data-empty="image"><Art seed={seed} /></div>}<span class={`absolute inset-0 ${place === "cover" ? "bg-background/72" : "bg-linear-to-t from-background via-background/75 to-background/20"}`}></span></div>}
+  {place === "half" ? (
+    <div class="grid md:min-h-[36rem] md:grid-cols-2"><div class="flex items-center px-4 py-16 md:justify-end md:px-8"><div class="w-full max-w-xl"><Words /></div></div><div data-reveal class="relative md:h-full"><div class="md:absolute md:inset-0"><Media images={images} kind="edge" seed={seed} first /></div></div></div>
+  ) : (
+    <div class={`mx-auto max-w-6xl px-4 md:px-8 ${over ? "flex min-h-[32rem] py-16 md:min-h-[42rem]" : "py-16 md:py-24"} ${place === "cover" ? "items-center justify-center" : place === "bottom" ? "items-end" : ""}`}>
+      {place === "bento" ? (
+        <div class="grid gap-4 md:grid-cols-3"><div class="rounded-xl border bg-card p-8 md:col-span-2 md:row-span-2"><Words /></div><div data-reveal class="aspect-square overflow-hidden rounded-xl md:aspect-auto md:min-h-64"><Media images={images} kind="edge" seed={seed} first /></div>{points.slice(0, 3).map((p, i) => <p key={p} data-reveal class={`flex min-h-32 items-end rounded-xl p-6 text-h3 ${i === 0 ? "on-main" : i === 1 ? "on-deep md:col-span-2" : "bg-second text-second-foreground"}`}>{p}</p>)}</div>
+      ) : place === "card" ? (
+        <><div data-reveal><Media images={images} kind="wide" seed={seed} first /></div><div class="relative mx-auto -mt-16 max-w-3xl rounded-xl border bg-card p-8 shadow-xl"><Words center /></div></>
+      ) : beside ? (
+        <div class="grid items-center gap-16 md:grid-cols-2"><div class={place === "flip" ? "md:order-2" : ""}><Words /></div><div data-reveal>{extra === "form" ? <div class="rounded-xl border bg-card p-6 text-card-foreground shadow-xl md:p-8"><p class="mb-6 text-h3">{action.label}</p><MessageForm id={`${id}-form`} form={form} send={send} thanks="Thank you. We will be in touch soon." /></div> : <Media images={images} kind={media} seed={seed} first />}</div></div>
+      ) : (
+        <>{design.title === "line" && <span class="mb-8 block border-t-4 border-primary" aria-hidden="true"></span>}<Words />{place === "wide" && <div data-reveal class="mt-16"><Media images={images} kind={media === "plain" ? "wide" : media} seed={seed} first /></div>}{extra === "cards" && points.length > 0 && <ul class="mt-16 grid gap-4 md:grid-cols-3">{points.slice(0, 3).map((p, i) => <li key={p} data-reveal class="flex items-center gap-4 rounded-xl border bg-card p-6 text-left text-card-foreground"><span class="text-h2 text-link" aria-hidden="true">{i + 1}</span><span class="font-semibold">{p}</span></li>)}</ul>}</>
+      )}
+    </div>
+  )}
+  {extra === "ticker" && points.length > 0 && <div class="overflow-hidden border-y bg-primary py-4 text-primary-foreground"><ul class="sr-only">{points.map((p) => <li key={p}>{p}</li>)}</ul><div data-ticker aria-hidden="true">{[0, 1].map((half) => <div key={half} class="flex shrink-0">{[0, 1, 2, 3].flatMap((n) => points.map((p) => <span key={`${n}${p}`} class="flex items-center gap-8 pr-8 text-h3 whitespace-nowrap">{p}<span>✦</span></span>))}</div>)}</div></div>}
+</section>

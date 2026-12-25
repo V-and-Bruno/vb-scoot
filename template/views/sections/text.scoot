@@ -1,0 +1,5 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, body, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn}><div class="grid max-w-2xl gap-4">{body.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div></Band>

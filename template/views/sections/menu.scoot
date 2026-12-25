@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, groups, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <div class={`grid gap-8 md:gap-16 ${groups.length > 1 ? "md:grid-cols-2" : "mx-auto max-w-3xl"}`}>{groups.map((g) => <div key={g.name} data-reveal><h3 class="border-b-2 border-primary pb-3 text-h3">{g.name}</h3><ul class="mt-6 grid gap-6">{g.items.map((item) => <li key={item.name}><p class="flex items-baseline gap-3"><span class="font-semibold">{item.name}</span>{item.price && <><span class="flex-1 border-b border-dotted border-input" aria-hidden="true"></span><span class="font-semibold text-link tabular-nums">{item.price}</span></>}</p>{item.text && <p class="mt-1 text-muted-foreground">{item.text}</p>}</li>)}</ul></div>)}</div>
+</Band>

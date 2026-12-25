@@ -1,0 +1,6 @@
+---
+import Background from "@/views/components/base/Background.scoot";
+const { id, text, small, top, background } = props;
+const Text = top ? "h1" : "p";
+---
+<section id={id} data-section={id} class="relative isolate overflow-hidden px-4 py-24 text-center on-deep md:px-8 md:py-32"><Background kind={background} /><div data-reveal class="mx-auto max-w-4xl">{small && <p class="mb-6 font-semibold text-link">{small}</p>}<Text class="text-h1">{text}</Text></div></section>

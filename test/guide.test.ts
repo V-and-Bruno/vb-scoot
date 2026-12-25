@@ -8,7 +8,7 @@ import { checkFacts, counts, Guide, ownPrices } from "../src/guide.ts";
 import { chunks, ITEMS, manual, tokens, wholeManual } from "../src/manual.ts";
 import { newProject } from "../src/new.ts";
 import { readAnswer } from "../src/schema.ts";
-import { compileVbh } from "../src/vbh.ts";
+import { compileScoot } from "../src/scoot-file.ts";
 import { SECTIONS } from "../catalog/index.ts";
 import { library, must, NOTES, place } from "./help.ts";
 
@@ -110,12 +110,12 @@ test("colours: neon is calmed, text stays readable", () => {
   for (const c of ["#ffd400", "#1f5fd6", "#777777", "#c02626"]) { assert.ok(contrast(readable(c, "#ffffff"), "#ffffff") >= 4.5); assert.ok(contrast(textOn(c), c) >= 4.4, c); }
 });
 
-test(".vbh keeps its line numbers and refuses scripts", () => {
-  const out = compileVbh('---\nimport A from "x";\nconst n = 1;\n---\n<p class="a">{n}</p>\n<!-- a note -->', "a.vbh").split("\n");
+test(".scoot keeps its line numbers and refuses scripts", () => {
+  const out = compileScoot('---\nimport A from "x";\nconst n = 1;\n---\n<p class="a">{n}</p>\n<!-- a note -->', "a.scoot").split("\n");
   assert.match(out[4]!, /<p class="a">/);
   assert.match(out[5]!, /\{\/\* a note \*\/\}/);
-  assert.throws(() => compileVbh("<p>x</p>", "a.vbh"), /three dashes/);
-  assert.throws(() => compileVbh("---\n---\n<script>alert(1)</script>", "a.vbh"), /script/);
+  assert.throws(() => compileScoot("<p>x</p>", "a.scoot"), /three dashes/);
+  assert.throws(() => compileScoot("---\n---\n<script>alert(1)</script>", "a.scoot"), /script/);
 });
 
 test("relations point the right way, and details of people never open by an answer", (t) => {

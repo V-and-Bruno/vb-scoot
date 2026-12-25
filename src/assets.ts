@@ -151,7 +151,7 @@ const IMPORTS = '@import "tailwindcss" source(none);\n@import "tw-animate-css";\
 
 async function tailwind(css: string, folders: string[]): Promise<string> {
   const compiler = await compile(IMPORTS + css, { base: HOME, onDependency: () => undefined });
-  const scanner = new Scanner({ sources: folders.map((base) => ({ base, pattern: "**/*.{vbh,tsx,ts}", negated: false })) });
+  const scanner = new Scanner({ sources: folders.map((base) => ({ base, pattern: "**/*.{scoot,tsx,ts}", negated: false })) });
   return compiler.build(scanner.scan());
 }
 const vars = (v: Record<string, string>): string => Object.entries(v).map(([k, x]) => `--${k}: ${x};`).join(" ");

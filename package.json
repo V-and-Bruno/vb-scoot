@@ -1,6 +1,6 @@
 {
   "name": "vb-scoot",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "A strict, batteries-included web framework for Cloudflare that small local AI models can drive: they answer small questions, the framework writes the code.",
   "license": "Apache-2.0",
   "author": "V and Bruno LLC (https://vandbruno.net/)",
