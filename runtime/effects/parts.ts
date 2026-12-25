@@ -3,7 +3,7 @@
 
 import type { Part } from "./index.ts";
 
-const ARROW = { back: "M15 18l-6-6 6-6", on: "M9 6l6 6-6 6", pause: "M8 5v14M16 5v14", play: "M7 5l12 7-12 7z" };
+const ARROW = { back: "M15 18l-6-6 6-6", on: "M9 6l6 6-6 6", pause: "M8 5v14M16 5v14", play: "M7 5l12 7-12 7z", close: "M6 6l12 12M18 6L6 18" };
 /** A small round button for a part, in the colours of the site. */
 export function control(says: string, icon: keyof typeof ARROW, press: () => void): HTMLButtonElement {
   const b = document.createElement("button");

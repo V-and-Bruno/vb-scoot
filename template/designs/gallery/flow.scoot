@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, items, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn} center>
+  <div data-wide><div data-move="swipe" data-flow><ul data-track class="gap-4 py-8">{items.map((item, i) => <li key={i} data-first={i === Math.floor((items.length - 1) / 2) ? "" : undefined}><Picture image={item.image} class="aspect-[4/5] shadow-xl" sizes="352px" /></li>)}</ul></div></div>
+</Band>

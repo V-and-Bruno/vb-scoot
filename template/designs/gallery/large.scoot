@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, items, top, turn } = props;
+const wide = (i) => [0, 4, 5, 9].includes(i % 12);
+---
+<Band id={id} title={title} top={top} turn={turn}>
+  <div data-move="large"><ul class="flex flex-wrap gap-2 md:gap-4">{items.map(({ image }, i) => <li key={i} class={`h-48 flex-1 md:h-72 ${wide(i) ? "basis-7/12 md:basis-5/12" : "basis-4/12 md:basis-3/12"}`}><a data-large href={image.src} aria-label={`Open large: ${image.alt}`} class="block size-full overflow-hidden rounded-xl"><img src={image.src} srcSet={image.srcset} sizes="(min-width: 768px) 50vw, 100vw" width={image.width} height={image.height} alt={image.alt} loading="lazy" decoding="async" data-photo class="size-full object-cover" /></a></li>)}</ul></div>
+</Band>

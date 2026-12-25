@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, items, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn}>
+  <ul class={`gap-4 md:columns-2 ${items.length > 4 ? "lg:columns-3" : ""}`}>{items.map((item, i) => <li key={item.quote} data-reveal data-card class={`mb-4 break-inside-avoid rounded-xl border p-6 md:p-8 ${i === 0 ? "on-main" : "bg-card"}`}><figure><blockquote class={i === 0 && item.quote.length < 140 ? "text-h2" : item.quote.length < 60 ? "text-h3" : "text-lead"}>{item.quote}</blockquote><figcaption class="mt-6 text-small"><strong class="block">{item.name}</strong>{item.role && <span class="text-muted-foreground">{item.role}</span>}</figcaption></figure></li>)}</ul>
+</Band>

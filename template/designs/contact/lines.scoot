@@ -1,0 +1,12 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, email, phone, address, hours, top, turn } = props;
+const Title = top ? "h1" : "h2";
+const rows = [["Email", email, email && `mailto:${email}`, "mail"], ["Phone", phone, phone && `tel:${phone.replace(/[^+\d]/g, "")}`, "phone"], ["Address", address, address && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "map"], ["Hours", hours, null, "clock"]].filter((row) => row[1]);
+---
+<Band id={id} turn={turn}>
+  <div class="grid gap-8 md:grid-cols-[2fr_3fr] md:gap-16">
+    <div data-reveal><Title data-title class={top ? "text-h1" : "text-h2"}>{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}</div>
+    <dl class="border-b">{rows.map(([name, value, to]) => <div key={name} data-reveal class="grid gap-1 border-t py-6"><dt class="text-small text-muted-foreground">{name}</dt><dd class="min-w-0 text-h3 break-words md:text-h2">{to ? <a class="underline decoration-link decoration-2 underline-offset-8" href={to} data-event={`click_${name.toLowerCase()}`}>{value}</a> : value}</dd></div>)}</dl>
+  </div>
+</Band>

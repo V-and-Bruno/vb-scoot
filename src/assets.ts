@@ -184,7 +184,7 @@ export async function siteCss(p: Project, out: (file: string, data: Uint8Array) 
     return `@font-face { font-family: "${font}"; src: url("/assets/${id}.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }`;
   });
   const own = p.has("src/views/styles/custom.css") ? p.text("src/views/styles/custom.css") : "";
-  return tailwind(`${faces.join("\n")}\n:root { ${siteVars(p)} }\n${TOKENS}\n${bandCss(p)}\n${["parts", "titles", "cards", "buttons", "photos", "extras"].map((f) => readFileSync(join(HOME, "template/effects", `${f}.css`), "utf8")).join("\n")}
+  return tailwind(`${faces.join("\n")}\n:root { ${siteVars(p)} }\n${TOKENS}\n${bandCss(p)}\n${["parts", "titles", "cards", "buttons", "photos", "extras", "media"].map((f) => readFileSync(join(HOME, "template/effects", `${f}.css`), "utf8")).join("\n")}
 ${["animations", "backgrounds"].map((f) => p.has(`src/views/styles/${f}.css`) ? p.text(`src/views/styles/${f}.css`) : "").join("\n")}\n${own}`, [join(HOME, "template/designs"), p.path("src/views"), join(HOME, "runtime")]);
 }
 /** The panel wears the colours and the type of VB Harness. */

@@ -1,0 +1,5 @@
+---
+const { id, text, small, top, turn } = props;
+const Text = top ? "h1" : "p";
+---
+<section id={id} data-section={id} class="px-4 py-24 on-main md:px-8 md:py-32"><div data-reveal class="mx-auto grid max-w-5xl gap-4 md:grid-cols-[auto_1fr] md:gap-8"><span class="h-16 text-mega leading-none md:h-auto" aria-hidden="true">“</span><div><Text class="text-h1">{text}</Text>{small && <p class="mt-8 font-semibold">{small}</p>}</div></div></section>
