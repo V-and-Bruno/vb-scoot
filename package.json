@@ -1,6 +1,6 @@
 {
   "name": "vb-scoot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A strict, batteries-included web framework for Cloudflare that small local AI models can drive: they answer small questions, the framework writes the code.",
   "license": "Apache-2.0",
   "author": "V and Bruno LLC (https://vandbruno.net/)",
@@ -36,8 +36,7 @@
   ],
   "scripts": {
     "vbs": "node src/cli.ts",
-    "build": "node scripts/build.js",
-    "prepare": "node scripts/build.js",
+    "bundle": "node scripts/build.js",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.runtime.json",
     "test": "node --test \"test/*.test.ts\"",
     "check": "npm run typecheck && npm test"
