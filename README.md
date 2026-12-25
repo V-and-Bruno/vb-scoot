@@ -16,7 +16,7 @@ You need [Node.js](https://nodejs.org) 22.18 or newer, and [Git](https://git-scm
 npx --yes github:V-and-Bruno/vb-scoot new my-site
 ```
 
-It gets everything ready by itself, which takes a few minutes the first time. Then:
+It gets everything ready by itself, which takes about three minutes the first time. Then:
 
 ```
 cd my-site
