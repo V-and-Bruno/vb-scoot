@@ -16,11 +16,10 @@ You need [Node.js](https://nodejs.org) 22.18 or newer, and [Git](https://git-scm
 npx --yes github:V-and-Bruno/vb-scoot new my-site
 ```
 
-Then:
+It gets everything ready by itself, which takes about three minutes the first time. Then:
 
 ```
 cd my-site
-npm install
 npx vbs next
 ```
 
@@ -108,6 +107,30 @@ Not there yet:
 - your own kinds of sections, beyond the 26
 - a package on npm; for now it installs from GitHub
 - a real deploy has not been tested from every system; the output does run in Cloudflare's local runtime
+
+## Batteries included, and thank you
+
+VB Scoot is small because it stands on good open source work. All of this is set up for you, so there is nothing to choose or connect:
+
+| What for | Battery | Licence |
+|---|---|---|
+| Pages | [React](https://github.com/react/react) | MIT |
+| Buttons, menus, dialogs | [shadcn/ui](https://github.com/shadcn-ui/ui), on [Radix Primitives](https://github.com/radix-ui/primitives) | MIT |
+| Styling | [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss), [tw-animate-css](https://github.com/Wombosvideo/tw-animate-css), [cva](https://github.com/joe-bell/cva), [cn](https://github.com/shadcn-ui/cn) | MIT, cva Apache-2.0 |
+| Icons | [Lucide](https://github.com/lucide-icons/lucide) | ISC |
+| Fonts | [Fontsource](https://github.com/fontsource/font-files): Inter, Manrope, Outfit, DM Sans, Space Grotesk, Fraunces, Playfair Display, Bricolage Grotesque; [Google Fonts by Expo](https://github.com/expo/google-fonts) for link previews | OFL-1.1 |
+| Small messages, light and dark | [Sonner](https://github.com/emilkowalski/sonner), [next-themes](https://github.com/pacocoursey/next-themes) | MIT |
+| Addresses and controllers | [Hono](https://github.com/honojs/hono) and its [Node.js server](https://github.com/honojs/node-server) | MIT |
+| Database | [Drizzle ORM](https://github.com/drizzle-team/drizzle-orm), on Cloudflare D1 | Apache-2.0 |
+| Sign-in | [Better Auth](https://github.com/better-auth/better-auth), or JWT through Hono | MIT |
+| Password safety | [noble-hashes](https://github.com/paulmillr/noble-hashes) for argon2id; the usual scrypt is part of Cloudflare and Node.js | MIT |
+| Pictures | [sharp](https://github.com/lovell/sharp), [resvg-js](https://github.com/thx/resvg-js) | Apache-2.0, MPL-2.0 |
+| Building | [esbuild](https://github.com/evanw/esbuild) | MIT |
+| Going online | [Wrangler](https://github.com/cloudflare/workers-sdk) by Cloudflare, fetched when you need it | MIT or Apache-2.0 |
+
+**Thank you** to everyone who writes, repairs and answers questions about these projects. If VB Scoot is useful to you, give them a star or [sponsor](https://github.com/sponsors) one of them. The way routes and controllers are written was inspired by [AdonisJS](https://github.com/adonisjs/core); thank you too.
+
+None of these projects is connected with VB Scoot or responsible for it.
 
 ## Made in the UAE
 
