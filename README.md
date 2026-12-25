@@ -66,6 +66,18 @@ Small models write broken code, forget what you said, and make things up. So her
 
 Every mistake a 4B model made in our test runs became a rule or a simpler question. In the latest run it answered 44 questions and needed 2 corrections. Read the texts before you publish: it can still write a sentence you would not.
 
+## We make unreliable AI reliable
+
+<p align="center"><a href="https://vandbruno.net/"><img src="docs/media/reliable.svg" alt="A drawing of the idea. Left: crooked and broken bars, the answers of a model. Middle: one bright line, the check. Right: only straight, equal bars" width="860"></a></p>
+
+44 questions, 2 corrections, one finished website, from a model that fits on a laptop. The model did not get smarter. The system around it stopped trusting it.
+
+That works for more than websites. If your AI is good in the demo and wrong in front of customers, it is the same problem.
+
+VB Scoot is made by V and Bruno, a studio of two. V does the engineering, Gabriela the design. We build tools like this for companies, from the checks around a model to the screens people use.
+
+**[Tell us what your AI keeps getting wrong.](https://vandbruno.net/)**
+
 ## What you get
 
 - **A website that looks designed:** 36 page tops, 26 kinds of sections, 64 colour palettes, 8 font styles, 10 moving backgrounds, 6 headers with a phone menu, 5 footers. The words stay readable on every palette, and a test checks that.
