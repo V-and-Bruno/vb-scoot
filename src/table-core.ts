@@ -18,11 +18,12 @@ const NEVER = new Set("add all alter and as autoincrement between case check col
 /** Words that would only cause trouble: the rest of SQL, words of TypeScript, and names the framework uses itself. */
 const BETTER_NOT = new Set("abort action after always analyze any array asc async attach await before begin boolean break by cascade cast catch class column conflict const constructor continue cross crud current current_date current_time current_timestamp database db debugger declare deferred desc detach do each end enum exclude exclusive explain export extends fail false filter finally first following for full function generated glob if ignore immediate implements import indexed initially inner instanceof instead integer interface intersect key last left let like materialized match module namespace natural new no nulls number object of offset others outer over package partition plan pragma preceding private protected public query raise range real recursive regexp reindex release rename replace require restrict return right rollback row rows savepoint schema sql static string super switch tables temp temporary text this throw ties trigger true try type typeof unbounded undefined vacuum var view virtual void while window with within without yield id created_at updated_at website_url rowid oid".split(" "));
 const OURS = new Set(["user", "users", "session", "sessions", "account", "accounts", "verification", "verifications", "settings", "admin", "api", "pages", "form", "forms", "messages"]);
+const FORBIDDEN = ["user", "session", "account", "verification"];
 const own = (name: string): boolean => /^(?:vbs|d1|sqlite|cf)_/.test(name);
 
 /** The last gate before a name becomes SQL. */
 export function safeName(name: string): string {
-  if (!/^[a-z][a-z0-9_]{0,59}$/.test(name) || NEVER.has(name) || own(name) || ["user", "session", "account", "verification"].includes(name)) throw new ScootError("table.word", `${JSON.stringify(name)} cannot be the name of a table or a field.`, "Use another word, with small letters only.", { why: "The database uses it for something else." });
+  if (!/^[a-z][a-z0-9_]{0,59}$/.test(name) || NEVER.has(name) || own(name) || FORBIDDEN.includes(name)) throw new ScootError("table.word", `${JSON.stringify(name)} cannot be the name of a table or a field.`, "Use another word, with small letters only.", { why: "The database uses it for something else." });
   return name;
 }
 /** The name inside the database for what a person wrote. People never see it. */
@@ -30,7 +31,7 @@ export function innerName(said: string, kind: "list" | "field", taken: (name: st
   const plain = snake(said.replaceAll("ß", "ss").replace(/[äöüÄÖÜ]/g, (c) => `${c}e`).normalize("NFD").replace(/\p{M}/gu, "").replace(/[øØ]/g, "o").replace(/[æÆ]/g, "ae")).slice(0, 30).replace(/_+$/, "");
   let name = plain === "" ? kind : plain;
   if (own(name)) name = `my_${name}`;
-  if (NEVER.has(name) || BETTER_NOT.has(name) || (kind === "list" && OURS.has(name)) || (kind === "field" && name.endsWith("_id"))) name = `${name}_${kind}`;
+  if (NEVER.has(name) || BETTER_NOT.has(name) || (kind === "list" && OURS.has(name)) || (kind === "field" && (FORBIDDEN.includes(name) || name.endsWith("_id")))) name = `${name}_${kind}`;
   if (!taken(name)) return name;
   for (let n = 2; ; n += 1) if (!taken(`${name}_${n}`)) return `${name}_${n}`;
 }
@@ -115,9 +116,11 @@ export function takesOf(now: Kept, next: Kept): Take[] {
   for (const t of next.tables) {
     const old = [...now.tables, ...now.away].find((x) => x.name === t.name);
     if (old === undefined) continue;
+    // A field that was put away still holds values, so bringing it back with another kind has to take them over too.
+    const had = [...old.fields, ...(old.away?.fields ?? [])];
     for (const to of t.fields) {
-      const same = old.fields.find((f) => f.name === to.name);
-      const from = same ?? old.fields.find((f) => ((to.was ?? []).includes(f.name) || (f.was ?? []).includes(to.name)) && !t.fields.some((x) => x.name === f.name));
+      const same = had.find((f) => f.name === to.name);
+      const from = same ?? had.find((f) => ((to.was ?? []).includes(f.name) || (f.was ?? []).includes(to.name)) && !t.fields.some((x) => x.name === f.name));
       if (from !== undefined && (from.type !== to.type || from.name !== to.name)) out.push({ table: t.name, from, to });
     }
   }
@@ -342,7 +345,13 @@ export function inWords(now: Kept, next: Kept, records: Record<string, number>, 
     const gone = new Set<string>();
     for (const f of t.fields) {
       const from = old.fields.find((x) => x.name === f.name) ?? old.fields.find((x) => (f.was?.includes(x.name) || x.was?.includes(f.name)) && !t.fields.some((y) => y.name === x.name));
-      if (from === undefined) { say(old.away?.fields.some((x) => x.name === f.name) ? `The field "${fieldName(f)}" comes back, with its values.` : `A new field "${fieldName(f)}".${safe}`); if (f.required) say(`"${fieldName(f)}" must be filled in from now on.`); continue; }
+      const back = from === undefined ? old.away?.fields.find((x) => x.name === f.name || f.was?.includes(x.name)) : undefined;
+      if (from === undefined) {
+        say(back !== undefined || old.away?.fields.some((x) => x.name === f.name) ? `The field "${fieldName(f)}" comes back, with its values.` : `A new field "${fieldName(f)}".${safe}`);
+        if (back !== undefined && back.type !== f.type) say(`"${fieldName(f)}" changes from "${KIND[back.type]}" to "${KIND[f.type]}".${n > 0 ? " Its values come along." : ""}`);
+        if (f.required) say(`"${fieldName(f)}" must be filled in from now on.`);
+        continue;
+      }
       gone.add(from.name);
       if (fieldName(from) !== fieldName(f)) say(`"${fieldName(from)}" is now called "${fieldName(f)}".`);
       if (from.type !== f.type) say(`"${fieldName(f)}" changes from "${KIND[from.type]}" to "${KIND[f.type]}".${n > 0 ? " Its values come along." : ""}`);
