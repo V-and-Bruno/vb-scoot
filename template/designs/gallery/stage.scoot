@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, items, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn}>
+  <div data-move="stage">
+    <ul data-track class="rounded-xl">{items.map((item, i) => <li key={i} id={`${id}-${i + 1}`}><Picture image={item.image} class="aspect-[4/3] md:aspect-[2/1]" sizes="100vw" /></li>)}</ul>
+    <ul class="mt-4 flex flex-wrap justify-center gap-3">{items.map((item, i) => <li key={i}><a data-pick href={`#${id}-${i + 1}`} class="block w-16 rounded-lg md:w-24"><Picture image={item.image} class="aspect-square" sizes="96px" /></a></li>)}</ul>
+  </div>
+</Band>

@@ -1,0 +1,9 @@
+---
+const { id, text, small, top, turn } = props;
+const Text = top ? "h1" : "p";
+// As large as the longest word and the length of the sentence allow.
+const longest = Math.max(...text.split(/\s+/).map((w) => w.length));
+const phone = Math.max(longest, text.length < 50 ? 11 : text.length < 100 ? 13 : 15);
+const wide = Math.max(longest * 1.1, text.length < 50 ? 14 : text.length < 100 ? 20 : 26);
+---
+<section id={id} data-section={id} class={`overflow-clip px-4 py-24 md:px-8 md:py-32 ${turn % 2 === 1 ? "bg-muted" : ""}`}><div data-reveal class="mx-auto max-w-7xl pb-8">{small && <p class="mb-8 border-t pt-4 font-semibold text-muted-foreground">{small}</p>}<div data-fit style={{ "--n": phone, "--wide": wide, "--most": "9rem" }}><Text class="text-mega">{text}</Text></div></div></section>

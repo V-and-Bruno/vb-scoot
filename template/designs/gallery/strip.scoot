@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, items, top, turn } = props;
+// The width belongs to the shape, so all pictures are equally high.
+const shapes = [["w-96 md:w-144", "aspect-[3/2]"], ["w-48 md:w-72", "aspect-[3/4]"], ["w-64 md:w-96", "aspect-square"]];
+---
+<Band id={id} title={title} top={top} turn={turn}>
+  <div data-wide><div data-move="glide"><ul data-track class="gap-y-4">{items.map((item, i) => <li key={i} class={`max-w-full flex-none px-2 ${shapes[i % 3][0]}`}><Picture image={item.image} class={shapes[i % 3][1]} sizes="(min-width: 768px) 576px, 384px" /></li>)}</ul></div></div>
+</Band>

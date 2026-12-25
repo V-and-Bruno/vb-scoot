@@ -1,0 +1,5 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, body, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn} center><div data-letter class="mx-auto flow-root max-w-2xl space-y-4 text-lead">{body.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div></Band>

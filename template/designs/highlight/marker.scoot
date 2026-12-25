@@ -1,0 +1,9 @@
+---
+const { id, text, small, top, turn } = props;
+const Text = top ? "h1" : "p";
+// The line goes under the last two words, or the last one when they are long.
+const words = text.trim().split(/\s+/);
+const last = words.length > 2 && words.slice(-2).join(" ").length <= 16 ? 2 : 1;
+const end = words.slice(-last).join(" ");
+---
+<section id={id} data-section={id} class={`px-4 py-24 text-center md:px-8 md:py-32 ${turn % 2 === 1 ? "bg-muted" : ""}`}><div data-reveal class="mx-auto max-w-4xl pb-4">{small && <p class="mb-6 font-semibold text-link">{small}</p>}<Text class="text-h1">{words.slice(0, -last).join(" ")} <span data-marker={end.length <= 20 ? "" : undefined}>{end}</span></Text></div></section>

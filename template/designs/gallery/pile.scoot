@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, items, top, turn } = props;
+const lies = [["-6deg", "0"], ["4deg", "1.5rem"], ["-2deg", "-0.5rem"], ["7deg", "1rem"], ["-4deg", "0.5rem"], ["3deg", "-1rem"], ["-7deg", "1rem"], ["5deg", "0"]];
+---
+<Band id={id} title={title} top={top} turn={turn} center>
+  <ul data-loose class="mx-auto flex max-w-4xl flex-wrap justify-center py-4">{items.map((item, i) => <li key={i} style={{ "--tilt": lies[i % 8][0], "--down": lies[i % 8][1] }} class="-mx-2 -mt-2 w-44 rounded-sm border bg-card p-2 pb-8 shadow-lg hover:z-10 md:w-64 md:p-3 md:pb-16"><Picture image={item.image} class="aspect-square rounded-none" sizes="256px" /></li>)}</ul>
+</Band>

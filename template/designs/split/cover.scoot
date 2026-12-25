@@ -1,0 +1,19 @@
+---
+import Art from "@/views/components/base/Art.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, points = [], image, side, action, top, turn, seed } = props;
+const Title = top ? "h1" : "h2";
+// The text is always read on the dark layer, never on the picture itself.
+---
+<section id={id} data-section={id} class="relative isolate flex items-end overflow-clip px-4 pt-32 pb-16 on-deep md:min-h-[44rem] md:px-8">
+  <div class="absolute inset-0 -z-20">{image ? <img src={image.src} srcSet={image.srcset} sizes="100vw" width={image.width} height={image.height} alt={image.alt} loading="lazy" decoding="async" class="size-full object-cover" /> : <Art seed={seed} />}</div>
+  <div class="absolute inset-0 -z-10 bg-background/75 md:bg-transparent md:bg-linear-to-r md:from-background/95 md:via-background/80 md:to-background/10"></div>
+  {!image && <div class="pointer-events-none absolute top-4 right-4 h-16 w-44" data-empty="image"></div>}
+  <div data-reveal class="mx-auto w-full max-w-6xl"><div class="max-w-xl">
+    <Title class="text-h1">{title}</Title>
+    {text.split(/\n\s*\n/).map((p, i) => <p key={i} class="mt-4 text-lead">{p}</p>)}
+    {points.length > 0 && <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 font-semibold">{points.map((p) => <li key={p} class="flex items-center gap-2"><Icon name="check" />{p}</li>)}</ul>}
+    {action && <div class="mt-8"><Action link={action} /></div>}
+  </div></div>
+</section>

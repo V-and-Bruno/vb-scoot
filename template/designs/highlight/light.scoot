@@ -1,0 +1,6 @@
+---
+const { id, text, small, top, turn } = props;
+const Text = top ? "h1" : "p";
+const words = text.trim().split(/\s+/);
+---
+<section id={id} data-section={id} class={`px-4 py-24 md:px-8 md:py-32 ${turn % 2 === 1 ? "bg-muted" : ""}`}><div class="mx-auto max-w-5xl">{small && <p class="mb-6 font-semibold text-link">{small}</p>}<Text data-light class="text-h1 md:text-mega">{words.map((w, i) => <span key={i} style={{ "--n": (i / words.length).toFixed(2) }}>{w}{i < words.length - 1 ? " " : ""}</span>)}</Text></div></section>

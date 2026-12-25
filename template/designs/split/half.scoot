@@ -1,0 +1,17 @@
+---
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+import Media from "@/views/components/base/Media.scoot";
+const { id, title, text, points = [], image, side, action, top, turn, seed } = props;
+const left = side ? side === "left" : turn % 2 === 1;
+const Title = top ? "h1" : "h2";
+---
+<section id={id} data-section={id} class={`relative isolate grid overflow-clip md:grid-cols-2 ${turn % 2 === 1 ? "bg-muted" : ""}`}>
+  <div class={`relative aspect-[4/3] md:aspect-auto md:min-h-[40rem] ${left ? "" : "md:order-2"}`}><div class="absolute inset-0"><div class="size-full overflow-hidden *:aspect-auto *:size-full"><Media images={image ? [image] : []} kind="edge" seed={seed} /></div></div></div>
+  <div data-reveal class={`flex max-w-2xl flex-col justify-center px-4 py-16 md:px-8 lg:p-16 ${left ? "" : "md:ml-auto"}`}>
+    <Title class={top ? "text-h1" : "text-h2"}>{title}</Title>
+    {text.split(/\n\s*\n/).map((p, i) => <p key={i} class="mt-4 text-muted-foreground">{p}</p>)}
+    {points.length > 0 && <ul class="mt-6 grid gap-3">{points.map((p) => <li key={p} class="flex gap-3"><span class="mt-1 text-link"><Icon name="check" /></span>{p}</li>)}</ul>}
+    {action && <div class="mt-8"><Action link={action} /></div>}
+  </div>
+</section>
