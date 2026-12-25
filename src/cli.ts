@@ -104,14 +104,15 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     const folder = need(words[0], "The name of the folder", "vbs new my-site");
     const p = newProject(folder, choose(flags.get("mode") ?? "blank", ["blank", "static", "web"] as const, "kind of site"), !flags.has("no-git"));
     if (color) say(scooter({ color }));
-    let ready = false;
-    if (!flags.has("no-install")) {
+    const started = flags.get("started"); // the name, when "npm create vb-scoot" has already installed everything
+    let ready = started !== undefined;
+    if (!ready && !flags.has("no-install")) {
       say("\nGetting the parts it needs. This takes a minute or two, once.");
       // One fixed line, so the shell that npm needs on Windows has nothing to misread. Scripts of packages stay off.
       ready = spawnSync("npm install --ignore-scripts --no-fund --no-audit --loglevel=error", { cwd: p.root, shell: true, stdio: ["ignore", "ignore", "inherit"], windowsHide: true }).status === 0;
       if (ready) new History(p.root).save("installed");
     }
-    say(`\nYour project is in ${folder}. Made with VB Scoot ${VERSION}.\n\nNow type:\n\n  cd ${folder}\n${ready ? "" : "  npm install\n"}  npx vbs next\n`);
+    say(`\nYour project is in ${started ?? folder}. Made with VB Scoot ${VERSION}.\n\nNow type:\n\n  cd ${started ?? folder}\n${ready ? "" : "  npm install\n"}  npx vbs next\n`);
   },
   next() { const g = new Guide(here()); if (color) say(progress(g)); say(g.next()); },
   async answer() {

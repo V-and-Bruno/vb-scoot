@@ -13,10 +13,10 @@ Built for Cloudflare. Your words stay on your machine.</p>
 You need [Node.js](https://nodejs.org) 22.18 or newer, and [Git](https://git-scm.com).
 
 ```
-npx --yes github:V-and-Bruno/vb-scoot new my-site
+npm create vb-scoot my-site
 ```
 
-It gets everything ready by itself, which takes about three minutes the first time. Then:
+It gets everything ready by itself, which takes a minute or two the first time. Then:
 
 ```
 cd my-site
@@ -111,7 +111,6 @@ Not there yet:
 
 - one component library (shadcn/ui) and one database (Cloudflare D1)
 - your own kinds of sections, beyond the 26
-- a package on npm; for now it installs from GitHub
 - a real deploy has not been tested from every system; the output does run in Cloudflare's local runtime
 
 ## Batteries included, and thank you

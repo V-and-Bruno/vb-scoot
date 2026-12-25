@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { setSecret } from "../src/secrets.ts";
 import { doctor, doctorPrompt } from "../src/doctor.ts";
+import { newProject } from "../src/new.ts";
 import { SECTIONS } from "../catalog/index.ts";
 import { library, place } from "./help.ts";
 
@@ -131,4 +132,18 @@ test("the database file is made from the migrations alone", (t) => {
 test("every section of the catalog has its view, and every view its section", () => {
   const dir = resolve(import.meta.dirname, "../template/views/sections");
   for (const name of Object.keys(SECTIONS)) assert.ok([`${name}.scoot`, `${name[0]!.toUpperCase()}${name.slice(1)}.scoot`].some((f) => existsSync(join(dir, f))), name);
+});
+
+test("the starter and VB Scoot have one version, and the starter's folder can be used", (t) => {
+  const read = (file: string): any => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"));
+  const { version } = read("../package.json");
+  assert.deepEqual([read("../create/package.json").version, read("../package-lock.json").version], [version, version]);
+  assert.match(readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8"), new RegExp(`^## ${version.replaceAll(".", "\\.")}$`, "m"));
+  const root = place(t);
+  mkdirSync(join(root, "node_modules"), { recursive: true });
+  const made = { private: true, devDependencies: { "vb-scoot": "^9.9.9" } };
+  writeFileSync(join(root, "package.json"), JSON.stringify(made));
+  assert.throws(() => newProject(root, "static", false), /already has files/, "somebody's own folder is left alone");
+  writeFileSync(join(root, "package.json"), JSON.stringify({ ...made, createdBy: "create-vb-scoot" }));
+  assert.equal(newProject(root, "static", false).json<any>("package.json", {}).devDependencies["vb-scoot"], "^9.9.9");
 });
