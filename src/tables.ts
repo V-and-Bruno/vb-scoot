@@ -3,60 +3,36 @@
 
 import { ScootError } from "./errors.ts";
 import type { Project } from "./project.ts";
-import { camel, columnsOf, label, pascal, singular, snake, type FieldType, type TableSpec } from "./spec.ts";
+import { additions, inOrder, mergeShot, shotOf, type Shot } from "./table-core.ts";
+import { camel, columnsOf, nameOf, oneOf, pascal, singular, snake, type FieldType, type TableSpec } from "./spec.ts";
 
-const SQL: Record<FieldType, string> = { string: "TEXT", text: "TEXT", email: "TEXT", phone: "TEXT", integer: "INTEGER", decimal: "REAL", boolean: "INTEGER", date: "TEXT", choice: "TEXT" };
 const TS: Record<FieldType, string> = { string: "string", text: "string", email: "string", phone: "string", integer: "number", decimal: "number", boolean: "boolean", date: "string", choice: "string" };
-type Shot = Record<string, Record<string, string>>;
-const shotOf = (tables: TableSpec[]): Shot => Object.fromEntries(tables.map((t) => [t.name, Object.fromEntries([...t.fields.map((f) => [f.name, SQL[f.type]]), ...t.belongsTo.map((b) => [b.field, `INTEGER REFERENCES ${b.table}(id)`])])]));
+export { inOrder };
 
-/** parents before children */
-export function inOrder(tables: TableSpec[]): TableSpec[] {
-  const out: TableSpec[] = [];
-  const visit = (t: TableSpec, path: string[]): void => {
-    if (out.includes(t)) return;
-    if (path.includes(t.name)) throw new ScootError("table.circle", `These tables belong to each other in a circle: ${[...path, t.name].join(", ")}.`, "Remove one belongsTo.", { where: `context/db/${t.name}.json` });
-    for (const b of t.belongsTo) {
-      if (b.table === t.name) continue;
-      const parent = tables.find((x) => x.name === b.table);
-      if (parent === undefined) throw new ScootError("table.parent", `"${t.name}" belongs to "${b.table}", but there is no such table.`, `Describe the table "${b.table}", or remove the belongsTo.`, { where: `context/db/${t.name}.json`, run: `vbs go table:${t.name}` });
-      visit(parent, [...path, t.name]);
-    }
-    out.push(t);
-  };
-  tables.forEach((t) => visit(t, []));
-  return out;
-}
+/** The number the next migration gets. */
+export const nextNumber = (files: string[]): string => String(Math.max(0, ...files.map((f) => Number(/(?:^|\/)(\d+)_[^/]*$/.exec(f)?.[1] ?? 0))) + 1).padStart(4, "0");
+/** Changes made in the panel have their number in the name of their file. The highest one tells which changes this project knows. */
+export const panelNumber = (p: Project): number => Math.max(0, ...p.files("src/db/migrations").map((f) => Number(/\/\d+_panel_(\d+)_\w+\.sql$/.exec(f)?.[1] ?? 0)));
 
 /** Compare the tables with the last migration and write the next one. Nothing is ever dropped: old columns just stay. @returns its file, or null */
 export function migrate(p: Project, coreSql: string): string | null {
-  const now = shotOf(inOrder(p.tables));
-  const before = p.json<Shot | null>("context/db/_migrated.json", null);
-  const sql: string[] = before === null ? [coreSql.trim()] : [];
-  for (const [name, columns] of Object.entries(now)) {
-    const old = before?.[name];
-    if (old === undefined) {
-      sql.push(`CREATE TABLE ${name} (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n${Object.entries(columns).map(([c, type]) => `  ${c} ${type},\n`).join("")}  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n);`);
-      for (const [c, type] of Object.entries(columns)) if (type.includes("REFERENCES")) sql.push(`CREATE INDEX ${name}_${c} ON ${name} (${c});`);
-      continue;
-    }
-    for (const [c, type] of Object.entries(columns)) {
-      if (old[c] === undefined) sql.push(`ALTER TABLE ${name} ADD COLUMN ${c} ${type};`);
-      else if (old[c] !== type) throw new ScootError("table.type", `The field "${c}" of "${name}" would change from ${old[c]} to ${type}.`, `Give the changed field a new name, such as "${c}_new". The old values stay safe.`, { where: `context/db/${name}.json`, why: "Changing the kind of a field that already holds data can destroy it.", run: `vbs go table:${name}` });
-    }
-  }
+  const now = shotOf(p.kept);
+  // "vbs_changes" is remembered here too: sites from before 0.5.0 do not have it yet.
+  const all = p.json<Shot | null>("context/db/_migrated.json", null);
+  const { vbs_changes: panel, ...before } = all ?? {};
+  const sql = [...(all === null ? [coreSql.trim()] : panel === undefined ? [/^CREATE TABLE vbs_changes .*$/m.exec(coreSql)![0].trim()] : []), ...additions(before, now)];
   if (sql.length === 0) return null;
-  const number = p.files("src/db/migrations").length + 1;
-  const file = `src/db/migrations/${String(number).padStart(4, "0")}_${before === null ? "start" : "change"}.sql`;
+  const file = `src/db/migrations/${nextNumber(p.files("src/db/migrations"))}_${all === null ? "start" : "change"}.sql`;
   p.write(file, `${sql.join("\n")}\n`);
   // Tables and columns that went away stay in the picture, because they stay in the database.
-  const merged: Shot = { ...before };
-  for (const [name, columns] of Object.entries(now)) merged[name] = { ...merged[name], ...columns };
-  p.save("context/db/_migrated.json", merged);
+  p.save("context/db/_migrated.json", { vbs_changes: {}, ...mergeShot(before, now) });
   return file;
 }
 
 const NOTE = "Written by VB Scoot from context/. To change it, use the commands. To keep your own version: vbs own <this file>.";
+
+/** Text of a person inside a comment must not be able to end it. */
+const quiet = (text: string): string => text.replaceAll("*/", "* /").replace(/\s+/g, " ");
 
 export function schemaFile(tables: TableSpec[]): string {
   const column = (f: { name: string; type: FieldType; values?: string[] }): string => `  ${f.name}: ${f.type === "decimal" ? `real("${f.name}")` : f.type === "integer" ? `integer("${f.name}")` : f.type === "boolean" ? `integer("${f.name}", { mode: "boolean" })` : `text("${f.name}")`},`;
@@ -64,7 +40,7 @@ export function schemaFile(tables: TableSpec[]): string {
 import { sql } from "drizzle-orm";
 import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-${inOrder(tables).map((t) => `/** ${t.says} */
+${inOrder(tables).map((t) => `/** ${quiet(t.says || nameOf(t))} */
 export const ${t.name} = sqliteTable("${t.name}", {
   id: integer("id").primaryKey({ autoIncrement: true }),
 ${[...t.fields.map(column), ...t.belongsTo.map((b) => `  ${b.field}: integer("${b.field}")${b.table === t.name ? "" : `.references(() => ${b.table}.id)`},`)].join("\n")}
@@ -74,7 +50,7 @@ void real;
 `;
 }
 export const typesFile = (t: TableSpec): string => `// ${NOTE}
-/** ${t.says} */
+/** ${quiet(t.says || nameOf(t))} */
 export interface ${pascal(singular(t.name))} {
   id: number;
 ${t.fields.map((f) => `  ${f.name}: ${f.type === "choice" ? f.values!.map((v) => JSON.stringify(v)).join(" | ") : TS[f.type]}${f.required ? "" : " | null"};`).join("\n")}
@@ -84,7 +60,7 @@ export type New${pascal(singular(t.name))} = Omit<${pascal(singular(t.name))}, "
 `;
 
 export function functionsOf(t: TableSpec): { name: string; does: string }[] {
-  const one = pascal(singular(t.name)), many = pascal(t.name), o = label(singular(t.name)).toLowerCase(), m = label(t.name).toLowerCase();
+  const one = pascal(singular(t.name)), many = pascal(t.name), o = quiet(oneOf(t)).toLowerCase(), m = quiet(nameOf(t)).toLowerCase();
   return [{ name: `list${many}`, does: `the ${m}, newest first; can search and sort` }, { name: `get${one}`, does: `one ${o}` }, { name: `add${one}`, does: `add one ${o}` }, { name: `add${many === one ? `Many${many}` : many}`, does: `add several ${m}: all or none` }, { name: `edit${one}`, does: `change some fields of one ${o}` }, { name: `delete${one}`, does: `remove one ${o}, unless something belongs to it` }];
 }
 export function functionsFile(t: TableSpec): string {

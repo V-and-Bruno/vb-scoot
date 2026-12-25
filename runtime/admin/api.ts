@@ -40,8 +40,13 @@ export function useDo(): [Doing, (work: () => Promise<void>) => Promise<void>] {
   }];
 }
 export const go = (to: string): void => { history.pushState(null, "", to); dispatchEvent(new PopStateEvent("popstate")); };
+export const link = (e: { ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; preventDefault(): void; currentTarget: { pathname: string } }): void => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  go(e.currentTarget.pathname);
+};
 export function usePath(): string {
-  const [path, set] = useState(location.pathname);
+  const [path, set] = useState(typeof location === "undefined" ? "/admin" : location.pathname);
   useEffect(() => { const on = () => set(location.pathname); addEventListener("popstate", on); return () => removeEventListener("popstate", on); }, []);
   return path;
 }

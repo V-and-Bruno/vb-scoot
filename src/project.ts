@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ScootError, type Problem } from "./errors.ts";
-import { columnsOf, type Brand, type Config, type PageSpec, type TableSpec } from "./spec.ts";
+import { columnsOf, type Brand, type Config, type Kept, type PageSpec, type TableSpec } from "./spec.ts";
 import { isObject, type Json, type Known } from "./schema.ts";
 
 /** the framework's own folder; this file runs from src/ or, built, from dist/ */
@@ -61,6 +61,8 @@ export class Project {
   get brand(): Brand { return { name: "My site", tagline: "", description: "", email: null, phone: null, address: null, ...this.json<Partial<Brand>>("src/data/brand.json", {}) }; }
   get notes(): string { return this.has("context/notes.md") ? this.text("context/notes.md") : ""; }
   get tables(): TableSpec[] { return this.files("context/db").filter((f) => /\/[a-z]\w*\.json$/.test(f)).map((f) => this.json<TableSpec>(f, null as never)); }
+  /** the tables, and those that were put away in the panel */
+  get kept(): Kept { const { tables } = this; return { tables, away: this.json<TableSpec[]>("context/db/_away.json", []).filter((t) => !tables.some((x) => x.name === t.name)) }; }
   table(name: string): TableSpec | undefined { return this.tables.find((t) => t.name === name); }
   get pages(): PageSpec[] {
     return this.files("src/data").filter((f) => /^src\/data\/[^/]+\/page\.json$/.test(f)).map((f) => this.json<PageSpec>(f, null as never)).sort((a, b) => (a.path === "/" ? -1 : b.path === "/" ? 1 : a.name.localeCompare(b.name)));

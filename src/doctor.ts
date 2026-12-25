@@ -15,6 +15,7 @@ import { seoProblems } from "./seo.ts";
 import { compileScoot } from "./scoot-file.ts";
 import { Guide } from "./guide.ts";
 import { inOrder } from "./tables.ts";
+import { nameOf } from "./spec.ts";
 
 const STEPS = new Set(["0", "px", "auto", "1", "2", "3", "4", "5", "6", "7", "8", "16", "24", "32"]);
 const error = (code: string, what: string, fix: string, more: Partial<Problem> = {}): Problem => ({ level: "error", code, what, fix, ...more });
@@ -89,10 +90,12 @@ export function doctor(p: Project): Problem[] {
       attempt(() => {
         const content = p.content(page.name, s.id);
         if (content === null) throw new ScootError("content.none", `The section "${s.id}" on the page "${page.name}" has no words yet.`, "Write them.", { where: at, run: go });
+        const put = p.kept.away.find((t) => t.name === content["table"]);
+        if (put !== undefined) { out.push(warning("records.away", `"${s.id}" on the page "${page.name}" is hidden, because the list "${nameOf(put)}" was put away.`, "Bring the list back in the panel under \"Add or change tables\", or remove the section.", { where, run: `vbs go page:${page.name}` })); return; }
         try { checkShape(content, kindOf(s.section as SectionName).shape, s.id, p.known); } catch (e) { if (e instanceof ScootError) throw new ScootError(e.problem.code, e.problem.what, e.problem.fix, { ...e.problem, where: `${at} (${e.problem.where ?? s.id})`, run: go }); throw e; }
         const spec = p.table(String(content["table"] ?? ""));
         if (s.section === "form" && spec !== undefined) {
-          const missing = [...spec.fields.filter((f) => f.required).map((f) => f.name), ...(page.access === "guest" ? [] : spec.belongsTo.map((b) => b.field))].filter((f) => !(content["columns"] as string[]).includes(f));
+          const missing = [...spec.fields.filter((f) => f.required).map((f) => f.name), ...(page.access === "guest" ? [] : spec.belongsTo.filter((b) => b.optional !== true).map((b) => b.field))].filter((f) => !(content["columns"] as string[]).includes(f));
           if (missing.length > 0) out.push(error("form.missing", `The form "${s.id}" leaves out ${missing.join(", ")}, which every row of "${spec.name}" needs. Nobody could send it.`, `Add ${missing.join(", ")} to the fields of the form.`, { where: at, run: go }));
           if (page.access === "guest" && spec.public !== "add") out.push(error("form.closed", `Visitors see the form "${s.id}", but may not add to "${spec.name}".`, `Let visitors add to it.`, { where: `context/db/${spec.name}.json`, run: `vbs set public:${spec.name} add` }));
         }
