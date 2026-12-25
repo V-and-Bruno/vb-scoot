@@ -4,7 +4,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BACKGROUNDS, EFFECTS, EFFECT_KINDS, FOOTERS, HEADERS, HERO_NAMES, LOOKS, MOTIONS, PALETTE_NAMES } from "../catalog/index.ts";
-import { PUBLISH } from "./manual.ts";
 import { HOME, type Project } from "./project.ts";
 import { choices, placesOf } from "./settings.ts";
 import { label } from "./spec.ts";
@@ -38,6 +37,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button
 #menu{width:304px;max-width:calc(100vw - 32px);max-height:calc(100vh - 104px);overflow:auto;scrollbar-width:thin;scrollbar-color:#6d7380 #14161a;border-radius:12px;background:#14161a;border:1px solid #30343d;box-shadow:0 8px 40px #0008;transform-origin:bottom right}
 #menu[hidden]{display:none}@media (prefers-reduced-motion:no-preference){#menu{animation:up .18s ease-out}}@keyframes up{from{opacity:0;transform:translateY(8px) scale(.97)}}
 .item{display:flex;gap:12px;width:100%;min-height:44px;align-items:center;padding:8px 16px;text-align:left}.item:hover{background:#262a32}.item[aria-pressed=true]{background:#2d2548}.item b{font-weight:600;display:block}.item small{color:#b3b7c0;font-size:12px;display:block}.item svg{width:20px;height:20px;flex:none;stroke:#c3b1ff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.online{position:sticky;bottom:0;padding:8px;background:#14161a}.online .item{border-radius:8px;background:#a58bff;color:#171717}.online .item:hover{background:#b9a4ff}.online .item small{color:#2d2548;overflow-wrap:anywhere}.online .item svg{stroke:#171717}
 .title{padding:12px 16px 4px;color:#b3b7c0;font-size:12px}.try{display:grid;grid-template-columns:88px 36px 1fr 36px;align-items:center;padding:0 12px 0 16px;min-height:40px}.try span:nth-child(3){text-align:center;font-weight:600}.try button{height:36px;border-radius:8px;font-size:18px}.try button:hover{background:#262a32}
 hr{border:0;border-top:1px solid #30343d;margin:8px 0}#says{max-width:304px;padding:8px 16px;border-radius:8px;background:#a58bff;color:#171717;font-weight:600}#says:empty{display:none}button:disabled{opacity:.35;cursor:default}
 .head{padding:4px 16px 8px}.head b{display:block;font-size:16px}.head p{color:#d5d8de;margin-top:4px}.head .but{color:#ffc98a}
@@ -54,7 +54,7 @@ export const toolbar = (): string => `(() => {
   // The preview counts its builds. When it is at another one than this page, this page is old.
   new EventSource("/__vbs/live").onmessage = (e) => { if (e.data !== build) { keep(); location.reload(); } };
   const host = document.body.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
-  const ICONS = ${JSON.stringify(ICONS)}, HELP = ${JSON.stringify(HELP)}, PUBLISH = ${JSON.stringify(PUBLISH)};
+  const ICONS = ${JSON.stringify(ICONS)}, HELP = ${JSON.stringify(HELP)};
   const svg = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + "</svg>";
   const safe = (t) => String(t).replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
   host.innerHTML = ${JSON.stringify(`<style>${CSS}</style><div id="box"><div id="says" role="status"></div><div id="menu" hidden></div><button id="open" aria-label="VB Scoot menu" aria-expanded="false">${readFileSync(join(HOME, "brand/icon.svg"), "utf8").replace(/<\?xml[^>]*>/, "").replace(/<!--[\s\S]*?-->/g, "").trim()}</button></div>`)};
@@ -64,8 +64,8 @@ export const toolbar = (): string => `(() => {
   // Only for "section". id: which one. held: a person chose it or changed it, so it stays until they scroll on from "from"; else it
   // is the one in the middle. more: the arrows also stop at designs that do not fit.
   let chosen = { id: "", held: false, from: 0, more: false };
-  let data = { tries: [], touches: [], sections: [], missing: [], undo: false };
-  const OPEN = ["menu", "section", "try", "touches", "help", "publish", "pictures"], STAY = ["menu", "section", "try", "touches"];
+  let data = { tries: [], touches: [], sections: [], missing: [], undo: false, online: null };
+  const OPEN = ["menu", "section", "try", "touches", "help", "publish", "pictures"], STAY = ["menu", "section", "try", "touches", "publish"];
   const load = async () => { data = await fetch("/__vbs/tries?page=" + encodeURIComponent(page)).then((r) => r.json()).catch(() => data); };
   const marks = document.createElement("style");
   marks.textContent = '[data-section]{outline:2px dashed #a58bff!important;outline-offset:-4px;cursor:copy!important}[data-section]::after{content:attr(data-section)!important;position:absolute;z-index:40;top:12px;left:12px;padding:4px 12px;border-radius:8px;background:#14161a;color:#f1f2f4;font:600 14px/1.5 system-ui}[data-section]{position:relative}';
@@ -161,7 +161,7 @@ export const toolbar = (): string => `(() => {
     chosen.from = scrollY;
   };
 
-  const show = async (next, message = "") => {
+  const show = async (next, message = "", pressed = false) => {
     if (OPEN.includes(next)) await load();
     view = next;
     says.textContent = message;
@@ -170,13 +170,14 @@ export const toolbar = (): string => `(() => {
     if (view === "names") document.head.append(marks); else marks.remove();
     if (view !== "section") frame.remove();
     if (view === "help") menu.innerHTML = text("Help", HELP);
-    if (view === "publish") menu.innerHTML = text("Put it online", PUBLISH);
     if (view === "pictures") menu.innerHTML = top("Missing pictures") + (data.missing.length ? "" : '<p class="text">Every place has a picture.</p>') + data.missing.map((x) => '<button class="item" data-at="' + safe(x.at) + '">' + svg("picture") + "<span><b>" + safe(x.page + " / " + x.section) + "</b><small>" + safe(x.says) + "</small></span></button>").join("");
     if (view === "menu") menu.innerHTML = (data.sections.length ? item("section", "section", "Change this section", "The same words, arranged in another way") : "") + item("try", "look", "Try another look", "Colours, fonts, page top and more") + item("touches", "touch", "Small touches", "What cards, buttons and pictures do")
       + "<hr>" + item("names", "names", "Show section names", "Click a section to copy how to change it") + item("click", "click", "Name a click", "For your visitor reports") + item("phone", "phone", "Look at it on a phone", "Opens a small window") + (data.missing.length ? item("pictures", "picture", "Missing pictures: " + data.missing.length, "See where, and add them") : "")
-      + "<hr>" + item("publish", "publish", "Put it online", "Step by step") + item("help", "help", "Help", "What you can do next");
+      + "<hr>" + item("help", "help", "Help", "What you can do next")
+      + '<div class="online">' + item("publish", "publish", data.online ? "Update the live site" : "Put it online", data.online ? safe(data.online.address.replace("https://", "")) + "<br>Last done " + new Date(data.online.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Free, and one step at a time") + "</div>";
     if (view === "try") menu.innerHTML = top("Try another look") + data.tries.map(row).join("") + foot("Every change is saved. Go back with: vbs undo");
     if (view === "touches") menu.innerHTML = top("Small touches") + data.touches.map((t) => '<div class="touch">' + row(t) + "<small>" + safe(t.says[t.now] ?? "") + "</small></div>").join("") + foot("For the whole site. Point at a card or a button to see it.");
+    if (view === "publish") (await import("/__vbs/publish.js")).open(menu, pressed, svg("back"));
     menu.hidden = !OPEN.includes(view);
     if (view === "section") { if (!chosen.held) chosen = { ...chosen, id: inTheMiddle() }; drawSection(); }
   };
@@ -193,7 +194,7 @@ export const toolbar = (): string => `(() => {
     if (at) return add(at);
     const go = e.target.closest("[data-go]")?.dataset.go;
     if (go === "phone") { open(location.href, "vbs-phone", "width=390,height=844"); return; }
-    if (go) return show(go, go === "names" ? "Click a section to copy its command" : go === "click" ? "Now click a button or a link" : "");
+    if (go) return show(go, go === "names" ? "Click a section to copy its command" : go === "click" ? "Now click a button or a link" : "", go === "publish");
     if (e.target.closest("[data-undo]")) { if (view === "section") chosen = { ...chosen, held: true, from: scrollY }; return ask("/__vbs/undo", {}, "Going back…"); }
     if (e.target.closest("[data-more]")) { chosen = { ...chosen, more: !chosen.more }; drawSection(); $("[data-more]")?.focus(); return; }
     const turn = Number(e.target.closest("[data-turn]")?.dataset.turn ?? 0), step = e.target.closest("[data-step]");

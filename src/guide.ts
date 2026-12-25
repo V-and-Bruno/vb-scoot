@@ -71,7 +71,7 @@ export class Guide {
     return `STEP ${steps.findIndex((s) => s.id === step.id) + 1} of ${steps.length}: ${step.title}${redo ? " (answered before; a new answer replaces it)" : ""}\n\n${step.ask()}\n\nSend it with: vbs answer '<your answer>'   Other ways: vbs back, vbs where, vbs docs ${step.id.split(":")[0]}`;
   }
   #finished(): string {
-    return `EVERY QUESTION IS ANSWERED.\n\nNow run: vbs build\nThen tell the user to look at the site with: vbs dev\nWhen they like it, put it online step by step: vbs docs publish\n\nTo change something, go to its step. Examples:\n${this.steps.filter((s) => /^(?:page|section|table|look|palette|hero|pages)/.test(s.id)).slice(0, 8).map((s) => `- vbs go ${s.id}`).join("\n")}\nAll steps: vbs where`;
+    return `EVERY QUESTION IS ANSWERED.\n\nNow run: vbs build\nThen tell the user to look at the site with: vbs dev\nWhen they like it, the user presses "Put it online" in the preview menu (only a person can publish, never a model).\n\nTo change something, go to its step. Examples:\n${this.steps.filter((s) => /^(?:page|section|table|look|palette|hero|pages)/.test(s.id)).slice(0, 8).map((s) => `- vbs go ${s.id}`).join("\n")}\nAll steps: vbs where`;
   }
   /** Take an answer. A wrong one changes nothing and says what to fix. */
   answer(text: string): Turn {

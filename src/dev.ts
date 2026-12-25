@@ -19,6 +19,9 @@ import { setting } from "./settings.ts";
 import type { Config } from "./spec.ts";
 import { pull } from "./pull.ts";
 import { rooms, toolbar, touches, tries } from "./toolbar.ts";
+import { desk } from "./publish-desk.ts";
+import { online } from "./publish.ts";
+import type { Cloud } from "./cloud.ts";
 import { hashPassword } from "../runtime/password.ts";
 
 /** Cloudflare's D1, played by the SQLite inside Node.js. The same code then runs on both. */
@@ -97,9 +100,10 @@ export function tryOut(p: Project, name: string, value: string): () => void {
 }
 
 /** Look at the site while working on it. Only this computer can reach it. */
-export async function dev(p: Project, port: number, say: (text: string) => void): Promise<{ server: Server; stop(): void }> {
+export async function dev(p: Project, port: number, say: (text: string) => void, cloud?: Cloud): Promise<{ server: Server; stop(): void }> {
   let app: Awaited<ReturnType<typeof openApp>> | null = null;
   let broken: string | null = null;
+  let busy: Promise<unknown> = Promise.resolve();
   const live = new Set<ServerResponse>();
   // Every build has a number, so a page knows when it is old. `seen` is what the last build was made from.
   let builds = 0, seen = "";
@@ -126,7 +130,6 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
   stayWarm(true);
   await make();
   // One build after another, and none when nothing changed since the last one started.
-  let busy: Promise<unknown> = Promise.resolve();
   const again = (): void => { busy = busy.then(async () => { if (stampOf(p) !== seen) await make(); }).catch((e: unknown) => say(String(e))); };
   /** What was tried in the scooter menu, so that it can be taken back one by one. */
   const tried: { what: string; back: () => void }[] = [];
@@ -134,13 +137,16 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
   const refused = (e: unknown): string => JSON.stringify({ error: e instanceof ScootError ? `${e.problem.what} ${e.problem.fix}` : "This did not work." });
   /** The page asks for the script with the number of its build. */
   const numbered = (html: string): string => html.replace("/__vbs/toolbar.js", `/__vbs/toolbar.js?${builds}`);
+  // The real site is built in the same folder, so the preview waits for it and then puts its own build back.
+  const publishing = desk(p, (work) => { const done = busy.then(async () => { try { return await work(); } finally { await make(); } }); busy = done.catch(() => {}); return done; }, cloud);
   const answer = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
     // Only names of this computer: another website must not reach the preview through a made-up name.
     if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return send(res, 403, "text/plain", "Open the preview at http://localhost");
     if (url.pathname === "/__vbs/live") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(`data: ${builds}\n\n`); live.add(res); res.on("close", () => live.delete(res)); return; }
     if (url.pathname === "/__vbs/toolbar.js") return send(res, 200, TYPES[".js"]!, toolbar());
-    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), touches: touches(p), sections: rooms(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p), undo: tried.length > 0 }));
+    if (url.pathname.startsWith("/__vbs/publish")) return send(res, ...await publishing.answer(req, url, read));
+    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), touches: touches(p), sections: rooms(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p), undo: tried.length > 0, online: online(p) }));
     if (url.pathname === "/__vbs/set" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
       try {
@@ -208,7 +214,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     clearTimeout(timer);
     timer = setTimeout(again, 150);
   }));
-  return { server, stop: () => { clearTimeout(timer); stayWarm(false); watchers.forEach((w) => w.close()); live.forEach((r) => r.end()); server.close(); server.closeAllConnections(); app?.close(); } };
+  return { server, stop: () => { clearTimeout(timer); stayWarm(false); publishing.stop(); watchers.forEach((w) => w.close()); live.forEach((r) => r.end()); server.close(); server.closeAllConnections(); app?.close(); } };
 }
 
 /** @returns what is wrong, or null when it is saved */

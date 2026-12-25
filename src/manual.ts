@@ -8,17 +8,18 @@ import { FIELD_TYPES } from "./spec.ts";
 
 // Help, one thing at a time. A model reads 100 to 300 tokens instead of a book.
 
-/** From this computer to the internet. Shown by `vbs docs publish`, the scooter menu, the panel and the README. */
+/** From this computer to the internet. Shown by `vbs docs publish`, the panel and the README. */
 export const PUBLISH: [string, string][] = [
+  ["Easiest: open the preview, click the scooter at the bottom right, and press \"Put it online\". Only a person can publish, never a model.", "vbs dev"],
+  ["Or from your own terminal:", ""],
   ["1. Make a free account at https://dash.cloudflare.com/sign-up", ""],
   ["2. Let this computer use that account. A page opens; press Allow.", "npx wrangler login"],
   ["3. Say that this is the real site now.", "vbs set stage production"],
   ["4. See if anything is missing. Do what it says.", "vbs doctor"],
-  ["5. Put it online. At the end it shows the address of your site.", "vbs deploy"],
-  ["6. Tell the site its address, for search engines. Then do step 5 again.", "vbs set url https://my-site.pages.dev"],
+  ["5. Put it online. It saves the address and updates the site by itself.", "vbs deploy"],
   ["Only for sites with a panel: make your own sign-in.", "vbs admin me@my-site.com"],
   ["Your own domain: in Cloudflare open Workers & Pages, your site, then Custom domains.", ""],
-  ["Changed something later? Step 5 again is all it takes.", ""],
+  ["Changed something later? Press \"Update the live site\" or run step 5 again.", ""],
 ];
 const listed = (all: Record<string, string | { says: string }>): string => Object.entries(all).map(([k, v]) => `- ${k}: ${typeof v === "string" ? v : v.says}`).join("\n");
 
@@ -93,7 +94,7 @@ ${listed(SENDS)}`,
   seo: "Titles, descriptions, link pictures, sitemap, robots, llms.txt and structured data are made from your answers. Only the address is needed: vbs set url https://my-site.com",
   analytics: "vbs set gtm GTM-XXXXXXX. Every button and link reports a click under its own name. To choose a name: vbs dev, then the scooter at the bottom right, then \"Name a click\".",
   secrets: "The user types them: vbs secret set MAIL_KEY. Nobody sees the value again, and a model only ever sees the names.",
-  deploy: "vbs deploy. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. All steps from the start: vbs docs publish",
+  deploy: "Only a person can publish, never a model. Use \"Put it online\" in `vbs dev`, or run `vbs deploy` in your own terminal. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. All steps: vbs docs publish",
   files: "src/views/pages, sections, layouts and components/<group> hold .scoot files. src/data holds the words. context holds what was answered. Files marked \"Written by VB Scoot\" are written again on every change.",
   scoot: "A .scoot file starts with --- , then imports and values, then --- , then HTML with {values}. It runs on the server or at build time, never in the browser.",
   limits: "Not for bookings, payments or anything where two people must not take the same thing at once. One language per site.",
