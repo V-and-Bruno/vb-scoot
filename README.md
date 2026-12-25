@@ -6,7 +6,7 @@ Built for Cloudflare. Your words stay on your machine.</p>
 
 <p align="center"><img src="docs/media/demo.svg" alt="A 4B model on a laptop answers VB Scoot's questions; the finished gym website appears" width="860"></p>
 
-<p align="center"><sub>A real run: a 4B model on a laptop with a 6 GB graphics card, from one paragraph to a finished web app in about 3 minutes.</sub></p>
+<p align="center"><sub>A real run: a 4B model on a laptop with a 6 GB graphics card, from one paragraph to a finished website in about 3 minutes.</sub></p>
 
 ## Start
 
@@ -47,17 +47,29 @@ Small models write broken code, forget what you said, and make things up. So her
 | gets stuck | says what is wrong, why, and the one command that fixes it |
 | reads your secrets | has no way to: only a person at the keyboard can set one |
 
-Every mistake a 4B model made in our test runs became a rule or a simpler question. In the last three runs it answered 41 to 43 questions each, and needed 0, 0 and 1 corrections.
+Every mistake a 4B model made in our test runs became a rule or a simpler question. In the latest run it answered 44 questions and needed 2 corrections. Read the texts before you publish: it can still write a sentence you would not.
 
 ## What you get
 
-- **A website:** 15 kinds of sections, 5 looks (one of them dark), 11 animations, made for phones too.
+- **A website that looks designed:** 36 page tops, 26 kinds of sections, 64 colour palettes, 8 font styles, 10 moving backgrounds, 6 headers with a phone menu, 5 footers. The words stay readable on every palette, and a test checks that.
+- **Ready-made forms:** ten of them, from one field to six. Messages go to WhatsApp, to Web3Forms, to a form service you already use, or into your own database in a web app.
+- **A preview you can click:** press the scooter in the corner to try other colours and page tops, see the name of each section, name a click for your visitor reports, or add a picture right where one is missing.
 - **A web app, if you need one:** sign-in, records that belong to each other, forms, and up to three levels of access.
 - **A panel for your team** at `/admin`: records, people, a page editor with a live preview, redirects and maintenance mode. No code.
 - **Search engines:** titles, link previews, a sitemap and structured data, made at every build.
-- **Pictures** made small by themselves, and a logo turned into every icon size.
+- **Pictures** made small by themselves, and a logo turned into every icon size. No photo yet? Artwork in your colours is drawn in its place, and you are told where a photo belongs.
 - **A way back:** every answer is saved. `vbs undo` goes back, and typing it again returns.
 - **Its own manual:** `docs/APP.md` explains your site in plain words, and is rewritten at every build.
+
+## Change anything later
+
+```
+vbs set                       every setting, what it is now and what it can be
+vbs set palette sage          other colours
+vbs set hero:home collage     another top for the home page
+vbs pictures                  where a photo is missing
+vbs image photo.jpg --at home/hero
+```
 
 ## When something is wrong
 
@@ -75,9 +87,14 @@ Help comes in small pieces: `vbs docs hero` explains one thing, `vbs docs --part
 
 ## Putting it online
 
-```
-npx vbs deploy
-```
+1. Make a free account at [cloudflare.com](https://dash.cloudflare.com/sign-up).
+2. Let your computer use that account. A page opens; press Allow: `npx wrangler login`
+3. Say that this is the real site now: `npx vbs set stage production`
+4. See if anything is missing, and do what it says: `npx vbs doctor`
+5. Put it online. At the end it shows the address: `npx vbs deploy`
+6. Tell the site its address, then do step 5 again: `npx vbs set url https://my-site.pages.dev`
+
+After a change, run `npx vbs deploy` again. The same steps are in `vbs docs publish`, in the preview menu and in your site's `docs/APP.md`.
 
 Pages without sign-in go to Cloudflare Pages, and web apps to Cloudflare Workers with a D1 database. The free plan is enough to start. The paid plan is a recommendation for busy apps: checking a password takes about 90 ms of computing.
 
@@ -88,7 +105,7 @@ It is not made for bookings, shops or payments. It is at its best with company s
 Not there yet:
 
 - one component library (shadcn/ui) and one database (Cloudflare D1)
-- your own kinds of sections, beyond the 15
+- your own kinds of sections, beyond the 26
 - a package on npm; for now it installs from GitHub
 - a real deploy has not been tested from every system; the output does run in Cloudflare's local runtime
 

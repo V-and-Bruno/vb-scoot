@@ -1,0 +1,17 @@
+---
+import { Input } from "@/views/components/ui/input";
+import { Label } from "@/views/components/ui/label";
+import { Textarea } from "@/views/components/ui/textarea";
+const { id, inputs } = props;
+const kind = { integer: "number", number: "number", decimal: "number", date: "date", email: "email", phone: "tel" };
+const known = { name: "name", email: "email", phone: "tel" };
+---
+<div class="grid gap-6 sm:grid-cols-2">{inputs.map((f) => (
+  <div key={f.name} class={`grid content-start gap-2 ${f.half ? "" : "sm:col-span-2"}`}><Label htmlFor={`${id}-${f.name}`}><span>{f.label}{!f.required && <span class="font-normal text-muted-foreground"> (optional)</span>}</span></Label>
+    {f.type === "text" ? <Textarea id={`${id}-${f.name}`} name={f.name} required={f.required} rows={4} maxLength={2000} />
+      : f.options ? <select id={`${id}-${f.name}`} name={f.name} required={f.required} class="h-11 rounded-md border border-input bg-card px-3"><option value="">Choose</option>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+      : f.type === "boolean" ? <input id={`${id}-${f.name}`} name={f.name} type="checkbox" value="true" class="size-5" />
+      : <Input id={`${id}-${f.name}`} name={f.name} class="h-11 bg-card" type={kind[f.type] ?? "text"} autoComplete={known[f.name]} min={f.type === "number" ? 1 : undefined} step={f.type === "decimal" ? "any" : undefined} required={f.required} />}
+    {f.hint && <p class="text-small text-muted-foreground">{f.hint}</p>}
+  </div>
+))}</div>

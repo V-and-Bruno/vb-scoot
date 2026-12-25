@@ -19,7 +19,8 @@ export function contrast(a: string, b: string): number {
   const [x, y] = [light(a), light(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
-const mix = (a: string, b: string, t: number): string => { const [x, y] = [rgb(a), rgb(b)]; return hex(x.map((v, i) => v + (y[i]! - v) * t)); };
+/** `t` of the way from one colour to another. */
+export const mix = (a: string, b: string, t: number): string => { const [x, y] = [rgb(a), rgb(b)]; return hex(x.map((v, i) => v + (y[i]! - v) * t)); };
 
 /** Black or white text, whichever reads better on this colour. */
 export const textOn = (c: string): string => (contrast(c, "#ffffff") >= contrast(c, "#14161a") ? "#ffffff" : "#14161a");

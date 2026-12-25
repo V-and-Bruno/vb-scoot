@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { createRequire } from "node:module";
 import sharp, { type Sharp } from "sharp";
 import { Resvg } from "@resvg/resvg-js";
 import { compile } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
-import { LOOKS, type LookName } from "../catalog/index.ts";
-import { accentFor, readable, textOn } from "./color.ts";
+import { LOOKS, colorsOf, type Colors, type LookName } from "../catalog/index.ts";
+import { contrast, readable, textOn } from "./color.ts";
 import { ScootError } from "./errors.ts";
 import { HOME, hash, type Project } from "./project.ts";
 import type { Brand, PageSpec } from "./spec.ts";
@@ -40,6 +40,20 @@ export async function addImage(p: Project, file: string, alt: string, wanted?: s
   p.write(target, data);
   p.save("src/data/images.json", { ...images, [name]: { file: target, alt: alt.trim().slice(0, 160) } });
   return name;
+}
+/** What a picture shows, from the name of its file; null when the name says nothing, such as IMG_2041.jpg. */
+export function sayOf(file: string): string | null {
+  const says = basename(file, extname(file)).replace(/[-_.]+/g, " ").replace(/\b(?:img|dsc|image|photo|picture|screenshot|whatsapp|pxl|copy|final)\b|\d+/gi, "").replace(/\s+/g, " ").trim();
+  return says.split(" ").filter((w) => /[a-z]{3}/i.test(w)).length < 2 ? null : says;
+}
+/** Take in a whole folder of pictures. The name of a file is its description, so it must say something. */
+export async function addFolder(p: Project, folder: string): Promise<{ added: string[]; skipped: string[] }> {
+  const added: string[] = [], skipped: string[] = [];
+  for (const file of readdirSync(folder).filter((f) => /\.(?:png|jpe?g|webp|avif|gif|tiff?|svg)$/i.test(f)).slice(0, 60)) {
+    const says = sayOf(file);
+    if (says === null) skipped.push(file); else added.push(await addImage(p, join(folder, file), says));
+  }
+  return { added, skipped };
 }
 /** Take in a logo in any format: empty edges are cut off, and every size of icon is made from it. */
 export async function addLogo(p: Project, file: string, icon?: string): Promise<string[]> {
@@ -86,11 +100,11 @@ export async function buildImages(p: Project, out: (file: string, data: string |
     images[name] = { src: `/images/${name}-${key}-${w}.webp`, srcset: set.join(", "), width: w, height: Math.round((height * w) / width), alt };
   }
   const has = p.has("src/assets/brand/icon.png");
-  const icon = has ? readFileSync(p.path("src/assets/brand/icon.png")) : draw(letterIcon(p.brand.name, p.config.accent), 512);
+  const icon = has ? readFileSync(p.path("src/assets/brand/icon.png")) : draw(letterIcon(p.brand.name, colorsOf(p.config.palette, p.config.accent).main), 512);
   for (const [name, size] of [["favicon", 48], ["icon-180", 180], ["icon-512", 512]] as const) {
     // Phones put a black square behind see-through icons, so the big ones get the page colour.
     const made = sharp(icon).resize(size, size);
-    out(`images/brand/${name}.png`, await (size > 100 ? made.flatten({ background: LOOKS[p.config.look as LookName].ground }) : made).png().toBuffer());
+    out(`images/brand/${name}.png`, await (size > 100 ? made.flatten({ background: colorsOf(p.config.palette).ground }) : made).png().toBuffer());
   }
   let logo: Built | null = null;
   if (p.has("src/assets/brand/logo.png")) {
@@ -105,8 +119,7 @@ const letterIcon = (name: string, accent: string): string => `<svg xmlns="http:/
 
 /** The picture shown when someone shares a page. */
 export function ogImage(p: Project, page: PageSpec, brand: Brand): Buffer {
-  const { ground, text: ink, faint } = LOOKS[p.config.look as LookName];
-  const accent = p.config.accent;
+  const { deep: ground, onDeep: ink, deepFaint: faint, second, main: accent } = colorsOf(p.config.palette, p.config.accent);
   const words = page.title.split(/\s+/);
   const size = page.title.length > 60 ? 60 : 76;
   const lines: string[] = [];
@@ -114,19 +127,20 @@ export function ogImage(p: Project, page: PageSpec, brand: Brand): Buffer {
   const shown = lines.slice(0, 4);
   const top = 330 - ((shown.length - 1) * size * 1.15) / 2;
   const logo = p.has("src/assets/brand/icon.png") ? `<image x="80" y="64" width="72" height="72" href="data:image/png;base64,${readFileSync(p.path("src/assets/brand/icon.png")).toString("base64")}"/>` : "";
-  return draw(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${ground}"/><rect y="614" width="1200" height="16" fill="${accent}"/>${logo}<text x="${logo === "" ? 80 : 172}" y="112" font-family="Inter" font-weight="700" font-size="34" fill="${ink}">${text(brand.name)}</text>${shown.map((l, i) => `<text x="80" y="${top + i * size * 1.15}" font-family="Inter" font-weight="700" font-size="${size}" fill="${ink}">${text(l)}</text>`).join("")}<text x="80" y="556" font-family="Inter" font-size="28" fill="${faint}">${text(brand.tagline.slice(0, 70))}</text></svg>`, 1200);
+  return draw(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${ground}"/><circle cx="1120" cy="60" r="260" fill="${accent}"/><circle cx="1010" cy="620" r="120" fill="${second}"/><rect y="614" width="1200" height="16" fill="${second}"/>${logo}<text x="${logo === "" ? 80 : 172}" y="112" font-family="Inter" font-weight="700" font-size="34" fill="${ink}">${text(brand.name)}</text>${shown.map((l, i) => `<text x="80" y="${top + i * size * 1.15}" font-family="Inter" font-weight="700" font-size="${size}" fill="${ink}">${text(l)}</text>`).join("")}<text x="80" y="556" font-family="Inter" font-size="28" fill="${faint}">${text(brand.tagline.slice(0, 70))}</text></svg>`, 1200);
 }
 
 // ---- styles ----
-const FONT_FILE: Record<string, string> = { Inter: "inter", Fraunces: "fraunces", "Space Grotesk": "space-grotesk" };
+const FONT_FILE: Record<string, string> = { Inter: "inter", Fraunces: "fraunces", "Space Grotesk": "space-grotesk", Manrope: "manrope", Outfit: "outfit", "Playfair Display": "playfair-display", "Bricolage Grotesque": "bricolage-grotesque", "DM Sans": "dm-sans" };
 const TOKENS = `@theme inline {
   --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card); --color-card-foreground: var(--foreground); --color-popover: var(--card); --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-secondary: var(--muted); --color-secondary-foreground: var(--foreground); --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--muted); --color-accent-foreground: var(--foreground); --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-link: var(--link);
+  --color-accent: var(--muted); --color-accent-foreground: var(--foreground); --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-link: var(--link); --color-second: var(--second, var(--primary)); --color-second-foreground: var(--second-foreground, var(--primary-foreground));
   --color-sidebar: var(--sidebar, var(--muted)); --color-sidebar-foreground: var(--foreground); --color-sidebar-primary: var(--primary); --color-sidebar-primary-foreground: var(--primary-foreground); --color-sidebar-accent: var(--sidebar-accent, var(--card)); --color-sidebar-accent-foreground: var(--foreground); --color-sidebar-border: var(--border); --color-sidebar-ring: var(--ring);
   --radius-sm: calc(var(--radius) * 0.6); --radius-md: calc(var(--radius) * 0.8); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4);
   --font-sans: var(--font-body), system-ui, sans-serif;
 }
+@utility text-mega { font: var(--weight, 700) clamp(2.75rem, 1.4rem + 6vw, 6rem) / 1 var(--font-heading), system-ui, sans-serif; letter-spacing: -0.03em; text-wrap: balance; }
 @utility text-h1 { font: var(--weight, 700) clamp(2.25rem, 1.6rem + 2.8vw, 3.75rem) / 1.08 var(--font-heading), system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
 @utility text-h2 { font: var(--weight, 700) clamp(1.75rem, 1.4rem + 1.5vw, 2.5rem) / 1.15 var(--font-heading), system-ui, sans-serif; letter-spacing: -0.015em; text-wrap: balance; }
 @utility text-h3 { font: 600 1.25rem / 1.3 var(--font-heading), system-ui, sans-serif; }
@@ -140,11 +154,27 @@ async function tailwind(css: string, folders: string[]): Promise<string> {
   const scanner = new Scanner({ sources: folders.map((base) => ({ base, pattern: "**/*.{vbh,tsx,ts}", negated: false })) });
   return compiler.build(scanner.scan());
 }
+const vars = (v: Record<string, string>): string => Object.entries(v).map(([k, x]) => `--${k}: ${x};`).join(" ");
+/** The colours of the page, and of the two bands that stand out. Inside a band the same names mean the colours of that band. */
+function grounds(c: Colors): { page: string; deep: string; main: string } {
+  const strong = [c.main, c.second].find((x) => contrast(x, c.deep) >= 3) ?? readable(c.second, c.deep, 3);
+  const onMain = c.onMain, veil = (t: number): string => `color-mix(in srgb, ${onMain} ${t}%, ${c.main})`;
+  const words = { "card-foreground": "var(--foreground)" };
+  return {
+    page: vars({ background: c.ground, foreground: c.ink, card: c.card, muted: c.soft, "muted-foreground": c.faint, border: c.line, input: c.field, primary: c.main, "primary-foreground": c.onMain, link: c.link, second: c.second, "second-foreground": c.onSecond, deep: c.deep, ring: c.ring, destructive: c.danger }),
+    deep: vars({ background: c.deep, foreground: c.onDeep, card: c.deepCard, muted: c.deepCard, "muted-foreground": c.deepFaint, border: c.deepLine, input: readable(c.deepLine, c.deep, 3), primary: strong, "primary-foreground": textOn(strong), link: c.deepLink, ring: "#ffffff", destructive: "#ff8a80", ...words }),
+    main: vars({ background: c.main, foreground: onMain, card: veil(0), muted: veil(0), "muted-foreground": onMain, border: veil(32), input: onMain, primary: onMain, "primary-foreground": textOn(onMain), link: onMain, ring: onMain, destructive: onMain, ...words }),
+  };
+}
 export function siteVars(p: Project): string {
-  const { look, accent } = p.config;
-  const l = LOOKS[look as LookName];
-  const main = accentFor(accent, l.ground).accent;
-  return `--background: ${l.ground}; --foreground: ${l.text}; --card: ${look === "night" ? l.soft : l.ground}; --muted: ${l.soft}; --muted-foreground: ${readable(l.faint, l.soft)}; --border: ${l.line}; --input: ${readable(l.line, l.ground, 3)}; --primary: ${main}; --primary-foreground: ${textOn(main)}; --link: ${readable(main, l.soft)}; --ring: ${readable(main, l.ground, 3)}; --destructive: ${look === "night" ? "#ff8a80" : "#b42318"}; --radius: ${l.radius}; --font-body: "${l.font}"; --font-heading: "${l.heading}"; --weight: ${l.heading === "Fraunces" ? 600 : 700};`;
+  const l = LOOKS[p.config.look as LookName];
+  return `${grounds(colorsOf(p.config.palette, p.config.accent)).page} --radius: ${l.radius}; --font-body: "${l.font}"; --font-heading: "${l.heading}"; --weight: ${l.weight};`;
+}
+/** Bands with colours of their own. */
+export function bandCss(p: Project): string {
+  const { deep, main } = grounds(colorsOf(p.config.palette, p.config.accent));
+  const own = "background-color: var(--background); color: var(--foreground);";
+  return `@utility on-deep { ${deep} ${own} }\n@utility on-main { ${main} ${own} }`;
 }
 export async function siteCss(p: Project, out: (file: string, data: Uint8Array) => void): Promise<string> {
   const l = LOOKS[p.config.look as LookName];
@@ -154,7 +184,7 @@ export async function siteCss(p: Project, out: (file: string, data: Uint8Array) 
     return `@font-face { font-family: "${font}"; src: url("/assets/${id}.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }`;
   });
   const own = p.has("src/views/styles/custom.css") ? p.text("src/views/styles/custom.css") : "";
-  return tailwind(`${faces.join("\n")}\n:root { ${siteVars(p)} }\n${TOKENS}\n${p.text("src/views/styles/animations.css")}\n${own}`, [p.path("src/views"), join(HOME, "runtime")]);
+  return tailwind(`${faces.join("\n")}\n:root { ${siteVars(p)} }\n${TOKENS}\n${bandCss(p)}\n${["animations", "backgrounds"].map((f) => p.has(`src/views/styles/${f}.css`) ? p.text(`src/views/styles/${f}.css`) : "").join("\n")}\n${own}`, [p.path("src/views"), join(HOME, "runtime")]);
 }
 /** The panel wears the colours and the type of VB Harness. */
 export async function adminCss(out: (file: string, data: Uint8Array) => void): Promise<string> {

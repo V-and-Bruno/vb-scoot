@@ -3,14 +3,12 @@
 // Copyright 2026 V and Bruno LLC
 
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { randomUUID } from "node:crypto";
-import { LOOKS, MOTIONS } from "../catalog/index.ts";
 import { cheer, ride, scooter } from "./art.ts";
-import { addImage, addLogo } from "./assets.ts";
+import { addFolder, addImage, addLogo, sayOf } from "./assets.ts";
 import { buildSite, COMPATIBLE, generate } from "./build.ts";
-import { accentFor, hex, rgb } from "./color.ts";
 import { dev, FIRST } from "./dev.ts";
 import { doctor, doctorPrompt } from "./doctor.ts";
 import { controller } from "./tables.ts";
@@ -19,9 +17,11 @@ import { Guide } from "./guide.ts";
 import { History } from "./history.ts";
 import { chunks, help, index, wholeManual } from "./manual.ts";
 import { serveMcp } from "./mcp.ts";
-import { newProject, webFiles } from "./new.ts";
+import { newProject } from "./new.ts";
+import { setting, settingHelp, settingsHelp } from "./settings.ts";
 import { Project, VERSION } from "./project.ts";
 import { localBase, rideAlong } from "./ride.ts";
+import { missingPictures, putPicture } from "./pictures.ts";
 import { makeSecret, readSecrets, secretNames, setSecret } from "./secrets.ts";
 import { hashPassword } from "../runtime/password.ts";
 
@@ -73,28 +73,6 @@ const cloud = (args: string[], input?: string): { ok: boolean; out: string } => 
 };
 const mustCloud = (args: string[], input?: string): string => { const r = cloud(args, input); if (!r.ok) throw new ScootError("cloud.failed", `Cloudflare refused: wrangler ${args.slice(0, 3).join(" ")}.`, "Read its message above. Often it is the sign-in.", { run: "npx wrangler login" }); return r.out; };
 
-function setting(p: Project, name: string, value: string): string {
-  if (name.startsWith("public:") || name.startsWith("employees:")) {
-    const [who = "", table = ""] = name.split(":");
-    const spec = p.table(table);
-    if (spec === undefined) throw new ScootError("table.none", `There is no table "${table}".`, `Use one of: ${p.tables.map((t) => t.name).join(", ") || "none yet"}.`);
-    p.save(`context/db/${table}.json`, { ...spec, [who]: choose(value, who === "public" ? ["nothing", "read", "add"] : ["nothing", "read", "edit"], "choice") });
-    return who === "public" && value === "read" ? `Everyone on the internet can now read all of "${table}".` : "Saved.";
-  }
-  switch (choose(name, ["look", "motion", "accent", "url", "gtm", "stage", "auth", "hash", "layers", "mode"], "setting")) {
-    case "look": p.setConfig({ look: choose(value, Object.keys(LOOKS), "look") }); break;
-    case "motion": p.setConfig({ motion: choose(value, Object.keys(MOTIONS), "motion") }); break;
-    case "accent": { const { accent, problems } = accentFor(hex(rgb(value)), LOOKS[p.config.look as keyof typeof LOOKS].ground); p.setConfig({ accent }); return problems.map(tell).join("\n\n") || "Saved."; }
-    case "url": { if (!/^https:\/\/[\w-]+(\.[\w-]+)+\/?$/.test(value)) throw new ScootError("url.form", `${JSON.stringify(value)} is not the address of a site.`, "Write it like https://my-site.com"); p.setConfig({ url: value.replace(/\/$/, "") }); break; }
-    case "gtm": { if (value !== "none" && !/^GTM-[A-Z0-9]{4,12}$/.test(value)) throw new ScootError("gtm.form", `${JSON.stringify(value)} is not a Google Tag Manager ID.`, "It looks like GTM-ABC1234. Find it at the top right in Tag Manager."); p.setConfig({ gtm: value === "none" ? null : value }); break; }
-    case "stage": p.setConfig({ stage: choose(value, ["development", "production"] as const, "stage") }); break;
-    case "auth": p.setConfig({ auth: choose(value, ["better-auth", "jwt"] as const, "way to sign in") }); break;
-    case "hash": p.setConfig({ hash: choose(value, ["scrypt", "argon2id"] as const, "way to hash") }); return value === "argon2id" ? "Saved. Argon2id takes about 155 ms of computing for each sign-in, scrypt about 90 ms. Old passwords keep working." : "Saved.";
-    case "layers": p.setConfig({ layers: value === "3" ? 3 : 2 }); break;
-    case "mode": { const mode = choose(value, ["blank", "static", "web"] as const, "kind of site"); p.setConfig({ mode }); if (mode === "web") webFiles(p); break; }
-  }
-  return "Saved.";
-}
 /** Repairs that cannot destroy anything. */
 function fix(p: Project): string[] {
   const did: string[] = [];
@@ -145,10 +123,19 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
   say() { const p = here(); say(new Guide(p).say(words.join(" "))); save(p, "new facts"); },
   async image() {
     const p = here();
-    const name = await addImage(p, need(words[0], "The picture", 'vbs image photo.jpg --alt "what it shows"'), flags.get("alt") ?? "", flags.get("name"));
+    const given = need(words[0], "The picture", 'vbs image photo.jpg --alt "what it shows"');
+    if (existsSync(given) && statSync(given).isDirectory()) {
+      const { added, skipped } = await addFolder(p, given);
+      save(p, `${added.length} pictures`);
+      return say([`${added.length} pictures were added: ${added.join(", ") || "none"}.`, ...skipped.map((f) => `Left out: ${f}. Its name does not say what it shows. Rename it, such as "fresh-bread-on-a-table.jpg", or add it with --alt.`)].join("\n"));
+    }
+    const name = await addImage(p, given, flags.get("alt") ?? sayOf(given) ?? "", flags.get("name"));
+    if (flags.has("at")) { const where = putPicture(p, flags.get("at")!, name); generate(p); save(p, `picture ${name}`); return say(`Done. It is now ${where}.`); }
     save(p, `picture ${name}`);
     say(`Added. Its name is "${name}". Use this name in a section.`);
   },
+  /** every place that still waits for a picture */
+  pictures() { const list = missingPictures(here()); say(list.length === 0 ? "Every place that shows a picture has one." : `${list.length} ${list.length === 1 ? "place waits" : "places wait"} for a picture. Artwork is shown there now.\n\n${list.map((x) => `- ${x.says}\n  vbs image photo.jpg --at ${x.at}`).join("\n")}\n\nEasier: vbs dev, then press "Add a picture" on the page.`); },
   async logo() {
     const p = here();
     const notes = await addLogo(p, need(words[0], "The logo", "vbs logo logo.png"), flags.get("icon"));
@@ -156,7 +143,15 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     save(p, "the logo");
     say(["The logo is in, and every size of icon is made from it.", ...notes].join("\n"));
   },
-  set() { const p = here(); const name = need(words[0], "The name of the setting", "vbs docs commands"); say(setting(p, name, need(words[1], "The value", `vbs docs ${name.split(":")[0]}`))); if (p.config.mode !== "blank") generate(p); save(p, `${name} is ${words[1]}`); },
+  set() {
+    const p = here();
+    const [name, ...value] = words;
+    if (name === undefined || name === "help" || flags.has("help")) return say(name === undefined || name === "help" ? settingsHelp(p) : settingHelp(p, name));
+    if (value.length === 0) return say(settingHelp(p, name));
+    say(setting(p, name, value.join(" ")));
+    if (p.config.mode !== "blank") generate(p);
+    save(p, `${name} is ${value.join(" ")}`.slice(0, 80));
+  },
   async secret() {
     const p = here();
     const what = choose(words[0] ?? "list", ["set", "make", "list"] as const, "command");
@@ -172,7 +167,7 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     const { pages, files, problems, web } = await buildSite(p);
     save(p, "a build");
     const all = doctor(p);
-    say(`Built ${pages} ${pages === 1 ? "page" : "pages"}, ${files} files, for ${web ? "Cloudflare Workers" : "Cloudflare Pages"}.${p.config.stage === "development" ? "\nThis is a development build. For the real site: vbs set stage production" : ""}\n`);
+    say(`Built ${pages} ${pages === 1 ? "page" : "pages"}, ${files} files, for ${web ? "Cloudflare Workers" : "Cloudflare Pages"}.${p.config.stage === "development" ? "\nThis is a development build. See how to put it online: vbs docs publish" : ""}\n`);
     return report([...problems, ...all.filter((x) => !problems.some((y) => y.code === x.code && y.where === x.where))]);
   },
   async dev() {
@@ -182,7 +177,7 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     if (color) say(scooter({ color }));
     say(`\nYour site: http://localhost:${port}`);
     if (p.config.mode === "web") say(`The panel: http://localhost:${port}/admin${p.config.stage === "development" ? `\n  Email:    ${FIRST.email}\n  Password: ${FIRST.password}   (you choose your own after the first time)` : ""}`);
-    say("\nIt follows your changes. Stop with Ctrl+C.");
+    say("\nIt follows your changes. The scooter at the bottom right has colours to try, help, and how to put the site online.\nStop with Ctrl+C.");
     await new Promise<void>((done) => { process.once("SIGINT", done); process.once("SIGTERM", done); });
     stop();
   },

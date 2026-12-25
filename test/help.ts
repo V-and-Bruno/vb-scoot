@@ -36,15 +36,16 @@ function make(dir: string, auth: 1 | 2): void {
   const g = new Guide(p);
   must(g, NOTES); must(g, "2");
   must(g, { name: "Blue Shelf", tagline: "Books for everyone", description: "A small library in Ajman where everyone can borrow a book.", email: "hello@blueshelf.ae" });
-  must(g, "2"); must(g, "light"); must(g, "teal"); must(g, "2"); must(g, String(auth));
+  must(g, "fresh"); must(g, "mint"); must(g, "2"); must(g, "2"); must(g, "1"); must(g, "1"); must(g, "light"); must(g, "2"); must(g, String(auth));
   must(g, { tables: [{ name: "book", says: "A book that can be borrowed." }, { name: "loans", says: "One time a reader borrowed a book." }, { name: "questions", says: "A question from a reader." }] });
   must(g, "2. book"); must(g, "2, 3");
   must(g, { fields: [{ name: "title", type: "string", required: true }, { name: "pages", type: "int", required: false }, { name: "state", type: "enum", values: ["in", "out"], required: true }], employees: "edit" });
   must(g, "2");
   must(g, { fields: [{ name: "reader", type: "string", required: true }, { name: "due_on", type: "date", required: true }, { name: "book", type: "string" }], employees: "read" });
   must(g, { fields: [{ name: "email", type: "email", required: true }, { name: "question", type: "text", required: true }], employees: "nothing" });
+  must(g, "done");
   must(g, { pages: [{ name: "home", title: "Blue Shelf library", description: "A small library in Ajman where everyone can borrow a book and ask us anything.", access: "guest" }, { name: "team", title: "For our staff", description: "The list of loans, only for people who work in the library, with all the dates.", access: "employee" }] });
-  must(g, "hero, records, form");
+  must(g, "hero, records, form"); must(g, "center");
   must(g, { title: "Borrow a book today", text: "Come in, look around and take a story home.", action: { label: "Ask us", to: "/#form" } });
   must(g, { title: "Our books", table: "books", columns: ["title", "state"] });
   must(g, { title: "Ask us", table: "questions", columns: ["email", "loan_id"], button: "Send", thanks: "Thank you. We will answer soon." });

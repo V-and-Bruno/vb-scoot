@@ -1,0 +1,10 @@
+---
+import Action from "@/views/components/base/Action.vbh";
+import Band from "@/views/components/base/Band.vbh";
+import Icon from "@/views/components/base/Icon.vbh";
+const { id, title, text, items, action, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div class="grid items-center gap-8 md:grid-cols-2 md:gap-16"><div data-reveal><Icon name="clock" box /><Title class="mt-6 text-h2">{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}{action && <div class="mt-8"><Action link={action} /></div>}</div><dl data-reveal class="divide-y rounded-xl border bg-card px-6 shadow-lg md:px-8">{items.map((item) => <div key={item.day} class="flex flex-wrap justify-between gap-x-4 py-4"><dt class="font-semibold">{item.day}</dt><dd class="text-muted-foreground tabular-nums">{item.time}</dd></div>)}</dl></div>
+</Band>

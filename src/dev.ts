@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { existsSync, mkdirSync, readFileSync, watch } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -10,6 +12,11 @@ import { buildSite, type Result } from "./build.ts";
 import { ScootError, tell } from "./errors.ts";
 import { hash, type Project } from "./project.ts";
 import { readSecrets } from "./secrets.ts";
+import { addImage } from "./assets.ts";
+import { missingPictures, putPicture } from "./pictures.ts";
+import { History } from "./history.ts";
+import { setting } from "./settings.ts";
+import { toolbar, tries } from "./toolbar.ts";
 import { hashPassword } from "../runtime/password.ts";
 
 /** Cloudflare's D1, played by the SQLite inside Node.js. The same code then runs on both. */
@@ -73,30 +80,8 @@ export async function openApp(p: Project): Promise<{ handle: Handler; close(): v
 }
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".ico": "image/x-icon", ".json": "application/json", ".pdf": "application/pdf" };
-const TOOLBAR = `(() => {
-  const page = document.currentScript.dataset.page;
-  new EventSource("/__vbs/live").onmessage = () => location.reload();
-  const host = document.body.appendChild(document.createElement("div")).attachShadow({ mode: "open" });
-  host.innerHTML = '<style>div{position:fixed;z-index:99;right:16px;bottom:16px;display:flex;gap:8px;align-items:center;padding:8px 12px;border-radius:8px;background:#14161a;color:#f1f2f4;font:14px system-ui;box-shadow:0 4px 24px #0006}button{font:inherit;padding:6px 12px;border:0;border-radius:6px;background:#a58bff;color:#171717;cursor:pointer}</style><div><span role="status">VB Scoot preview</span><button>Name a click</button></div>';
-  const says = host.querySelector("span"), button = host.querySelector("button");
-  let on = false;
-  const set = (v) => { on = v; button.textContent = v ? "Stop" : "Name a click"; says.textContent = v ? "Now click a button or a link" : "VB Scoot preview"; };
-  button.onclick = () => set(!on);
-  addEventListener("click", async (e) => {
-    if (!on || e.composedPath().includes(host)) return;
-    e.preventDefault(); e.stopPropagation();
-    const hit = e.target.closest("[data-event]");
-    if (!hit) { says.textContent = "This one has no click to name. Try a button or a link."; return; }
-    const section = hit.closest("[data-section]")?.dataset.section ?? "";
-    const name = prompt("Name this click for your reports", hit.dataset.event);
-    if (!name) return;
-    const answer = await fetch("/__vbs/event", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ page, section, label: hit.textContent.trim(), name }) });
-    says.textContent = answer.ok ? "Saved as " + name : (await answer.json()).error;
-  }, true);
-})();`;
-
 const send = (res: ServerResponse, status: number, type: string, body: string | Uint8Array): void => { res.writeHead(status, { "content-type": type, "cache-control": "no-store" }); res.end(body); };
-const read = async (req: IncomingMessage): Promise<Buffer> => { const parts: Buffer[] = []; let size = 0; for await (const part of req) { size += (part as Buffer).length; if (size > 5e6) throw new Error("too large"); parts.push(part as Buffer); } return Buffer.concat(parts); };
+const read = async (req: IncomingMessage, most = 5e6): Promise<Buffer> => { const parts: Buffer[] = []; let size = 0; for await (const part of req) { size += (part as Buffer).length; if (size > most) throw new Error("too large"); parts.push(part as Buffer); } return Buffer.concat(parts); };
 
 /** Look at the site while working on it. Only this computer can reach it. */
 export async function dev(p: Project, port: number, say: (text: string) => void): Promise<{ server: Server; stop(): void }> {
@@ -123,7 +108,28 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     // Only names of this computer: another website must not reach the preview through a made-up name.
     if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return send(res, 403, "text/plain", "Open the preview at http://localhost");
     if (url.pathname === "/__vbs/live") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(":\n\n"); live.add(res); res.on("close", () => live.delete(res)); return; }
-    if (url.pathname === "/__vbs/toolbar.js") return send(res, 200, TYPES[".js"]!, TOOLBAR);
+    if (url.pathname === "/__vbs/toolbar.js") return send(res, 200, TYPES[".js"]!, toolbar());
+    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p) }));
+    if (url.pathname === "/__vbs/set" && req.method === "POST") {
+      if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
+      const { name, value } = JSON.parse((await read(req)).toString()) as Record<string, unknown>;
+      try {
+        if (!tries(p, String(name).replace(/^hero:/, "")).some((t) => t.name === name)) throw new ScootError("set.unknown", "This cannot be changed here.", "Use vbs set.");
+        setting(p, String(name), String(value));
+        new History(p.root).save(`${String(name)} is ${String(value)}`);
+        return send(res, 200, TYPES[".json"]!, '{"ok":true}');
+      } catch (e) { return send(res, 400, TYPES[".json"]!, JSON.stringify({ error: e instanceof ScootError ? `${e.problem.what} ${e.problem.fix}` : "This did not work." })); }
+    }
+    if (url.pathname === "/__vbs/picture" && req.method === "POST") {
+      if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
+      const [at, alt, file] = ["at", "alt", "file"].map((k) => url.searchParams.get(k) ?? "") as [string, string, string];
+      const temp = join(tmpdir(), `vbs-${randomUUID()}${/\.[a-z]{3,4}$/i.exec(file)?.[0] ?? ".jpg"}`);
+      try {
+        writeFileSync(temp, await read(req, 30e6));
+        putPicture(p, at, await addImage(p, temp, alt, alt));
+        return send(res, 200, TYPES[".json"]!, '{"ok":true}');
+      } catch (e) { return send(res, 400, TYPES[".json"]!, JSON.stringify({ error: e instanceof ScootError ? `${e.problem.what} ${e.problem.fix}` : "This picture did not work. It can be at most 30 MB." })); } finally { rmSync(temp, { force: true }); }
+    }
     if (url.pathname === "/__vbs/event" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
       const sent = JSON.parse((await read(req)).toString()) as Record<string, unknown>;

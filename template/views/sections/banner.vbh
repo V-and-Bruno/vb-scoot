@@ -1,0 +1,5 @@
+---
+const { id, text, action, top } = props;
+const Text = top ? "h1" : "p";
+---
+<section id={id} data-section={id} class="bg-second px-4 py-4 text-second-foreground md:px-8"><div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-center"><Text class="font-semibold">{text}</Text>{action && <a class="font-semibold underline underline-offset-4" href={action.to} data-event={action.event}>{action.label} →</a>}</div></section>
