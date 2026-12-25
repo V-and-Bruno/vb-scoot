@@ -15,7 +15,7 @@ import { HOME, hash, type Project } from "./project.ts";
 import type { Brand, PageSpec } from "./spec.ts";
 
 const need = createRequire(join(HOME, "package.json"));
-const packageFile = (name: string, file: string): string => join(need.resolve(`${name}/package.json`), "..", file);
+export const packageFile = (name: string, file: string): string => join(need.resolve(`${name}/package.json`), "..", file);
 export const slug = (text: string): string => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
 // ---- pictures the user gives ----

@@ -4,9 +4,9 @@
 import { cpSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build as bundle, type BuildFailure, type Plugin } from "esbuild";
+import { build as bundle, context, type BuildContext, type BuildFailure, type BuildOptions, type Plugin } from "esbuild";
 import { SECTION_NAMES, designsOf, mayGoTo, sendingOf } from "../catalog/index.ts";
-import { adminCss, buildImages, ogImage, siteCss } from "./assets.ts";
+import { adminCss, buildImages, ogImage, packageFile, siteCss } from "./assets.ts";
 import { ScootError, type Problem } from "./errors.ts";
 import { HOME, hash, type Project } from "./project.ts";
 import { llms, robots, seoOf, sitemap } from "./seo.ts";
@@ -54,8 +54,19 @@ export function generate(p: Project): Problem[] {
   return said.filter((x) => x !== null);
 }
 
+/** Which file of the icon library holds an icon. Naming the file saves reading 2,000 others at every build. */
+let icons: Map<string, string> | null = null;
+function oneByOne(code: string): string {
+  return code.replace(/^import \{([^}]*)\} from "lucide-react";?$/gm, (whole, names: string) => {
+    icons ??= new Map([...readFileSync(packageFile("lucide-react", "dist/esm/lucide-react.mjs"), "utf8").matchAll(/^export \{([^}]*)\} from '\.\/(icons\/[\w-]+\.mjs)';$/gm)].flatMap(([, all, file]) => [...all!.matchAll(/default as (\w+)/g)].map(([, name]) => [name!, file!] as const)));
+    const wanted = names.split(",").map((x) => x.trim()).filter(Boolean).map((x) => x.split(/\s+as\s+/));
+    // One that is not an icon of its own, such as a type: the library is read as usual.
+    return wanted.every(([name]) => icons!.has(name!)) ? wanted.map(([name, as]) => `import ${as ?? name} from ${JSON.stringify(packageFile("lucide-react", `dist/esm/${icons!.get(name!)!}`))};`).join(" ") + "\n".repeat(whole.split("\n").length - 1) : whole;
+  });
+}
 const pageFiles = (p: Project): Plugin => ({ name: "page-files", setup(b) {
-  b.onLoad({ filter: /\.scoot$/ }, ({ path }) => ({ contents: compileScoot(readFileSync(path, "utf8"), path.slice(p.root.length + 1).replaceAll("\\", "/")), loader: "tsx", resolveDir: dirname(path) }));
+  b.onLoad({ filter: /\.scoot$/ }, ({ path }) => ({ contents: oneByOne(compileScoot(readFileSync(path, "utf8"), path.slice(p.root.length + 1).replaceAll("\\", "/"))), loader: "tsx", resolveDir: dirname(path) }));
+  b.onLoad({ filter: /[\\/](?:ui|admin|views)[\\/].*\.tsx$/ }, ({ path }) => ({ contents: oneByOne(readFileSync(path, "utf8")), loader: "tsx", resolveDir: dirname(path) }));
 } });
 const scoot: Plugin = { name: "vb-scoot", setup(b) {
   const at = (file: string) => () => ({ path: join(HOME, "runtime", file) });
@@ -65,11 +76,29 @@ const scoot: Plugin = { name: "vb-scoot", setup(b) {
   b.onResolve({ filter: /^vb-scoot\/site$/ }, at("site.tsx"));
 } };
 
+/** Pages without sign-in are never asked for one, so half of the library code stays out of their build. */
+const noSignIn: Plugin = { name: "no-sign-in", setup(b) {
+  b.onResolve({ filter: /^(?:better-auth|@better-auth\/drizzle-adapter)$/ }, () => ({ path: "none", namespace: "no-sign-in" }));
+  b.onLoad({ filter: /.*/, namespace: "no-sign-in" }, () => ({ contents: "export const betterAuth = null, drizzleAdapter = null;" }));
+} };
+
+/** While the preview runs, the bundler remembers what it has read, so a change shows up in a fraction of the time. */
+let warm: Map<string, Promise<BuildContext>> | null = null;
+export function stayWarm(on: boolean): void {
+  for (const c of warm?.values() ?? []) void c.then((x) => x.dispose(), () => undefined);
+  warm = on ? new Map() : null;
+}
+async function bundled(options: BuildOptions): Promise<void> {
+  if (warm === null) { await bundle(options); return; }
+  const key = JSON.stringify([options, options.plugins?.map((x) => x.name)]);
+  if (!warm.has(key)) warm.set(key, context(options));
+  await (await warm.get(key)!).rebuild();
+}
 async function run(p: Project, options: Parameters<typeof bundle>[0]): Promise<void> {
   const nodePaths: string[] = [];
   for (let at = HOME; ; at = dirname(at)) { if (existsSync(join(at, "node_modules"))) nodePaths.push(join(at, "node_modules")); if (dirname(at) === at) break; }
   try {
-    await bundle({ absWorkingDir: p.root, bundle: true, format: "esm", target: "es2023", jsx: "automatic", logLevel: "silent", nodePaths, plugins: [pageFiles(p), scoot], minify: p.config.stage === "production", alias: { "@/views/components/ui": existsSync(p.path("src/views/components/ui")) ? p.path("src/views/components/ui") : join(HOME, "template/ui"), "@": p.path("src") }, ...options, define: { "process.env.NODE_ENV": JSON.stringify(p.config.stage), ...options.define } });
+    await bundled({ absWorkingDir: p.root, bundle: true, format: "esm", target: "es2023", jsx: "automatic", logLevel: "silent", nodePaths, plugins: [pageFiles(p), scoot, ...(p.config.mode === "web" ? [] : [noSignIn])], minify: p.config.stage === "production", alias: { "@/views/components/ui": existsSync(p.path("src/views/components/ui")) ? p.path("src/views/components/ui") : join(HOME, "template/ui"), "@": p.path("src") }, ...options, define: { "process.env.NODE_ENV": JSON.stringify(p.config.stage), ...options.define } });
   } catch (e) {
     const first = (e as BuildFailure).errors?.[0];
     if (first === undefined) throw e;

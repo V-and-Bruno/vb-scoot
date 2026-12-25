@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { BACKGROUNDS, FOOTERS, FORMS, HEADERS, HERO_NAMES, HEROES, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SECTIONS, SECTION_NAMES, SENDS, kindOf } from "../catalog/index.ts";
+import { BACKGROUNDS, CLASHES, DESIGNS, EDGES, EFFECTS, EFFECT_KINDS, MOVES, FOOTERS, FORMS, HEADERS, HERO_NAMES, HEROES, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SECTIONS, SECTION_NAMES, SENDS, designsOf, kindOf } from "../catalog/index.ts";
 import { ScootError, closest } from "./errors.ts";
 import { describe } from "./schema.ts";
 import { FIELD_TYPES } from "./spec.ts";
@@ -26,7 +26,7 @@ const COMMANDS: Record<string, string> = {
   "new <folder> --mode static|web": "make a project", next: "show the question to answer now", "answer '<text>'": "answer it; --file <path> for a long answer",
   "back, forward, go <step>": "move between the questions", where: "all steps, and which are done", "say '<facts>'": "save something the user told you", "correct '<old words>' '<right words>'": "put a wrong fact right, and see where the site still says it",
   "image <file> --alt \"…\"": "add a picture in any format; a folder adds all of them", "image <file> --at home/hero": "add a picture and put it in its place", pictures: "every place that still waits for a picture", "logo <file> [--icon <file>]": "add the logo and make every icon",
-  "set": "every setting, what it is now, and how to change it", "set <name> [value]": "without a value: everything it can be. Also hero:<page> and public:<table>", "secret set|make|list": "keep keys and passwords; values are never shown",
+  "set": "every setting, what it is now, and how to change it", "set <name> [value]": "without a value: everything it can be. Also hero:<page> and public:<table>", "set design": "every section and the design it has now", "set design:home/features [name]": "the designs of one section, or take another one", "secret set|make|list": "keep keys and passwords; values are never shown",
   build: "build the site into dist/", dev: "look at the site on this computer", doctor: "find every problem and its fix; --prompt writes a question for a stronger model", "fix": "do every repair that is safe to do by itself",
   "history, undo <number>": "see saved states and go back to one", "own <file>, reset <file>": "keep your own version of a file, or take the framework's back", "make skeleton <name>": "a grey stand-in shown while something loads",
   "admin <email>": "make the first admin of the real site", deploy: "put the site on Cloudflare", "ride --model <address>": "let a model on this computer answer every question", mcp: "offer all of this to a model as tools", "docs [thing]": "this help",
@@ -58,6 +58,25 @@ What one looks like: vbs set palette`,
   header: listed(HEADERS), footer: listed(FOOTERS), background: listed(BACKGROUNDS), motion: listed(MOTIONS),
   hero: `The top of a page. Change it: vbs set hero:home cinema
 ${HERO_NAMES.map((n) => `- ${n}: ${HEROES[n].says}`).join("\n")}`,
+  design: `One section, many designs. A design is how a section is arranged and how it moves. It never changes the words, so you can swap at any time.
+You need not choose: a new section gets a design that fits its words and its neighbours.
+- vbs set design: every section and the design it has now
+- vbs set design:home/features: what this one can be. What does not fit is marked, with the reason
+- vbs set design:home/features ${designsOf("features")[1]}: change it. vbs undo takes it back
+Easiest: vbs dev, then the scooter at the bottom right, then "Change this section".
+What goes together: vbs docs fit. What each one looks like: vbs docs <section>, such as vbs docs features.
+Sections with more than one: ${Object.keys(DESIGNS).filter((x) => designsOf(x).length > 1).map((x) => `${x} (${designsOf(x).length})`).join(", ")}, hero (${HERO_NAMES.length}).`,
+  fit: `What fits next to what. Every design says how its top and its bottom edge look:
+${listed(EDGES)}
+The bottom of one section meets the top of the next. These do not go together:
+${Object.entries(CLASHES).map(([upper, row]) => `- ${upper}, then ${Object.keys(row).join(" or ")}`).join("\n")}
+Everything else fits, and open fits with all of them.
+Two neighbours also never move in the same way: ${Object.keys(MOVES).filter((x) => x !== "still").join(", ")}. At most two sections of a page move with the scrolling.
+VB Scoot only picks what fits. If you choose something else, it is saved, and vbs doctor says why it clashes and gives the command that solves it.`,
+  effects: `Small touches for the whole site. Each is one setting with one choice, so they never pile up. See them all: vbs set effects
+${EFFECT_KINDS.map((k) => `- ${k} (${EFFECTS[k].says}): ${Object.keys(EFFECTS[k].all).join(", ")}`).join("\n")}
+Change one: vbs set cards lift. Turn one off: vbs set cards none.
+People who ask their device for less movement see the site without them.`,
   accent: "The exact colour of the brand, such as #1f5fd6. It takes the place of the main colour of the palette: vbs set accent #1f5fd6. Colours that glow are made calmer, and links are darkened until they read well.",
   forms: `Ready-made forms, used by the section "message":
 ${listed(FORMS)}
@@ -67,7 +86,7 @@ ${listed(SENDS)}`,
   pictures: "vbs image <folder> adds every picture in a folder. Each file name must say what it shows, such as fresh-bread-on-a-table.jpg.\nvbs pictures shows every place without one. Put one there: vbs image photo.jpg --at home/hero. Or run vbs dev and press \"Add a picture\" on the page.",
   publish: PUBLISH.map(([a, b]) => `${a}${b === "" ? "" : `
    ${b}`}`).join("\n"),
-  settings: "vbs set shows every setting and what it is now. vbs set <name> shows what it can be. vbs set <name> <value> changes it. vbs undo takes it back.",
+  settings: "vbs set shows every setting and what it is now. vbs set <name> shows what it can be. vbs set <name> <value> changes it. vbs undo takes it back. One section only: vbs docs design. Small touches: vbs docs effects.",
   spacing: "Spaces are fixed: 1 to 8 (4 to 32 pixels) inside a section, 16, 24 and 32 (64, 96 and 128 pixels) between sections. Text sizes are text-h1, text-h2, text-h3, text-lead and text-small.",
   images: "vbs image <file> --alt \"what it shows\". Any format but HEIC. Pictures become WebP in several sizes. Files in public/ are copied as they are.",
   logo: "vbs logo <file>. Any picture format. Empty edges are cut off. A wide logo needs a square mark for the small icon: --icon <file>.",
@@ -81,11 +100,14 @@ ${listed(SENDS)}`,
   step: "Go to any question again: vbs where shows the numbers, vbs go <number> opens one. A new answer replaces the old one.",
 };
 
-export const ITEMS: Record<string, string> = { ...TOPICS, ...Object.fromEntries(SECTION_NAMES.map((s) => [s, `Section "${s}": ${kindOf(s).says}.${kindOf(s).web ? " Only in web apps." : ""}${kindOf(s).facts ? " Only with facts from the user." : ""}\n${describe(SECTIONS[s].shape)}`])) };
+export const ITEMS: Record<string, string> = { ...TOPICS, ...Object.fromEntries(SECTION_NAMES.map((s) => [s, `Section "${s}": ${kindOf(s).says}.${kindOf(s).web ? " Only in web apps." : ""}${kindOf(s).facts ? " Only with facts from the user." : ""}\n${describe(SECTIONS[s].shape)}${designsOf(s).length < 2 ? "" : `\nIts designs (vbs docs design):\n${listed(DESIGNS[s]!)}`}`])) };
 export const tokens = (text: string): number => Math.ceil(text.length / 3.6);
 
+/** Other words people use for the same thing. */
+const ALSO: Record<string, string> = { effect: "effects", touches: "effects", "small touches": "effects", titles: "effects", cards: "effects", buttons: "effects", photos: "effects", extras: "effects", clash: "fit", clashes: "fit", neighbours: "fit", edges: "fit", colours: "palette", colors: "palette", fonts: "look" };
 export function help(thing: string): string {
-  const hit = ITEMS[thing.toLowerCase()] ?? ITEMS[thing.toLowerCase().replace(/s$/, "")];
+  const word = ALSO[thing.toLowerCase()] ?? thing.toLowerCase();
+  const hit = ITEMS[word] ?? ITEMS[word.replace(/s$/, "")];
   if (hit !== undefined) return `# ${thing}\n\n${hit}`;
   const near = closest(thing, Object.keys(ITEMS));
   throw new ScootError("docs.none", `There is no help for "${thing}".`, `${near === null ? "" : `Did you mean "${near}"? `}There is help for: ${Object.keys(ITEMS).join(", ")}.`);

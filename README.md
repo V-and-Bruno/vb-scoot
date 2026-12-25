@@ -68,15 +68,25 @@ Every mistake a 4B model made in our test runs became a rule or a simpler questi
 
 ## What you get
 
-- **A website that looks designed:** 36 page tops, 26 kinds of sections, 64 colour palettes, 8 font styles, 10 moving backgrounds, 6 headers with a phone menu, 5 footers. The words stay readable on every palette, and a test checks that.
+- **A website that looks designed:** 36 page tops, {{KINDS}} kinds of sections, 64 colour palettes, 8 font styles, 10 moving backgrounds, 6 headers with a phone menu, 5 footers. The words stay readable on every palette, and a test checks that.
+- **Many designs for the same words:** {{DESIGNS}} of them. Cards can stand side by side, pile up while you scroll, or become a row to swipe. Your words never change, so you can swap a design at any time.
+- **Small touches:** {{EFFECTS}} effects for titles, cards, buttons and pictures. Each is one choice for the whole site, so it never gets too much. People who ask their device for less movement get a still site.
 - **Ready-made forms:** ten of them, from one field to six. Messages go to your email, to WhatsApp, to Web3Forms, to a form service you already use, or into your own database in a web app.
-- **A preview you can click:** press the scooter in the corner to try other colours and page tops, see the name of each section, name a click for your visitor reports, or add a picture right where one is missing.
+- **A preview you can click:** press the scooter in the corner to try other colours, give a section another design, see the name of each section, name a click for your visitor reports, or add a picture right where one is missing.
 - **A web app, if you need one:** sign-in, records that belong to each other, forms, and up to three levels of access.
 - **A panel for your team** at `/admin`: records, people, a page editor with a live preview, redirects and maintenance mode. No code.
 - **Search engines:** titles, link previews, a sitemap and structured data, made at every build.
 - **Pictures** made small by themselves, and a logo turned into every icon size. No photo yet? Artwork in your colours is drawn in its place, and you are told where a photo belongs.
 - **A way back:** every answer is saved. `vbs undo` goes back, and typing it again returns.
 - **Its own manual:** `docs/APP.md` explains your site in plain words, and is rewritten at every build.
+
+## Sections that fit together
+
+Two good sections can still look wrong next to each other. So every design says what its top and bottom edge look like, and one small table decides what may touch.
+
+<p align="center"><img src="docs/media/fit.svg" alt="The bottom edge of one section meets the top edge of the next. A small table says which edges fit. VB Scoot only chooses what fits, and vbs doctor explains a clash and gives the command that solves it." width="860"></p>
+
+You don't have to think about it: VB Scoot only picks what fits. If you pick something that clashes, it is saved all the same, and `vbs doctor` says why and how to solve it. The whole idea, and how to add a design of your own: [docs/designs.md](docs/designs.md).
 
 ## Page files
 
@@ -92,6 +102,8 @@ vbs set palette sage          other colours
 vbs set hero:home collage     another top for the home page
 vbs correct "10 to 4" "9 to 5"  put a wrong fact right, and see where the site still says it
 vbs set forms email           where forms are sent
+vbs set design                the design of every section, and how to change it
+vbs set cards lift            what cards do under the mouse
 vbs pictures                  where a photo is missing
 vbs image photo.jpg --at home/hero
 ```
@@ -106,7 +118,7 @@ vbs doctor --prompt   writes a question you can paste into a stronger model
 
 ## For models
 
-`vbs mcp` offers seven tools to any program that speaks MCP: the next question, an answer, moving back and forth, facts from the user, help, pictures, and a check. A context of 8,000 tokens is enough.
+`vbs mcp` offers eight tools to any program that speaks MCP: the next question, an answer, moving back and forth, facts from the user, how things look, help, pictures, and a check. A context of 8,000 tokens is enough.
 
 Help comes in small pieces: `vbs docs hero` explains one thing, `vbs docs --part 1` gives the manual in parts, and `vbs docs --all` gives everything, after a warning about its size.
 
@@ -130,7 +142,7 @@ It is not made for bookings, shops or payments. It is at its best with company s
 Not there yet:
 
 - one component library (shadcn/ui) and one database (Cloudflare D1)
-- your own kinds of sections, beyond the 26
+- your own kinds of sections, beyond the {{KINDS}}
 - a real deploy has not been tested from every system; the output does run in Cloudflare's local runtime
 
 ## Batteries included, and thank you
