@@ -92,6 +92,8 @@ You don't have to think about it: VB Scoot only picks what fits. If you pick som
 
 <img src="docs/media/file.svg" alt="" width="56" align="left"> Pages are `.scoot` files: imports and values between two `---` lines, then HTML with `{values}` in it. VB Scoot writes them for you. Open one if you are curious; you never have to.
 
+**Not locked into the 42 built-in sections:** for a one-off part of your own, you can write a small `.scoot` section by hand. See [Adding your own section (escape hatch)](docs/designs.md#adding-your-own-section-escape-hatch).
+
 <br clear="left">
 
 ## Change anything later
@@ -142,7 +144,7 @@ It is not made for bookings, shops or payments. It is at its best with company s
 Not there yet:
 
 - one component library (shadcn/ui) and one database (Cloudflare D1)
-- your own kinds of sections, beyond the 42
+- your own kinds of sections as built-in, guide-managed choices, beyond the 42 (a hand-written [escape hatch](docs/designs.md#adding-your-own-section-escape-hatch) is there)
 - a real deploy has not been tested from every system; the output does run in Cloudflare's local runtime
 
 ## Batteries included, and thank you

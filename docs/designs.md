@@ -132,3 +132,34 @@ For people who work on VB Scoot itself. As an example: `lines`, a quiet list for
 5. **Test it:** `node --test test/designs.test.ts` checks the file, the line and the build.
 
 If you change the rules in `catalog/designs/fit.ts`, run `node scripts/fit.ts`. It draws the picture and the table on this page again. A test fails when you forget.
+
+## Adding your own section (escape hatch)
+
+The 42 built-in sections are not a lock. If you need one small part that is only yours, write it as a `.scoot` file. You need a little HTML and JavaScript; the questions, the panel and the design menu will not manage it.
+
+1. **Write your section** in `src/views/sections/note.scoot`:
+
+   ```
+   ---
+   const { title, text } = props;
+   ---
+   <section id="note" data-section="note" class="wrap py-16">
+     <h2 class="text-h2">{title}</h2><p class="mt-2 text-muted-foreground">{text}</p>
+   </section>
+   ```
+
+   It gets the same words as every other section: `props` carries `id`, `title`, `text`, `top` and `turn`.
+
+2. **Keep your own copy of the page** that will show it: `vbs own src/views/pages/home.scoot`. From then on VB Scoot leaves that page file alone.
+
+3. **Import it and add it** to `src/views/pages/home.scoot`, inside the layout beside the built-in sections:
+
+   ```
+   import Note from "@/views/sections/note.scoot";
+   ...
+   <Note title="Good to know" text="We are closed on Fridays." />
+   ```
+
+4. **Look at it:** `vbs dev`, or make the site with `vbs build`.
+
+To change its words or look, edit the `.scoot` file. To go back to a page VB Scoot writes again, run `vbs reset src/views/pages/home.scoot`.
