@@ -31,7 +31,7 @@ export function library(dir: string, auth: 1 | 2 = 1): { p: Project; g: Guide } 
   const p = new Project(dir);
   return { p, g: new Guide(p) };
 }
-function make(dir: string, auth: 1 | 2): void {
+export function make(dir: string, auth: 1 | 2): void {
   const p = newProject(dir, "blank", false);
   const g = new Guide(p);
   must(g, NOTES); must(g, "2");

@@ -32,10 +32,17 @@ export function webFiles(p: Project): void {
   if (!p.has("src/middleware/custom.ts")) p.write("src/middleware/custom.ts", CUSTOM_MIDDLEWARE);
   if (!secretNames(p).includes("BETTER_AUTH_SECRET")) makeSecret(p, "BETTER_AUTH_SECRET");
 }
+/** "npm create vb-scoot" installs VB Scoot in the new folder first, and then calls this. @returns where that VB Scoot came from, or null for any other folder */
+function prepared(root: string): string | null {
+  if (!existsSync(join(root, "package.json")) || readdirSync(root).some((f) => !["package.json", "package-lock.json", "node_modules"].includes(f))) return null;
+  const made = new Project(root).json<{ createdBy?: string; devDependencies?: Record<string, string> }>("package.json", {});
+  return made.createdBy === "create-vb-scoot" ? (made.devDependencies?.["vb-scoot"] ?? null) : null;
+}
 /** Make a new project. @throws ScootError when the folder is in use */
 export function newProject(folder: string, mode: Config["mode"], git = true): Project {
   const root = resolve(folder);
-  if (existsSync(root) && readdirSync(root).some((f) => f !== ".git")) throw new ScootError("new.used", `The folder "${basename(root)}" already has files in it.`, "Choose another name.", { run: "vbs new my-other-site" });
+  const from = prepared(root);
+  if (from === null && existsSync(root) && readdirSync(root).some((f) => f !== ".git")) throw new ScootError("new.used", `The folder "${basename(root)}" already has files in it.`, "Choose another name.", { run: "vbs new my-other-site" });
   mkdirSync(root, { recursive: true });
   const p = new Project(root);
   const web = mode === "web";
@@ -43,7 +50,7 @@ export function newProject(folder: string, mode: Config["mode"], git = true): Pr
   p.write(".gitignore", IGNORE);
   p.write(".gitattributes", "* text=auto eol=lf\n*.scoot linguist-language=HTML\n");
   p.save(".vscode/settings.json", { "files.associations": { "*.scoot": "html" } });
-  p.save("package.json", { name: basename(root).toLowerCase().replace(/[^a-z0-9-]+/g, "-") || "site", private: true, type: "module", scripts: { dev: "vbs dev", build: "vbs build", doctor: "vbs doctor" }, devDependencies: { "vb-scoot": "github:V-and-Bruno/vb-scoot" } });
+  p.save("package.json", { name: basename(root).toLowerCase().replace(/[^a-z0-9-]+/g, "-") || "site", private: true, type: "module", scripts: { dev: "vbs dev", build: "vbs build", doctor: "vbs doctor" }, devDependencies: { "vb-scoot": from ?? `^${VERSION}` } });
   p.save("tsconfig.json", TSCONFIG);
   cpSync(join(HOME, "template/views"), join(root, "src/views"), { recursive: true });
   cpSync(join(HOME, "template/ui"), join(root, "src/views/components/ui"), { recursive: true });

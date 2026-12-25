@@ -1,0 +1,22 @@
+{
+  "name": "create-vb-scoot",
+  "version": "0.3.0",
+  "description": "Start a VB Scoot website: npm create vb-scoot",
+  "license": "Apache-2.0",
+  "author": "V and Bruno LLC (https://vandbruno.net/)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/V-and-Bruno/vb-scoot.git",
+    "directory": "create"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "create-vb-scoot": "index.js"
+  },
+  "files": [
+    "index.js"
+  ]
+}

@@ -13,10 +13,10 @@ Built for Cloudflare. Your words stay on your machine.</p>
 You need [Node.js](https://nodejs.org) 22.18 or newer, and [Git](https://git-scm.com).
 
 ```
-npx --yes github:V-and-Bruno/vb-scoot new my-site
+npm create vb-scoot my-site
 ```
 
-It gets everything ready by itself, which takes about three minutes the first time. Then:
+It gets everything ready by itself, which takes a minute or two the first time. Then:
 
 ```
 cd my-site
@@ -33,7 +33,25 @@ That is any model server on this computer that speaks the OpenAI format, such as
 
 > **Prefer clicking to typing?** Use [VB Harness](https://github.com/V-and-Bruno/vb-harness-for-agentic-building), our free app for local models. We recommend it for VB Scoot.
 
-## Why it works with small models
+## Why a framework
+
+When a small model builds something bad, the usual advice is to give it more help: a skill, or a better harness. We tried a lot of both. We even [built a harness](https://github.com/V-and-Bruno/vb-harness-for-agentic-building).
+
+They do help. But the model still writes the code, so every run is still a roll of the dice. A big model has good dice. A small one doesn't.
+
+| You add | What it does | What is still up to the model |
+|---|---|---|
+| **A skill** | tells the model how to do it well | whether it follows the advice, and all of the code |
+| **A harness** | checks the work and asks again | all of the code, on every try |
+| **A framework** | makes the hard decisions beforehand | a short answer to a small question |
+
+So VB Scoot takes the dice away. The model picks a number or writes a sentence. The framework checks it, then writes the code, and **the same answers always give the same code**. The words can still differ from run to run. The site around them holds.
+
+That is why a 4B model on a laptop is enough. An answer either fits and you move on, or it is refused and nothing changes.
+
+**Scoot forward or Scoot away.**
+
+## How the box works
 
 Small models write broken code, forget what you said, and make things up. So here they never write code.
 
@@ -111,7 +129,6 @@ Not there yet:
 
 - one component library (shadcn/ui) and one database (Cloudflare D1)
 - your own kinds of sections, beyond the 26
-- a package on npm; for now it installs from GitHub
 - a real deploy has not been tested from every system; the output does run in Cloudflare's local runtime
 
 ## Batteries included, and thank you

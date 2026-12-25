@@ -2,6 +2,10 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.3.0
+
+- A starter for npm: `npm create vb-scoot my-site`. It downloads VB Scoot once in place of twice.
+
 ## 0.2.0
 
 - Page files now end in `.scoot`. `.vbh` sounded like VB Harness, which is another program. A project made before this needs its `.vbh` files, and the imports that name them, renamed.
