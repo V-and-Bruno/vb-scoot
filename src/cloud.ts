@@ -14,7 +14,9 @@ export type Cloud = (args: readonly string[], ask?: Ask) => Promise<Reply>;
 
 /** The only words with spaces that may be passed on. They never change. */
 export const COUNT_PEOPLE = "SELECT count(*) AS n FROM user";
-const FIXED = new Set([COUNT_PEOPLE]);
+/** The changes admins made to the tables of the live site, oldest first. */
+export const PANEL_CHANGES = "SELECT number, name FROM vbs_changes ORDER BY number";
+const FIXED = new Set([COUNT_PEOPLE, PANEL_CHANGES]);
 const windows = process.platform === "win32";
 const running = new Set<ChildProcess>();
 function end(child: ChildProcess): void {

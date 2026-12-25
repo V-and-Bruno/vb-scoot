@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { test } from "node:test";
 import { verifyPassword } from "../runtime/password.ts";
-import { clean, cloud, COUNT_PEOPLE, DASH, trouble, type Ask, type Cloud, type Reply } from "../src/cloud.ts";
+import { clean, cloud, COUNT_PEOPLE, DASH, PANEL_CHANGES, trouble, type Ask, type Cloud, type Reply } from "../src/cloud.ts";
 import { deployHere, deployJson } from "../src/deploy.ts";
 import { dev } from "../src/dev.ts";
 import { doctor } from "../src/doctor.ts";
@@ -357,6 +357,7 @@ test("publish: web app full flow (D1, migrations, worker deploy, secrets via std
     }
     if (args[0] === "d1" && args[1] === "execute") {
       if (args.includes(COUNT_PEOPLE)) return ok(JSON.stringify([{ results: [{ n: adminCount }] }]));
+      if (args.includes(PANEL_CHANGES)) return ok(JSON.stringify([{ results: [] }]));
       const fileIdx = args.indexOf("--file");
       assert.ok(fileIdx >= 0);
       capturedSql = p.text(args[fileIdx + 1]!);
@@ -425,6 +426,62 @@ test("publish: web app full flow (D1, migrations, worker deploy, secrets via std
   assert.equal(await verifyPassword(hashMatch[1]!, secretPass), true);
   assert.match(ownSql, /'admin', 0\b/);
   assert.match(tempSql, /'admin', 1\b/);
+});
+
+test("publish: TABLES hook stops a web deploy when the live database has panel changes the project lacks", async (t) => {
+  const { p } = library(place(t));
+  const calls: string[][] = [];
+  let rows: { number: number; name: string }[] = [{ number: 7, name: "0012_panel_7_a1b2c3.sql" }];
+  let queryError: string | null = null;
+  const fake: Cloud = async (args) => {
+    calls.push([...args]);
+    if (args[0] === "whoami") return ok(JSON.stringify({ loggedIn: true, accounts: [{ id: ACCT_A, name: "Library" }] }));
+    if (args[0] === "d1" && args[1] === "execute") {
+      assert.ok(args.includes(PANEL_CHANGES), `unexpected d1 execute: ${args.join(" ")}`);
+      if (queryError !== null) return fail(queryError);
+      return ok(JSON.stringify([{ results: rows }]));
+    }
+    return fail(`Unexpected: ${args.join(" ")}`);
+  };
+  p.save("context/cloudflare.json", { name: "blue-shelf", started: true, database: DB_UUID, address: "https://blue-shelf.library.workers.dev", at: "2026-01-01T00:00:00Z" });
+
+  // One missing panel change -> repair hurdle asking for `vbs pull`; nothing was built or sent.
+  let events = await collect(p, { yes: true }, fake);
+  const repairEv = events.at(-1);
+  assert.equal(repairEv?.step, "repair");
+  const hurdles = (repairEv as Extract<Event, { step: "repair" }>).hurdles;
+  assert.equal(hurdles.length, 1);
+  assert.equal(hurdles[0]!.do, "ask");
+  assert.equal(hurdles[0]!.ask, "vbs pull");
+  assert.match(hurdles[0]!.says, /changed in the panel once/);
+  assert.match(hurdles[0]!.way, /vbs pull/);
+  assert.ok(!p.has(SENT), "nothing was built");
+  assert.ok(!p.has("dist"), "no dist was made");
+  assert.ok(calls.every((c) => c[0] !== "deploy" && c[0] !== "secret" && !(c[0] === "d1" && c[1] === "migrations")), "nothing was sent");
+
+  // Two missing changes are counted in the hurdle.
+  rows = [{ number: 7, name: "0012_panel_7_a1b2c3.sql" }, { number: 8, name: "0013_panel_8_d4e5f6.sql" }];
+  events = await collect(p, { yes: true }, fake);
+  assert.match((events.at(-1) as Extract<Event, { step: "repair" }>).hurdles[0]!.says, /changed in the panel 2 times/);
+
+  // A single pending change was brought in -> the hook lets the deploy go on to the yes question.
+  p.write("src/db/migrations/0012_panel_7_a1b2c3.sql", "-- Made in the panel, change 7.\n");
+  rows = [{ number: 7, name: "0012_panel_7_a1b2c3.sql" }];
+  events = await collect(p, {}, fake);
+  assert.equal(events.at(-1)?.step, "yes");
+
+  // A database without the changes table (an older site) is not blocked.
+  p.remove("src/db/migrations/0012_panel_7_a1b2c3.sql");
+  queryError = "no such table: vbs_changes";
+  events = await collect(p, {}, fake);
+  assert.equal(events.at(-1)?.step, "yes");
+
+  // Other database errors are not mistaken for an old site: they stop as a problem.
+  queryError = "Quota exceeded [code: 10037]";
+  events = await collect(p, {}, fake);
+  const problemEv = events.at(-1);
+  assert.equal(problemEv?.step, "problem");
+  assert.equal((problemEv as Extract<Event, { step: "problem" }>).code, "limit");
 });
 
 test("deploy: deployHere (terminal) and deployJson (programmatic --confirm handshake)", async (t) => {
@@ -522,6 +579,7 @@ test("deploy: deployHere (terminal) and deployJson (programmatic --confirm hands
     if (args[0] === "whoami") return ok(JSON.stringify({ loggedIn: true, accounts: [{ id: ACCT_A, name: "Web" }] }));
     if (args[0] === "d1" && args[1] === "execute") {
       if (args.includes(COUNT_PEOPLE)) return ok(JSON.stringify([{ results: [{ n: 0 }] }]));
+      if (args.includes(PANEL_CHANGES)) return fail("no such table: vbs_changes");
       sqlSeen = webP.text(args[args.indexOf("--file") + 1]!);
       return ok("Executed");
     }

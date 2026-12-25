@@ -4,12 +4,14 @@
 import { randomUUID } from "node:crypto";
 import { cpSync } from "node:fs";
 import { buildSite, COMPATIBLE, suggestedName } from "./build.ts";
-import { clean, COUNT_PEOPLE, trouble, type Ask, type Button, type Cloud, type Reply, type Trouble } from "./cloud.ts";
+import { clean, COUNT_PEOPLE, PANEL_CHANGES, trouble, type Ask, type Button, type Cloud, type Reply, type Trouble } from "./cloud.ts";
 import { doctor } from "./doctor.ts";
 import { ScootError, tell, type Problem } from "./errors.ts";
 import { History } from "./history.ts";
 import { Project } from "./project.ts";
+import { missing } from "./pull.ts";
 import { canFix, fix } from "./repair.ts";
+import { isObject } from "./schema.ts";
 import { readSecrets } from "./secrets.ts";
 import { hashPassword } from "../runtime/password.ts";
 
@@ -177,6 +179,20 @@ async function* run(project: Project, answers: Answers, { cloud, signal, alone =
   if (wrong.length > 0) throw new Stuck({ step: "repair", hurdles: wrong });
   // TABLES: here `vbs deploy` looks whether the database of the real site has changes that this project lacks, and stops with
   // one hurdle that says so and what to press. Nothing was built or sent up to this point.
+  if (web && record(p).database !== undefined) {
+    const r = await ask(["d1", "execute", "DB", "--remote", "--json", "--command", PANEL_CHANGES]);
+    let rows: { [key: string]: unknown }[] | null = null;
+    if (r.ok) {
+      const all = json(r.out), first = Array.isArray(all) ? all[0] : null;
+      if (isObject(first) && Array.isArray(first["results"])) rows = first["results"].filter(isObject);
+      else stuck({ code: "unknown", says: "Cloudflare's tool gave an answer that cannot be read.", button: { text: "Try again", do: "again" } });
+    } else if (!/no such table/i.test(`${r.out}\n${r.err}`)) stuck(r);
+    const names = rows === null ? [] : missing(p, () => rows!);
+    if (names.length > 0) {
+      const times = names.length === 1 ? "once" : `${names.length} times`;
+      throw new Stuck({ step: "repair", hurdles: [{ says: `The tables of the live site were changed in the panel ${times}, and this project does not know it yet.`, way: "Bring that in first: run `vbs pull` in your terminal, then put the site online again (or press Check again).", do: "ask", ask: "vbs pull" }] });
+    }
+  }
 
   // 3. Its name.
   const before = record(p), first = online(p) === null;

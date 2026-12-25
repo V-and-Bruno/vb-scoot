@@ -4,6 +4,7 @@
 import { existsSync, renameSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { generate } from "./build.ts";
+import { PANEL_CHANGES } from "./cloud.ts";
 import { ScootError } from "./errors.ts";
 import type { Project } from "./project.ts";
 import { isObject } from "./schema.ts";
@@ -22,7 +23,7 @@ const strange = (what: string): never => { throw new ScootError("pull.strange", 
 /** The changes of the panel that this project does not have yet, oldest first. */
 export function missing(p: Project, ask: AskDb): string[] {
   const mine = new Set(filesOf(p));
-  return (ask("SELECT number, name FROM vbs_changes ORDER BY number") ?? []).map((r) => String(r["name"])).filter((name) => { if (!FILE.test(name)) strange(`a change called ${JSON.stringify(name.slice(0, 60))}`); return !mine.has(name); });
+  return (ask(PANEL_CHANGES) ?? []).map((r) => String(r["name"])).filter((name) => { if (!FILE.test(name)) strange(`a change called ${JSON.stringify(name.slice(0, 60))}`); return !mine.has(name); });
 }
 
 /** What came from outside is checked before it becomes files with code in them. */
