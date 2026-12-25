@@ -12,19 +12,23 @@ const SYSTEM = "You help build a website by answering one question at a time. An
 interface Message { role: "system" | "user" | "assistant"; content: string }
 export interface Ride { base: string; model: string | null; maxTokens: number }
 
-async function ask(ride: Ride, messages: Message[], schema: Json | null, heat: number, waited = 0, dropped = 0): Promise<string> {
+async function ask(ride: Ride, messages: Message[], schema: Json | null, heat: number, waited = 0, dropped = 0, thinking = true): Promise<string> {
   let answer: Response;
   try {
-    answer = await fetch(`${ride.base}/chat/completions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(ride.model === null ? {} : { model: ride.model }), messages, temperature: heat, ...(schema === null ? {} : { response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema } } }), max_tokens: ride.maxTokens, stream: false, chat_template_kwargs: { enable_thinking: false } }), signal: AbortSignal.timeout(600_000) });
+    answer = await fetch(`${ride.base}/chat/completions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...(ride.model === null ? {} : { model: ride.model }), messages, temperature: heat, ...(schema === null ? {} : { response_format: { type: "json_schema", json_schema: { name: "answer", strict: true, schema } } }), max_tokens: ride.maxTokens, stream: false, ...(thinking ? { chat_template_kwargs: { enable_thinking: false } } : {}) }), signal: AbortSignal.timeout(600_000) });
   } catch (e) {
     // A single dropped connection is no reason to give up a long ride.
-    if (dropped < 4) { await new Promise((done) => setTimeout(done, 2000)); return ask(ride, messages, schema, heat, waited, dropped + 1); }
+    if (dropped < 4) { await new Promise((done) => setTimeout(done, 2000)); return ask(ride, messages, schema, heat, waited, dropped + 1, thinking); }
     throw new ScootError("ride.model", "The model does not answer.", "Start it first, then try again.", { where: ride.base, why: (e as Error).message });
   }
   // A model that is still loading says 503. Wait for it, at most five minutes.
-  if (answer.status === 503 && waited < 300) { await new Promise((done) => setTimeout(done, 3000)); return ask(ride, messages, schema, heat, waited + 3); }
-  // Some model servers cannot enforce a shape. Then the checks alone have to do.
-  if (answer.status === 400 && schema !== null) return ask(ride, messages, null, heat, waited);
+  if (answer.status === 503 && waited < 300) { await new Promise((done) => setTimeout(done, 3000)); return ask(ride, messages, schema, heat, waited + 3, dropped, thinking); }
+  if (answer.status === 400) {
+    // Some model servers cannot enforce a shape. Then the checks alone have to do.
+    if (schema !== null) return ask(ride, messages, null, heat, waited, dropped, thinking);
+    // Some reject unknown keys such as chat_template_kwargs.
+    if (thinking) return ask(ride, messages, schema, heat, waited, dropped, false);
+  }
   if (!answer.ok) throw new ScootError("ride.model", `The model answered with an error (${answer.status}).`, "Look at the window of the model.", { where: ride.base, why: (await answer.text()).slice(0, 200) });
   const body = (await answer.json()) as { choices?: { message?: { content?: unknown } }[] };
   const text = body.choices?.[0]?.message?.content;
