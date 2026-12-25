@@ -7,7 +7,7 @@ import { Resvg } from "@resvg/resvg-js";
 const root = new URL("../", import.meta.url);
 const pictures = [
   ["docs/media/logo.svg", "docs/media/logo.png", 1200],
-  // A drawing of its own for 32 pixels and below: VB on two wheels, on the pixel grid at 16.
+  // A drawing of its own for small sizes: the scooter alone, without the word and the wind.
   ["docs/media/favicon.svg", "docs/media/favicon-16.png", 16],
   ["docs/media/favicon.svg", "docs/media/favicon-32.png", 32],
   ["brand/icon.svg", "brand/icon-180.png", 180],

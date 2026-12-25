@@ -1,10 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright 2026 V and Bruno LLC -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VB Scoot">
-  <title>VB Scoot</title>
-  <defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="60" y2="14"><stop stop-color="#62d6ff"/><stop offset=".5" stop-color="#a58bff"/><stop offset="1" stop-color="#ff8ac4"/></linearGradient></defs>
-  <rect width="64" height="64" rx="12" fill="#14161a"/>
-  <path d="M4 4H12L18 26L24 4H32L22.5 40H13.5ZM36 4H56L60 8V18L56 22L60 26V36L56 40H36ZM44 12V20H52V12ZM44 24V32H52V24Z" fill="#fff" fill-rule="evenodd"/>
-  <path d="M3 51L13 48V56L3 53Z" fill="url(#b)"/>
-  <circle cx="24" cy="52" r="8" fill="url(#b)"/><circle cx="52" cy="52" r="8" fill="url(#b)"/><circle cx="24" cy="52" r="2.6" fill="#14161a"/><circle cx="52" cy="52" r="2.6" fill="#14161a"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -19 150 150" role="img" aria-label="VB Scoot">
+<title>VB Scoot</title>
+<defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="-25" y1="20" x2="130" y2="75"><stop stop-color="#62d6ff"/><stop offset=".5" stop-color="#a58bff"/><stop offset="1" stop-color="#ff8ac4"/></linearGradient><mask id="w">
+<path fill="#fff" d="M-60 -60H200V240H-60Z"/>
+<circle cx="24" cy="87.5" r="21"/>
+<circle cx="108" cy="87.5" r="21"/></mask></defs>
+<rect x="-6" y="-19" width="150" height="150" rx="35.4" fill="#14161a"/>
+<path fill="url(#b)" d="M10 25.5C9 19 12 15.5 18 16C28 17 36 17 45 16.2C54 15.5 60 18 62 25.5Z"/>
+<path fill="url(#b)" d="M63.5 8.500H88C94.500 8.500 99 12 99 17C99 22 95 25.500 89 25.500H79.300L77 17.500H63.500A4.500 4.500 0 0 1 63.500 8.500Z"/>
+<path fill="url(#b)" mask="url(#w)" d="M77 16H86.300L98.500 60.500A28.500 28.500 0 0 1 135.300 79.500L128.200 81.700A21 21 0 0 0 100 68L94 83H36V72H78C85 72 88.500 68 86.800 61Z"/>
+<path fill="url(#b)" fill-rule="evenodd" d="M7.5 87.5a16.5 16.5 0 1 0 33 0a16.5 16.5 0 1 0 -33 0ZM18.5 87.5a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z"/>
+<path fill="url(#b)" fill-rule="evenodd" d="M91.5 87.5a16.5 16.5 0 1 0 33 0a16.5 16.5 0 1 0 -33 0ZM102.5 87.5a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0Z"/>
+<path d="M3 30L13.9 30L22.7 53.1L31.6 30L42.5 30L28.2 67.4L17.3 67.4ZM46.3 30L71.5 30L73.5 33.4L69 45.3L64.3 48.7L66.4 52L61.8 64L57.2 67.4L32 67.4ZM53.8 38.8L51.7 44.3L60.1 44.3L62.2 38.8ZM48.4 53.1L46.3 58.6L54.7 58.6L56.8 53.1Z" fill="#fff" fill-rule="evenodd"/>
 </svg>

@@ -4,6 +4,7 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 
 ## 0.4.0
 
+- A redrawn scooter in the logo, and SCOOT under it in the icon.
 - Pages that are not open to someone, and pages that break, now say so in plain words with a way back. They used to show raw data.
 - Sections have designs: the same words in another arrangement. VB Scoot chooses one that fits, `vbs set design:home/features stack` changes it.
 - Neighbours are checked: designs that clash are never chosen by themselves, and `vbs doctor` explains a clash and gives the command that solves it.

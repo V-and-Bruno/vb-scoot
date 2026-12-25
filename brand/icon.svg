@@ -1,13 +1,18 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Copyright 2026 V and Bruno LLC -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-36.5 -32 176.5 176.5" role="img" aria-label="VB Scoot">
-  <title>VB Scoot</title>
-  <defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="-25" y1="0" x2="128.5" y2="38.4"><stop stop-color="#62d6ff"/><stop offset=".5" stop-color="#a58bff"/><stop offset="1" stop-color="#ff8ac4"/></linearGradient></defs>
-  <rect x="-36.5" y="-32" width="176.5" height="176.5" rx="38.8" fill="#14161a"/>
-  <path d="M-14 33.1L-2 30L1.6 39.5L-14 36.4ZM-25 46.6L3.2 43.5L6.8 53L-25 49.9ZM-9 60.1L8.3 57L11.9 66.5L-9 63.4Z" fill="url(#b)"/>
-  <path d="M76 18L81 30L66 69H38V83H88L124 80L128.5 77C123 65 112 59 100 59L86 18Z" fill="url(#b)"/>
-  <path d="M61 8.5H85C92 8.5 96 12.5 96 17.5C96 22.5 92 26 87 26H77L75 18.5H61C54 18.5 54 8.5 61 8.5ZM20 17H51C56 17 60 20 61 26H12C14 20 16 17 20 17Z" fill="url(#b)"/>
-  <circle cx="24" cy="87.5" r="20.5" fill="#14161a"/><circle cx="24" cy="87.5" r="16.5" fill="url(#b)"/><circle cx="24" cy="87.5" r="4.8" fill="#14161a"/>
-  <circle cx="108" cy="87.5" r="20.5" fill="#14161a"/><circle cx="108" cy="87.5" r="16.5" fill="url(#b)"/><circle cx="108" cy="87.5" r="4.8" fill="#14161a"/>
-  <path d="M3 30L13.9 30L22.7 53.1L31.6 30L42.5 30L28.2 67.4L17.3 67.4ZM46.3 30L71.5 30L73.5 33.4L69 45.3L64.3 48.7L66.4 52L61.8 64L57.2 67.4L32 67.4ZM53.8 38.8L51.7 44.3L60.1 44.3L62.2 38.8ZM48.4 53.1L46.3 58.6L54.7 58.6L56.8 53.1Z" fill="#fff" fill-rule="evenodd"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-45.5 -23.5 199 199" role="img" aria-label="VB Scoot">
+<title>VB Scoot</title>
+<defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="-25" y1="20" x2="130" y2="75"><stop stop-color="#62d6ff"/><stop offset=".5" stop-color="#a58bff"/><stop offset="1" stop-color="#ff8ac4"/></linearGradient><mask id="w">
+<path fill="#fff" d="M-60 -60H200V240H-60Z"/>
+<circle cx="24" cy="87.5" r="21"/>
+<circle cx="108" cy="87.5" r="21"/></mask></defs>
+<rect x="-45.5" y="-23.5" width="199" height="199" rx="47.0" fill="#14161a"/>
+<path fill="url(#b)" d="M-1.6 30.5L1.4 38.5L-13.1 36.1V33.5ZM3.8 44.7L6.9 52.7L-15.7 50.300000000000004V47.7ZM9.2 58.9L12.3 66.9L-2.2 64.5V61.9Z"/>
+<path fill="url(#b)" d="M10 25.5C9 19 12 15.5 18 16C28 17 36 17 45 16.2C54 15.5 60 18 62 25.5Z"/>
+<path fill="url(#b)" d="M63.5 8.500H88C94.500 8.500 99 12 99 17C99 22 95 25.500 89 25.500H79.300L77 17.500H63.500A4.500 4.500 0 0 1 63.500 8.500Z"/>
+<path fill="url(#b)" mask="url(#w)" d="M77 16H86.300L98.500 60.500A28.500 28.500 0 0 1 135.300 79.500L128.200 81.700A21 21 0 0 0 100 68L94 83H36V72H78C85 72 88.500 68 86.800 61Z"/>
+<path fill="url(#b)" fill-rule="evenodd" d="M7.5 87.5a16.5 16.5 0 1 0 33 0a16.5 16.5 0 1 0 -33 0ZM17.7 87.5a6.3 6.3 0 1 0 12.6 0a6.3 6.3 0 1 0 -12.6 0Z"/>
+<path fill="url(#b)" fill-rule="evenodd" d="M91.5 87.5a16.5 16.5 0 1 0 33 0a16.5 16.5 0 1 0 -33 0ZM101.7 87.5a6.3 6.3 0 1 0 12.6 0a6.3 6.3 0 1 0 -12.6 0Z"/>
+<path d="M3 30L13.9 30L22.7 53.1L31.6 30L42.5 30L28.2 67.4L17.3 67.4ZM46.3 30L71.5 30L73.5 33.4L69 45.3L64.3 48.7L66.4 52L61.8 64L57.2 67.4L32 67.4ZM53.8 38.8L51.7 44.3L60.1 44.3L62.2 38.8ZM48.4 53.1L46.3 58.6L54.7 58.6L56.8 53.1Z" fill="#fff" fill-rule="evenodd"/>
+<path transform="translate(-102.71 99.29) scale(0.6349)" d="M157.7 27.9L190.1 27.9L185.8 39.3L163.1 39.3L160.4 46.3L178.7 46.3L181.4 50.6L173.4 71.7L167.4 76L135 76L139.3 64.7L162 64.7L164.7 57.6L146.3 57.6L143.6 53.3L151.7 32.3ZM198.7 27.9L230 27.9L225.7 39.3L204.1 39.3L194.4 64.7L216 64.7L211.7 76L180.4 76L177.7 71.7L192.7 32.3ZM238.7 27.9L271.1 27.9L273.7 32.3L258.7 71.7L252.7 76L220.3 76L217.7 71.7L232.7 32.3ZM243.5 39.3L233.8 64.7L247.9 64.7L257.6 39.3ZM284 27.9L316.4 27.9L319.1 32.3L304.1 71.7L298.1 76L265.7 76L263 71.7L278 32.3ZM288.9 39.3L279.2 64.7L293.2 64.7L302.9 39.3ZM325.1 27.9L361.8 27.9L357.5 39.3L346.1 39.3L332.1 76L318.1 76L332.1 39.3L320.8 39.3Z" fill="#fff" fill-rule="evenodd"/>
 </svg>
