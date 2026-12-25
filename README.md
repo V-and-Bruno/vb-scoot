@@ -68,9 +68,9 @@ Every mistake a 4B model made in our test runs became a rule or a simpler questi
 
 ## What you get
 
-- **A website that looks designed:** 36 page tops, {{KINDS}} kinds of sections, 64 colour palettes, 8 font styles, 10 moving backgrounds, 6 headers with a phone menu, 5 footers. The words stay readable on every palette, and a test checks that.
-- **Many designs for the same words:** {{DESIGNS}} of them. Cards can stand side by side, pile up while you scroll, or become a row to swipe. Your words never change, so you can swap a design at any time.
-- **Small touches:** {{EFFECTS}} effects for titles, cards, buttons and pictures. Each is one choice for the whole site, so it never gets too much. People who ask their device for less movement get a still site.
+- **A website that looks designed:** 36 page tops, 42 kinds of sections, 64 colour palettes, 8 font styles, 10 moving backgrounds, 6 headers with a phone menu, 5 footers. The words stay readable on every palette, and a test checks that.
+- **Many designs for the same words:** 129 of them. Cards can stand side by side, pile up while you scroll, or become a row to swipe. Your words never change, so you can swap a design at any time.
+- **Small touches:** 63 effects for titles, cards, buttons and pictures. Each is one choice for the whole site, so it never gets too much. People who ask their device for less movement get a still site.
 - **Ready-made forms:** ten of them, from one field to six. Messages go to your email, to WhatsApp, to Web3Forms, to a form service you already use, or into your own database in a web app.
 - **A preview you can click:** press the scooter in the corner to try other colours, give a section another design, see the name of each section, name a click for your visitor reports, or add a picture right where one is missing.
 - **A web app, if you need one:** sign-in, records that belong to each other, forms, and up to three levels of access.
@@ -142,7 +142,7 @@ It is not made for bookings, shops or payments. It is at its best with company s
 Not there yet:
 
 - one component library (shadcn/ui) and one database (Cloudflare D1)
-- your own kinds of sections, beyond the {{KINDS}}
+- your own kinds of sections, beyond the 42
 - a real deploy has not been tested from every system; the output does run in Cloudflare's local runtime
 
 ## Batteries included, and thank you
