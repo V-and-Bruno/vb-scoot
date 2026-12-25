@@ -3,8 +3,8 @@ import Art from "@/views/components/base/Art.scoot";
 // A picture in a frame. Without a picture, artwork in the colours of the site takes its place.
 const { images = [], kind = "plain", seed = 1, first = false } = props;
 const Fill = ({ n = 0, sizes = "(min-width: 768px) 50vw, 100vw" }) => images[n]
-  ? <img src={images[n].src} srcSet={images[n].srcset} sizes={sizes} width={images[n].width} height={images[n].height} alt={images[n].alt} loading={first ? "eager" : "lazy"} fetchPriority={first && n === 0 ? "high" : undefined} decoding="async" class="size-full object-cover" />
-  : <div class="relative size-full" data-empty={n === 0 ? "image" : `image${n + 1}`}><Art seed={seed + n * 7} /></div>;
+  ? <img src={images[n].src} srcSet={images[n].srcset} sizes={sizes} width={images[n].width} height={images[n].height} alt={images[n].alt} loading={first ? "eager" : "lazy"} fetchPriority={first && n === 0 ? "high" : undefined} decoding="async" data-photo class="size-full object-cover" />
+  : <div data-photo class="relative size-full" data-empty={n === 0 ? "image" : `image${n + 1}`}><Art seed={seed + n * 7} /></div>;
 const wide = "100vw";
 ---
 <>

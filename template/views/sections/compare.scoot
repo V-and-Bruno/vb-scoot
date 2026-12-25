@@ -4,5 +4,5 @@ import Icon from "@/views/components/base/Icon.scoot";
 const { id, title, left, leftPoints, right, rightPoints, top, turn } = props;
 ---
 <Band id={id} title={title} top={top} turn={turn} center>
-  <div class="grid gap-4 md:grid-cols-2"><div data-reveal class="rounded-xl border bg-card p-6 md:p-8"><h3 class="text-h3">{left}</h3><ul class="mt-6 grid gap-4 text-muted-foreground">{leftPoints.map((p) => <li key={p} class="flex gap-3"><span aria-hidden="true">–</span>{p}</li>)}</ul></div><div data-reveal class="rounded-xl p-6 shadow-xl on-main md:p-8"><h3 class="text-h3">{right}</h3><ul class="mt-6 grid gap-4">{rightPoints.map((p) => <li key={p} class="flex gap-3"><span class="mt-1"><Icon name="check" /></span>{p}</li>)}</ul></div></div>
+  <div class="grid gap-4 md:grid-cols-2"><div data-reveal data-card class="rounded-xl border bg-card p-6 md:p-8"><h3 class="text-h3">{left}</h3><ul class="mt-6 grid gap-4 text-muted-foreground">{leftPoints.map((p) => <li key={p} class="flex gap-3"><span aria-hidden="true">–</span>{p}</li>)}</ul></div><div data-reveal data-card class="rounded-xl p-6 shadow-xl on-main md:p-8"><h3 class="text-h3">{right}</h3><ul class="mt-6 grid gap-4">{rightPoints.map((p) => <li key={p} class="flex gap-3"><span class="mt-1"><Icon name="check" /></span>{p}</li>)}</ul></div></div>
 </Band>

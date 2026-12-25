@@ -2,7 +2,7 @@
 // Copyright 2026 V and Bruno LLC
 
 import { statSync } from "node:fs";
-import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, palettesOf, sendingOf, type Hero, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
+import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
@@ -259,7 +259,7 @@ export class Guide {
     } };
   }
   #look = (): Step => this.#choice("look", "The look", "Choose the look that fits the people who will use the site. It sets the fonts and corners.", Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.says])), (look) => this.p.setConfig({ look }));
-  #motion = (): Step => this.#choice("motion", "The movement", "Choose how things appear on the page.", MOTIONS, (motion) => this.p.setConfig({ motion }));
+  #motion = (): Step => this.#choice("motion", "The movement", "Choose how things appear on the page.", MOTIONS, (motion) => this.p.setConfig({ motion, ...touchesFor(motion as MotionName, this.p.config) }));
   #header = (): Step => this.#choice("header", "The bar at the top", "Choose the header. On phones all of them have a menu button.", HEADERS, (header) => this.p.setConfig({ header }));
   #footer = (): Step => this.#choice("footer", "The end of every page", "Choose the footer.", FOOTERS, (footer) => this.p.setConfig({ footer }));
   /** Two small choices in place of a list of sixty-four: first the mood, then a palette in it. */

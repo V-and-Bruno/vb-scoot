@@ -187,6 +187,7 @@ export async function siteCss(p: Project, out: (file: string, data: Uint8Array) 
   });
   const own = p.has("src/views/styles/custom.css") ? p.text("src/views/styles/custom.css") : "";
   return tailwind(`${faces.join("\n")}\n:root { ${siteVars(p)} }\n${TOKENS}\n${bandCss(p)}\n${["parts", "lists", "media", "titles", "cards", "buttons", "photos", "extras", "more"].map((f) => readFileSync(join(HOME, "template/effects", `${f}.css`), "utf8")).join("\n")}
+${p.config.extras === "fade" && p.config.motion !== "none" ? "@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }" : ""}
 ${["animations", "backgrounds"].map((f) => p.has(`src/views/styles/${f}.css`) ? p.text(`src/views/styles/${f}.css`) : "").join("\n")}\n${own}`, [join(HOME, "template/designs"), p.path("src/views"), join(HOME, "runtime")]);
 }
 /** The panel wears the colours and the type of VB Harness. */
