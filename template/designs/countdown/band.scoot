@@ -1,0 +1,15 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, day, time, after, action, top } = props;
+const Title = top ? "h1" : "h2";
+const at = [`${day} ${time ?? ""} UTC`, `${day} UTC`].map((x) => new Date(x)).find((x) => !Number.isNaN(x.getTime()));
+const to = at?.toISOString().slice(0, 16);
+---
+<Band id={id} tone="main">
+  <div data-move="count" data-to={to} class="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between lg:gap-16">
+    <div data-reveal class="max-w-xl"><Title data-title class="text-h2">{title}</Title>{text && <p class="mt-4 text-lead">{text}</p>}<p class="mt-6 font-semibold"><time dateTime={to}>{day}{time && `, ${time}`}</time></p>{action && <div class="mt-6"><Action link={action} /></div>}</div>
+    <div data-left hidden role="timer" class="shrink-0 border-t pt-6 lg:border-t-0 lg:border-l lg:py-4 lg:pl-16"><p class="flex items-baseline gap-4 lg:block"><span data-unit="d" class="block text-mega tabular-nums"></span><span data-name="days" class="text-lead">days</span></p><p class="mt-2 flex gap-4 tabular-nums"><span><span data-unit="h"></span> <span data-name="hours">hours</span></span><span><span data-unit="m"></span> <span data-name="minutes">minutes</span></span></p></div>
+    {after && <p data-after hidden class="text-h2">{after}</p>}
+  </div>
+</Band>

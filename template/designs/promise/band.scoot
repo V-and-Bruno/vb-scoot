@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, points = [], action, top } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} tone="deep">
+  <div data-reveal class="mx-auto max-w-4xl text-center"><span class="inline-flex text-link [&_svg]:size-10"><Icon name="shield" /></span><Title data-title class="mt-4 text-h1">{title}</Title><p class="mx-auto mt-6 max-w-2xl text-lead text-muted-foreground">{text}</p>{points.length > 0 && <ul class="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3 text-left">{points.map((p, i) => <li key={i} class="flex gap-3 font-semibold"><span class="mt-1 text-link"><Icon name="check" /></span>{p}</li>)}</ul>}{action && <div class="mt-8"><Action link={action} /></div>}</div>
+</Band>

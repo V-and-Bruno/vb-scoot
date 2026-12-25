@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, text, image, image2, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div class="grid gap-8 md:grid-cols-2 md:gap-4">{[["Before", image, "bg-border"], ["After", image2, "bg-primary"]].map(([name, picture, line]) => <figure key={name} data-reveal><Picture image={picture} class="aspect-[4/3]" /><figcaption class="mt-4 flex items-center gap-3 font-semibold"><span class={`h-1 w-8 rounded-full ${line}`} aria-hidden="true"></span>{name}</figcaption></figure>)}</div>
+</Band>

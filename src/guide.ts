@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
+import { statSync } from "node:fs";
 import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, palettesOf, sendingOf, type Hero, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
+import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
 import { CLAIMS, digest, join, replaceFact } from "./facts.ts";
@@ -57,6 +59,25 @@ export function counts(notes: string): number {
     .replace(/\bage[sd]?\b[^.]*?\d+(?:\s*(?:to|-|–|and)\s*\d+)?/gi, " ").replace(/\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\d{1,2}:\d\d/gi, " ").replace(/\b(?:19|20)\d\d\b/g, " ");
   return new Set(rest.match(/(?<![\w-])\d[\d,.]*\+?%?(?=\s*[a-z%])/gi) ?? []).size;
 }
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Every full date in the notes, as "14 March 2027". One that can be read in two ways, such as 3/4/2027, is not taken. */
+export function datesIn(notes: string): string[] {
+  const out = new Set<string>(), month = `(${MONTHS.map((m) => `${m.slice(0, 3)}(?:${m.slice(3)})?`).join("|")})`;
+  const add = (d: unknown, m: number, y: unknown): void => { const at = new Date(Date.UTC(Number(y), m, Number(d))); if (at.getUTCMonth() === m && at.getUTCDate() === Number(d)) out.add(`${Number(d)} ${MONTHS[m]} ${String(y)}`); };
+  const named = (word: string): number => MONTHS.findIndex((m) => m.slice(0, 3).toLowerCase() === word.slice(0, 3).toLowerCase());
+  for (const [, d, m, y] of notes.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${month}\\.?,? (\\d{4})\\b`, "gi"))) add(d, named(m!), y);
+  for (const [, m, d, y] of notes.matchAll(new RegExp(`\\b${month}\\.? (\\d{1,2})(?:st|nd|rd|th)?,? (\\d{4})\\b`, "gi"))) add(d, named(m!), y);
+  for (const [, y, m, d] of notes.matchAll(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g)) add(d, Number(m) - 1, y);
+  for (const [, a, b, y] of notes.matchAll(/\b(\d{1,2})[./](\d{1,2})[./](\d{4})\b/g)) { const [d, m] = [Number(a), Number(b)]; if (d === m || d > 12) add(d, m - 1, y); else if (m > 12) add(m, d - 1, y); }
+  return [...out];
+}
+/** Words that say what a thing is, not which one. They need not come from the user. */
+const COMMON = /^(?:branch|shop|store|main|city|centre|center|street|road|near|next|award|prize|winner|best|certif|medal|first|second|third|place|with|from|your|this|that|every|class|event|worksh)/;
+/** The words of a name that the user never used. */
+const strange = (text: string, plain: string): string[] => (text.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !COMMON.test(w) && !plain.includes(w.slice(0, 5)));
+/** Names in the newer sections. "all": every word must come from the user; "half": the model may word it, but it must be about what the user named. */
+const NAMED: Record<string, Record<string, "all" | "half">> = { places: { name: "all", address: "all" }, area: { names: "all" }, awards: { title: "half", from: "all" }, events: { title: "half", place: "all" }, products: { name: "half" }, promise: { points: "half" } };
+const letters = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /** Numbers, addresses and names in a text must come from the user. This is what stops a model from making things up. */
 export function checkFacts(notes: string, section: string, content: unknown, where: string): void {
   const plain = notes.toLowerCase().replace(/(\d)[ ,](?=\d)/g, "$1");
@@ -64,22 +85,29 @@ export function checkFacts(notes: string, section: string, content: unknown, whe
   const walk = (v: unknown, at: string, field: string): void => {
     if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${at}[${i}]`, field));
     if (isObject(v)) return Object.entries(v).forEach(([k, x]) => walk(x, `${at}.${k}`, k));
-    if (typeof v !== "string" || ["to", "image", "image2", "image3", "table", "columns", "icon", "side", "style", "form"].includes(field)) return;
+    if (typeof v !== "string" || ["to", "image", "image2", "image3", "table", "columns", "icon", "side", "style", "form", "video", "file"].includes(field) || (section === "countdown" && field === "day")) return;
     const invented = (what: string): never => { throw new ScootError("fact.unknown", `${JSON.stringify(what)} is not something the user told us.`, "Leave it out, or ask the user. When they answer, save it first, then send this again.", { where: at, why: "Made-up facts on a real website can hurt the business.", run: `vbs say "<what the user said>"` }); };
     for (const mail of v.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? []) if (!plain.includes(mail.toLowerCase().replace(/\.$/, ""))) invented(mail);
     for (const cut of v.match(/[\w.+-]+@[\w-]*(?![\w.-]*\.\w)/g) ?? []) invented(cut);
     if (section === "stats" && field === "value" && (/@|https?:/.test(v) || v.replace(/\D/g, "").length > 7)) throw new ScootError("stats.value", `${JSON.stringify(v)} is not a quantity.`, 'A number here counts something, such as "250 members". Phone and email belong in the contact section. With fewer than two real numbers, answer: drop', { where: at });
     // Opening hours may be written another way: 6 pm is 18:00.
-    const hour = (n: string): boolean => section === "hours" && (Number(n) === 0 || (Number(n) > 12 && Number(n) <= 24 && new RegExp(`(?<!\\d)${Number(n) - 12}(?!\\d)`).test(plain)) || new RegExp(`(?<!\\d)0?${Number(n)}(?!\\d)`).test(plain));
+    const timed = section === "hours" || (["places", "events", "countdown"].includes(section) && /\d:\d\d/.test(v));
+    const hour = (n: string): boolean => timed && (Number(n) === 0 || (Number(n) > 12 && Number(n) <= 24 && new RegExp(`(?<!\\d)${Number(n) - 12}(?!\\d)`).test(plain)) || new RegExp(`(?<!\\d)0?${Number(n)}(?!\\d)`).test(plain));
     for (const [number] of v.matchAll(/\+?\d[\d ,.()-]*\d|\d/g)) {
       const bare = number.replace(/\D/g, "");
-      const small = bare.length === 1 && !/[%$€£]|\b(?:aed|usd|eur|years?|stars?)\b/i.test(v) && !["price", "value", "per"].includes(field);
+      const small = bare.length === 1 && !/[%$€£]|\b(?:aed|usd|eur|years?|stars?)\b/i.test(v) && !["price", "value", "per", "cells", "year"].includes(field);
       // A long number is one phone number; a short one can be a range such as 20-45, whose parts count one by one.
       const told = bare.length > 6 ? phones.has(bare) : (number.replace(/(\d)[ ,](?=\d{3})/g, "$1").match(/\d+/g) ?? []).every((n) => hour(n) || new RegExp(`(?<!\\d)${n}(?!\\d)`).test(plain));
       if (!small && !told) invented(number.trim());
     }
     for (const [claim, told] of CLAIMS) for (const [words] of v.matchAll(claim)) if (!plain.includes(words.toLowerCase()) && told?.test(plain) !== true) invented(words);
-    if (section === "team" && field === "name" && !new RegExp(`(?<!\\w)${v.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(notes)) invented(v);
+    if (section === "promise") for (const [claim] of v.matchAll(/\b(?:refund|lifetime|for life|warrant|risk[- ]free|no questions|replace|repair|return|free)\w*/gi)) if (!plain.includes(claim.toLowerCase().slice(0, 6))) invented(claim);
+    // A day or a month in a list of dates is as much a fact as a number.
+    if (["events", "posts"].includes(section) && field === "when") for (const [day] of v.matchAll(/\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)\b/gi)) if (!(plain.match(/[a-z]{3,}/g) ?? []).some((w) => day.toLowerCase().replace(/days$/, "day").startsWith(w.replace(/days$/, "day"))) && !datesIn(notes).some((x) => x.toLowerCase().includes(day.toLowerCase()))) invented(day);
+    const named = NAMED[section]?.[field], odd = named === undefined ? [] : strange(v, plain);
+    if (odd.length > 0 && (named === "all" || odd.length * 2 > (v.match(/\p{L}{4,}/gu) ?? []).length)) invented(v);
+    if (section === "owner" && field === "quote") for (const x of v.split(/(?<=[.!?])\s+/)) if (!letters(notes).includes(letters(x))) invented(x);
+    if (["team", "owner"].includes(section) && field === "name" && !new RegExp(`(?<!\\w)${v.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(notes)) invented(v);
     if (["testimonials", "team"].includes(section) && ["name", "quote"].includes(field) && !plain.includes(v.toLowerCase().slice(0, 40).replace(/[."“”]+$/, ""))) invented(v);
   };
   walk(content, where, "");
@@ -88,7 +116,7 @@ export function checkFacts(notes: string, section: string, content: unknown, whe
 /** A price belongs to the thing the user named with it. A price put on something else is taken off. */
 export function ownPrices(notes: string, content: Json): string[] {
   const sentences = notes.toLowerCase().split(/[.;\n](?!\d)/), off: string[] = [];
-  for (const group of (content["groups"] ?? []) as Json[]) for (const item of (group["items"] ?? []) as Json[]) {
+  for (const group of (content["groups"] ?? [content]) as Json[]) for (const item of (group["items"] ?? []) as Json[]) {
     const number = /\d[\d.,]*/.exec(String(item["price"] ?? ""))?.[0];
     if (number === undefined) continue;
     const words = (String(item["name"]).toLowerCase().match(/[\p{L}]{3,}/gu) ?? []).map((w) => w.slice(0, 5));
@@ -419,17 +447,37 @@ export class Guide {
   /** Sections that say the same thing twice belong on one page only: a page with that name gets it first. */
   #elsewhere(page: PageSpec): Map<string, string> {
     const out = new Map<string, string>();
-    for (const s of ["pricing", "team", "testimonials", "stats", "gallery", "faq", "contact", "message", "hours", "menu", "timeline", "partners"]) {
+    for (const s of ["pricing", "team", "testimonials", "stats", "gallery", "faq", "contact", "message", "hours", "menu", "timeline", "partners", ...Object.keys(KINDS).filter((k) => k !== "tabs" && k !== "countdown")]) {
       if (page.name === s) continue;
       const home = this.p.pages.find((x) => x.name === s) ?? this.p.pages.find((x) => x.name !== page.name && x.sections.some((y) => y.section === s));
       if (home !== undefined) out.set(s, home.path);
     }
     return out;
   }
+  /** What is there for a kind that needs more than words: files in public/, addresses and dates in the notes. */
+  #there(kind: string): string[] {
+    const files = (ends: RegExp): string[] => this.p.files("public").map((f) => f.slice("public".length)).filter((f) => ends.test(f) && /^[\w\-./]+$/.test(f)).slice(0, 12);
+    if (kind === "video") return [...files(/\.(?:mp4|webm)$/i), ...new Set(this.p.notes.match(/https:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be|vimeo\.com)\/[\w\-/?=&%]+/g) ?? [])];
+    if (kind === "download") return files(/\.(?:pdf|docx?|xlsx?|pptx?|csv|zip|epub|ics)$/i);
+    if (kind === "countdown") return datesIn(this.p.notes).filter((d) => Date.parse(`${d} UTC`) > Date.now());
+    return [];
+  }
+  /** Pictures of logos say so in their description. */
+  #pictureNames(kind: string): string[] { return Object.entries(this.p.images).filter(([name, x]) => kind !== "logos" || /logo/i.test(`${name} ${x.alt}`)).map(([name]) => name); }
+  /** The newer kinds that fit what the user said: never more than a few, so the list stays short for a small model. */
+  #likely(page: PageSpec): Set<string> {
+    const pictures = Object.keys(this.p.images).length;
+    const can = (k: KindName): boolean => (LIKELY[k] === null ? this.#there(k).length > 0 : k === "logos" ? this.#pictureNames(k).length >= 3 : k === "beforeafter" || k === "process" ? pictures >= 2 : true);
+    const all = (Object.keys(KINDS) as KindName[]).filter(can).map((k) => {
+      const wanted = page.sections.some((s) => s.section === k) || [k, singular(k)].includes(page.name) || LIKELY[k] === null;
+      return { k, times: wanted ? Infinity : this.p.notes.match(LIKELY[k]!)?.length ?? 0 };
+    }).filter((x) => x.times > 0);
+    return new Set(all.sort((a, b) => (a.times === b.times ? 0 : b.times - a.times)).slice(0, MOST).map((x) => x.k));
+  }
   #offered(page: PageSpec): Record<string, string> {
     const elsewhere = this.#elsewhere(page);
-    const tables = this.p.tables.length > 0 && this.p.config.mode === "web";
-    return Object.fromEntries(SECTION_NAMES.filter((s) => (s !== "stats" || counts(this.p.notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(this.p.notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(this.p.notes)) && !elsewhere.has(s) && (s !== "message" || (inboxes(this.p).length === 0 && this.#canSend)) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(this.p.notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(this.p.notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
+    const tables = this.p.tables.length > 0 && this.p.config.mode === "web", likely = this.#likely(page);
+    return Object.fromEntries(SECTION_NAMES.filter((s) => (!Object.hasOwn(KINDS, s) || likely.has(s)) && (s !== "stats" || counts(this.p.notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(this.p.notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(this.p.notes)) && !elsewhere.has(s) && (s !== "message" || (inboxes(this.p).length === 0 && this.#canSend)) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(this.p.notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(this.p.notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
   }
   #page(page: PageSpec): Step {
     return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => `${this.#facts(900, /\bpages?\b|\bshow\b|\bsections?\b|top to bottom|\bwant\b/i)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => s.section).join(", ")}.\n` : ""}Choose 2 to 7 sections, from top to bottom.\n\n${menu(this.#offered(page))}${this.#elsewhere(page).size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...this.#elsewhere(page)].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\nAnswer with the numbers in order. Example: 1, 2, 3`, take: (a) => {
@@ -464,12 +512,22 @@ export class Guide {
     const other = this.p.pages.filter((x) => x.name !== page.name && x.access === "guest").map((x) => x.path);
     const parts = page.sections.filter((x) => x.id !== id && x.section !== "hero").map((x) => `${page.path}#${x.id}`);
     const forms = this.p.pages.filter((x) => x.name !== page.name).flatMap((x) => x.sections.filter((y) => y.section === "form" || y.section === "message").map((y) => `${x.path}#${y.id}`));
-    return [...parts.filter((x) => /#(?:form|message|contact)/.test(x)), ...forms, ...other, ...parts.filter((x) => !/#(?:form|message|contact)/.test(x)), ...(email === null ? [] : [`mailto:${email}`]), ...(phone === null ? [] : [`tel:${phone.replace(/[^+\d]/g, "")}`])];
+    // The way to order one thing: a chat that is already open at the right number.
+    const chat = page.sections.find((x) => x.id === id)?.section === "products" && phone?.startsWith("+") && /whats\s?app/i.test(this.p.notes) ? [`https://wa.me/${phone.replace(/\D/g, "")}`] : [];
+    return [...chat, ...parts.filter((x) => /#(?:form|message|contact)/.test(x)), ...forms, ...other, ...parts.filter((x) => !/#(?:form|message|contact)/.test(x)), ...(email === null ? [] : [`mailto:${email}`]), ...(phone === null ? [] : [`tel:${phone.replace(/[^+\d]/g, "")}`])];
   }
   /** What to ask for a section. A hero is only asked for what its design shows. */
   #shape(s: { section: string; design?: string }): Shape {
     const full = kindOf(s.section as SectionName).shape;
-    if (s.section !== "hero") { if (designsOf(s.section).length === 0) return full; const { style: _, ...words } = full; return words; }
+    if (s.section !== "hero") {
+      const { style: _, ...words } = full, there = this.#there(s.section);
+      if (there.length === 0) return designsOf(s.section).length === 0 ? full : words;
+      // A file, an address or a date is chosen from what is there, so it cannot be made up or misspelled.
+      const one: Field = { type: "choice", of: there };
+      if (s.section === "video") return { ...words, video: one };
+      if (s.section === "countdown") return { ...words, day: one };
+      return { ...words, items: { ...(words["items"] as Field & { type: "list" }), of: { ...(words["items"] as Field & { type: "list" }).of, file: one } } };
+    }
     const h = heroOf(s.design ?? "classic"), out: Record<string, Field> = { ...full };
     delete out["style"];
     const pictures = Object.keys(this.p.images).length > 0 && (h.media !== undefined || h.photo === true);
@@ -481,9 +539,9 @@ export class Guide {
   #section(page: PageSpec, s: { id: string; section: string; design?: string }): Step {
     const p = this.p;
     const kind = Object.hasOwn(SECTIONS, s.section) ? { ...kindOf(s.section as SectionName), shape: this.#shape(s) } : null;
-    return { id: `section:${page.name}/${s.id}`, title: `The words of "${s.id}" on "${page.name}"`, ...(kind === null ? {} : { schema: () => toJsonSchema(kind.shape, { ...p.known, links: this.#links(page, s.id) }) }), ask: () => {
+    return { id: `section:${page.name}/${s.id}`, title: `The words of "${s.id}" on "${page.name}"`, ...(kind === null ? {} : { schema: () => toJsonSchema(kind.shape, { ...p.known, images: this.#pictureNames(s.section), links: this.#links(page, s.id) }) }), ask: () => {
       if (kind === null) return `This section is not known. Choose the sections again: vbs go page:${page.name}`;
-      const pictures = Object.entries(p.images);
+      const mine = this.#pictureNames(s.section), pictures = Object.entries(p.images).filter(([n]) => mine.includes(n));
       const uses = JSON.stringify(kind.shape);
       const now = p.content(page.name, s.id);
       return `${this.#facts(1300)}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${uses.includes('"table"') ? `\nTables: ${p.tables.map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\nWrite simply and warmly, for the people who use the site. Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
@@ -500,13 +558,27 @@ export class Guide {
       const twin = page.sections.find((x) => x.id !== s.id && plain(content["title"]) !== "" && plain(p.content(page.name, x.id)?.["title"]) === plain(content["title"]));
       if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write another title, about what is in "${s.id}": ${kind!.says}.`, { where: `${s.id}.title` });
       const notes = this.#anchors(page, content);
-      if (s.section === "menu") notes.push(...ownPrices(p.notes, content));
+      if (s.section === "menu" || s.section === "products") notes.push(...ownPrices(p.notes, content));
+      this.#fits(s.section, content, s.id);
       if (s.section === "form" || s.section === "records") notes.push(...this.#opens(page, s.section, content));
       const before = p.content(page.name, s.id)?.["style"];
       const style = s.design ?? (designsOf(s.section).length === 0 ? undefined : typeof before === "string" ? before : decideDesign(p, page, s.id, content));
       p.save(`src/data/${page.name}/${s.id}.json`, style === undefined || style === null ? content : { ...content, style });
       return notes;
     } };
+  }
+  /** What a shape alone cannot say about the newer kinds. */
+  #fits(section: string, content: Json, id: string): void {
+    const items = (content["items"] ?? []) as Json[];
+    if (section === "specs") {
+      const heads = (content["heads"] as string[]).length, row = (content["rows"] as Json[]).findIndex((r) => (r["cells"] as string[]).length !== heads);
+      if (row >= 0) throw new ScootError("specs.cells", `There are ${heads} columns, but this row has ${((content["rows"] as Json[])[row]!["cells"] as string[]).length} cells.`, "Give every row one cell for each column.", { where: `${id}.rows[${row}]` });
+    }
+    if (section === "countdown" && content["time"] !== undefined && !/^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(String(content["time"]))) throw new ScootError("countdown.time", `${JSON.stringify(content["time"])} is not a time.`, 'Write it as hours and minutes, such as "18:00", or leave it out.', { where: `${id}.time` });
+    // Cloudflare takes files of up to 25 MB.
+    for (const file of [content["video"], ...items.map((x) => x["file"])]) if (typeof file === "string" && file.startsWith("/") && this.p.has(`public${file}`) && statSync(this.p.path(`public${file}`)).size > 25 * 1024 * 1024) throw new ScootError("file.heavy", `${file} is larger than 25 MB, and Cloudflare does not take such files.`, section === "video" ? "Ask the user for a shorter one, or to put it on YouTube and send the address." : "Ask the user for a smaller file.", { where: id });
+    // The chat opens with a first sentence, so the shop knows what it is about.
+    if (section === "products") for (const x of items) { const link = x["action"]; if (isObject(link) && /^https:\/\/wa\.me\/\d+$/.test(String(link["to"]))) link["to"] = `${String(link["to"])}?text=${encodeURIComponent(`Hello, I would like to ask about: ${String(x["name"])}`)}`; }
   }
   /** Links to a part of a page must lead somewhere. */
   #anchors(page: PageSpec, content: Json): string[] {
