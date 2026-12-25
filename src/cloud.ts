@@ -54,7 +54,9 @@ export function clean(text: string, secrets: readonly string[] = []): string {
   let t = text;
   for (const s of [...secrets, process.env["CLOUDFLARE_API_TOKEN"], process.env["CLOUDFLARE_API_KEY"]].filter((x): x is string => x !== undefined && x.length > 3)) t = t.replaceAll(s, "[hidden]");
   return t.replaceAll(homedir(), "~").replaceAll(homedir().replaceAll("\\", "/"), "~")
-    .replace(/(bearer|token|password|secret|api[_ -]?key|authorization)(["']?\s*[:=]\s*["']?|\s+)(?=[^\s"']*\d)[^\s"',]{8,}/gi, "$1$2[hidden]")
+    .replace(/\b(bearer\s+)[^\s"',]{8,}/gi, "$1[hidden]")
+    .replace(/(token|password|secret|api[_ -]?key|authorization)(["']?\s*[:=]\s*["']?)[^\s"',]{8,}/gi, "$1$2[hidden]")
+    .replace(/(token|password|secret|api[_ -]?key|authorization)(\s+)(?=[^\s"']*\d)[^\s"',]{8,}/gi, "$1$2[hidden]")
     .replace(/([?&](?:code|state|code_challenge|token|key)=)[^&\s]+/gi, "$1[hidden]")
     .replace(/\b(?=[\w-]*\d)[\w-]{32,}={0,2}/g, "[hidden]")
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")

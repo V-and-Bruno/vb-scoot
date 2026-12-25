@@ -19,6 +19,7 @@ import { setting } from "./settings.ts";
 import { toolbar, tries } from "./toolbar.ts";
 import { desk } from "./publish-desk.ts";
 import { online } from "./publish.ts";
+import type { Cloud } from "./cloud.ts";
 import { hashPassword } from "../runtime/password.ts";
 
 /** Cloudflare's D1, played by the SQLite inside Node.js. The same code then runs on both. */
@@ -86,9 +87,11 @@ const send = (res: ServerResponse, status: number, type: string, body: string | 
 const read = async (req: IncomingMessage, most = 5e6): Promise<Buffer> => { const parts: Buffer[] = []; let size = 0; for await (const part of req) { size += (part as Buffer).length; if (size > most) throw new Error("too large"); parts.push(part as Buffer); } return Buffer.concat(parts); };
 
 /** Look at the site while working on it. Only this computer can reach it. */
-export async function dev(p: Project, port: number, say: (text: string) => void): Promise<{ server: Server; stop(): void }> {
+export async function dev(p: Project, port: number, say: (text: string) => void, cloud?: Cloud): Promise<{ server: Server; stop(): void }> {
   let app: Awaited<ReturnType<typeof openApp>> | null = null;
   let broken: string | null = null;
+  let busy: Promise<unknown> = Promise.resolve();
+  let last = Date.now();
   const live = new Set<ServerResponse>();
   const make = async (): Promise<Result | null> => {
     try {
@@ -106,7 +109,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
   };
   await make();
   // The real site is built in the same folder, so the preview waits for it and then puts its own build back.
-  const publishing = desk(p, (work) => { const done = busy.then(async () => { try { return await work(); } finally { await make(); last = Date.now(); } }); busy = done.catch(() => {}); return done; });
+  const publishing = desk(p, (work) => { const done = busy.then(async () => { try { return await work(); } finally { await make(); last = Date.now(); } }); busy = done.catch(() => {}); return done; }, cloud);
   const answer = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
     // Only names of this computer: another website must not reach the preview through a made-up name.
@@ -161,8 +164,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
   const server = createServer((req, res) => { answer(req, res).catch((e) => { say(String(e)); if (!res.headersSent) send(res, 500, "text/plain", "Something went wrong."); else res.end(); }); });
   await new Promise<void>((done, fail) => { server.once("error", (e: NodeJS.ErrnoException) => fail(e.code === "EADDRINUSE" ? new ScootError("dev.port", `Something already uses port ${port}.`, "Use another number.", { run: `vbs dev --port ${port + 1}` }) : e)); server.listen(port, "127.0.0.1", done); });
   let timer: NodeJS.Timeout | undefined;
-  let busy: Promise<unknown> = Promise.resolve();
-  let last = Date.now();
+  last = Date.now();
   const watchers = ["src", "public", "vbs.json"].filter((f) => p.has(f)).map((f) => watch(p.path(f), { recursive: f !== "vbs.json" }, () => {
     clearTimeout(timer);
     // The build writes a few files itself; that must not start another one.

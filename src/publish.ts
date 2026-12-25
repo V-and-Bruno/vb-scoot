@@ -9,7 +9,7 @@ import { doctor } from "./doctor.ts";
 import { ScootError, tell, type Problem } from "./errors.ts";
 import { History } from "./history.ts";
 import { Project } from "./project.ts";
-import { fix, SAFE } from "./repair.ts";
+import { canFix, fix } from "./repair.ts";
 import { readSecrets } from "./secrets.ts";
 import { hashPassword } from "../runtime/password.ts";
 
@@ -83,7 +83,7 @@ export async function adminSql(p: Project, email: string, password: string, own:
 }
 
 function hurdle(p: Project, x: Problem): Hurdle {
-  if (SAFE.has(x.code)) return { says: x.what, way: "This can be repaired by itself.", do: "repair" };
+  if (canFix(p, x)) return { says: x.what, way: "This can be repaired by itself.", do: "repair" };
   const at = /^src\/data\/([\w-]+)\/([\w-]+)\.json/.exec(x.where ?? ""), page = at === null ? undefined : p.page(at[1]!);
   const ask = `My website is made with VB Scoot. It says:\n\n${tell(x)}\n\nWhat should I do, step by step?`;
   return page === undefined ? { says: x.what, way: x.fix, do: "ask", ask } : { says: x.what, way: x.fix, do: "page", page: page.path + (at![2] === "page" ? "" : `#${at![2]}`), ask };
@@ -113,7 +113,11 @@ export async function* publish(project: Project, answers: Answers, tools: Tools)
   } catch (e) {
     if (e instanceof Stuck) yield e.event;
     else if (e instanceof ScootError) yield { step: "repair", hurdles: [hurdle(project, e.problem)] };
-    else yield { step: "problem", code: "unknown", says: "Something went wrong on this computer.", button: { text: "Try again", do: "again" }, detail: clean(String((e as Error).stack ?? e)) };
+    else {
+      let secrets: string[] = [];
+      try { secrets = Object.values(readSecrets(project)); } catch { /* ignore */ }
+      yield { step: "problem", code: "unknown", says: "Something went wrong on this computer.", button: { text: "Try again", do: "again" }, detail: clean(String((e as Error).stack ?? e), secrets) };
+    }
   } finally { free?.(); }
 }
 
@@ -151,7 +155,7 @@ async function* run(project: Project, answers: Answers, { cloud, signal, alone =
     let link: string | null = null, wake = (): void => {};
     yield { step: "waiting", link };
     const signedIn = cloud(["login"], { cwd: p.root, signal, seconds: 150, hear: (text) => { const found = /https:\/\/dash\.cloudflare\.com\/oauth2\/auth\?\S+/.exec(text)?.[0]; if (found !== undefined && link === null) { link = found; wake(); } } });
-    await Promise.race([signedIn, new Promise<void>((done) => { wake = done; })]);
+    if (link === null) await Promise.race([signedIn, new Promise<void>((done) => { wake = done; })]);
     if (link !== null) yield { step: "waiting", link };
     const r = await signedIn;
     if (r.ended === "stopped") throw new Stuck({ step: "account" });
@@ -223,7 +227,8 @@ async function* run(project: Project, answers: Answers, { cloud, signal, alone =
     yield { step: "yes", name: name(), likely: online(p)?.address ?? `https://${name()}${web ? ".….workers.dev" : ".pages.dev"}`, web, pages: p.pages.length, online: online(p), nobody: web && !first && before.admin !== true };
     return;
   }
-  const steps = web ? ["Making a place for your records", "Building your site", "Getting the records ready", "Sending it to Cloudflare", "Handing over the keys your site needs", ...(before.address === undefined ? ["Telling your site its address"] : [])]
+  const willSetUrl = p.config.url === null || /\.(?:pages|workers)\.dev$/.test(p.config.url);
+  const steps = web ? ["Making a place for your records", "Building your site", "Getting the records ready", "Sending it to Cloudflare", "Handing over the keys your site needs", ...(before.address === undefined && willSetUrl ? ["Telling your site its address"] : [])]
     : [...(before.address === undefined ? ["Reserving the address"] : []), "Building your site", "Sending it to Cloudflare"];
   const at = (what: string): Event => ({ step: "working", steps, now: steps.indexOf(what) });
   const live = p.path(SENT);
@@ -261,7 +266,7 @@ async function* run(project: Project, answers: Answers, { cloud, signal, alone =
     where = /https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev/.exec(sent)?.[0] ?? where;
     yield at("Handing over the keys your site needs");
     for (const [key, value] of Object.entries(readSecrets(p))) await must(["secret", "put", key], { cwd: live, input: value });
-    if (where !== undefined && where !== p.config.url) {
+    if (where !== undefined && where !== p.config.url && (p.config.url === null || /\.(?:pages|workers)\.dev$/.test(p.config.url))) {
       if (steps.includes("Telling your site its address")) yield at("Telling your site its address");
       if (await build(where)) await must(["deploy"], { cwd: live });
     }
@@ -275,6 +280,11 @@ async function* run(project: Project, answers: Answers, { cloud, signal, alone =
       where = pagesAddress(r.out) ?? where;
       projects = null;
     };
+    const deployPages = async (args: string[]): Promise<Reply> => {
+      let r = await ask(args, { cwd: live });
+      if (!r.ok && /pages deploy --force/i.test(r.out + r.err)) r = await ask([...args, "--force"], { cwd: live });
+      return r;
+    };
     if (where === undefined) {
       yield at("Reserving the address");
       const there = await pagesProject(n);
@@ -286,11 +296,14 @@ async function* run(project: Project, answers: Answers, { cloud, signal, alone =
     if (where === undefined || !(await build(where))) await build();
     yield at("Sending it to Cloudflare");
     const send = ["pages", "deploy", "dist/client", "--project-name", n, "--branch", "main", "--commit-dirty=true"];
-    let r = await ask(send, { cwd: live });
-    if (!r.ok && /project [^\n]{0,80}does not exist/i.test(r.out + r.err)) { await create(); r = await ask(send, { cwd: live }); } // somebody removed it at Cloudflare
+    let r = await deployPages(send);
+    if (!r.ok && /project [^\n]{0,80}does not exist/i.test(r.out + r.err)) { await create(); r = await deployPages(send); } // somebody removed it at Cloudflare
     if (!r.ok) stuck(r);
     // The tool shows the address of this one version, such as https://1a2b3c4d.my-site.pages.dev. Without the first part it is the site.
-    where ??= /https:\/\/[0-9a-f]{8}\.([a-z0-9-]+\.pages\.dev)/.exec(r.out)?.[1]?.replace(/^/, "https://");
+    where ??= /https:\/\/[0-9a-f]{8}\.([a-z0-9-]+\.pages\.dev)/.exec(r.out)?.[1]?.replace(/^/, "https://") ?? pagesAddress(r.out);
+    if (where !== undefined && where !== p.config.url && (p.config.url === null || /\.(?:pages|workers)\.dev$/.test(p.config.url))) {
+      if (await build(where)) { const r2 = await deployPages(send); if (!r2.ok) stuck(r2); }
+    }
   }
   if (where === undefined) return stuck({ code: "address", says: "Your site was sent, but Cloudflare did not say its address. You find it on their page.", button: { text: "Look at my account", do: "open", href: "https://dash.cloudflare.com/?to=/:account/workers-and-pages" } });
   note(p, { address: where, at: new Date().toISOString() });

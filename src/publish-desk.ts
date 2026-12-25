@@ -74,6 +74,7 @@ export function desk(p: Project, alone: NonNullable<Tools["alone"]>, cloud: Clou
       if (!LOOPBACK.has(req.socket.remoteAddress ?? "") || Object.keys(req.headers).some((h) => /^(?:forwarded|x-forwarded-.+|x-real-ip|cf-connecting-ip|via)$/.test(h))) return no(403, "This button only works on the computer where the preview runs.");
       const site = req.headers["sec-fetch-site"];
       if (site !== undefined && site !== "same-origin") return no(403, "Not from here.");
+      if (req.headers.origin !== undefined && req.headers.origin !== url.origin) return no(403, "Not from here.");
       if (req.method === "GET" && url.pathname === "/__vbs/publish.js") return [200, "text/javascript; charset=utf-8", readFileSync(join(HOME, "runtime/preview/publish.js"), "utf8")];
       if (url.pathname !== "/__vbs/publish") return no(404, "Not found.");
       if (req.method === "GET") return now();

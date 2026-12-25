@@ -2,12 +2,23 @@
 // Copyright 2026 V and Bruno LLC
 
 import { doctor } from "./doctor.ts";
-import { ScootError } from "./errors.ts";
+import { ScootError, type Problem } from "./errors.ts";
 import type { Project } from "./project.ts";
 import { makeSecret } from "./secrets.ts";
 
 /** What `fix` can put right without a decision from a person. */
 export const SAFE = new Set(["place.wrong", "stage.none", "secret.none", "skeleton.none", "route.import"]);
+/** Whether `fix` can actually repair this problem as the project stands now. */
+export function canFix(p: Project, x: Problem): boolean {
+  if (!SAFE.has(x.code)) return false;
+  if (x.code === "place.wrong") { const [, , , to = ""] = (x.run ?? "").split(" "); return to !== "" && !p.has(to); }
+  if (x.code === "route.import") {
+    const name = (x.run ?? "").split(" ").at(-1) ?? "";
+    const file = `${name.replace(/Controller$/, "").replace(/(?<!^)([A-Z])/g, "_$1").toLowerCase()}_controller`;
+    return name !== "" && p.has(`src/controllers/${file}.ts`);
+  }
+  return true;
+}
 /** Repairs that cannot destroy anything. */
 export function fix(p: Project): string[] {
   const did: string[] = [];
