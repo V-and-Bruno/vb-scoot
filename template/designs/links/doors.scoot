@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+const looks = ["border on-main", "border bg-card", "border on-deep", "border bg-card"];
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <!-- With a mouse the doors stand behind each other, and the one you point at opens. On a touch screen all are open. -->
+  <ul data-move="list-doors" style={{ "--all": items.length }} class="grid gap-4 md:grid-cols-2">{items.map((item, i) => <li key={item.title} style={{ "--n": i }}><a href={item.action.to} data-event={item.action.event} class={`flex h-full flex-col gap-6 rounded-xl p-6 shadow-lg ${looks[i]}`}><Icon name={item.icon} box /><strong data-name class="text-h3 break-words">{item.title}</strong><span data-more class="mt-auto grid max-w-md gap-4"><span class="text-lead text-muted-foreground">{item.text}</span><span class="font-semibold text-link">{item.action.label} <span aria-hidden="true">→</span></span></span></a></li>)}</ul>
+</Band>

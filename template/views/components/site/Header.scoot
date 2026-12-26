@@ -6,15 +6,22 @@ import MenuButton from "@/views/components/site/MenuButton.scoot";
 const { page, brand = "full" } = props;
 const { site } = page;
 const kind = site.header;
-const full = brand !== "only" && site.menu.length > 1;
-const Links = ({ extra = "" }) => <nav aria-label="Pages" class={`hidden items-center gap-1 md:flex ${extra}`}>{site.menu.map((item) => <a key={item.to} href={item.to} class="rounded-md px-3 py-2 transition-colors hover:bg-muted aria-[current]:font-semibold aria-[current]:text-link" aria-current={item.to === page.path ? "page" : undefined}>{item.label}</a>)}</nav>;
+// A site with one page has its sections in the menu. The button already leads to one of them, so that one is not said twice.
+const single = site.menu.some((item) => item.to.includes("#"));
+const full = brand !== "only" && (single || site.menu.length > 1);
+const button = kind === "button" || kind === "dark" || kind === "floating";
+const row = single && button ? site.menu.filter((item) => item.to !== site.contact?.to) : site.menu;
+// Long menus need a wider window; until then the menu button takes their place.
+const size = [site.name, ...row.map((item) => item.label)].join("1234").length + (button ? 16 : 0);
+const at = size <= 56 ? { nav: "md:flex", box: "md:block", stack: "md:flex-col", wait: "md:hidden" } : size <= 84 ? { nav: "lg:flex", box: "lg:block", stack: "lg:flex-col", wait: "lg:hidden" } : { nav: "xl:flex", box: "xl:block", stack: "xl:flex-col", wait: "xl:hidden" };
+const Links = ({ extra = "" }) => <nav aria-label={single ? "On this page" : "Pages"} class={`hidden items-center gap-1 ${at.nav} ${extra}`}>{row.map((item) => <a key={item.to} href={item.to} class="rounded-md px-3 py-2 whitespace-nowrap transition-colors hover:bg-muted aria-[current]:font-semibold aria-[current]:text-link" aria-current={item.to === page.path ? "page" : undefined}>{item.label}</a>)}</nav>;
 ---
 <>
   {kind === "floating" ? (
-    <header class="sticky top-2 z-30 px-2 md:top-4 md:px-8"><div class="relative mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 rounded-xl border bg-background/92 px-4 shadow-lg backdrop-blur"><Brand site={site} />{full && <><Links /><div class="hidden md:block"><Action link={site.contact} arrow={false} /></div><MenuButton page={page} floating /></>}</div></header>
+    <header data-bar class="sticky top-2 z-30 md:top-4"><div class="relative wrap flex min-h-16 items-center justify-between gap-4 rounded-xl border bg-background/92 px-4 shadow-lg backdrop-blur"><Brand site={site} />{full && <><Links /><div class={`hidden ${at.box}`}><Action link={site.contact} arrow={false} /></div><MenuButton page={page} wait={at.wait} floating /></>}</div></header>
   ) : kind === "center" ? (
-    <header class="sticky top-0 z-30 border-b bg-background/95 backdrop-blur"><div class="mx-auto flex max-w-6xl items-center justify-between gap-1 px-4 py-2 md:flex-col md:px-8"><Brand site={site} />{full && <><Links /><MenuButton page={page} /></>}</div></header>
+    <header data-bar class="sticky top-0 z-30 border-b bg-background/95 backdrop-blur"><div class={`wrap flex items-center justify-between gap-1 py-2 ${full ? at.stack : "md:flex-col"}`}><Brand site={site} />{full && <><Links /><MenuButton page={page} wait={at.wait} /></>}</div></header>
   ) : (
-    <header class={`sticky top-0 z-30 border-b ${kind === "dark" ? "on-deep" : "bg-background/95 backdrop-blur"}`}><div class="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-4 px-4 py-2 md:px-8"><Brand site={site} />{full && kind !== "simple" && <><Links extra={kind === "button" ? "ml-auto" : ""} />{kind !== "classic" && <div class="hidden md:block"><Action link={site.contact} arrow={false} /></div>}</>}{full && <MenuButton page={page} always={kind === "simple"} />}</div></header>
+    <header data-bar class={`sticky top-0 z-30 border-b ${kind === "dark" ? "on-deep" : "bg-background/95 backdrop-blur"}`}><div class="wrap flex min-h-16 items-center justify-between gap-4 py-2"><Brand site={site} />{full && kind !== "simple" && <><Links extra={kind === "button" ? "ml-auto" : ""} />{kind !== "classic" && <div class={`hidden ${at.box}`}><Action link={site.contact} arrow={false} /></div>}</>}{full && <MenuButton page={page} wait={at.wait} always={kind === "simple"} />}</div></header>
   )}
 </>

@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Art from "@/views/components/base/Art.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, text, items, top, turn, seed } = props;
+// The small portrait is always there; the large one is only for people with a pointer, so it is hidden from screen readers.
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div data-move="names" class="relative"><ul class="border-b">{items.map((item, i) => <li key={item.name} class="border-t"><div class="relative flex items-center gap-4 py-4 md:gap-8 md:py-6"><span class="size-16 shrink-0 overflow-hidden rounded-full">{item.image ? <Picture image={item.image} class="aspect-square rounded-none" sizes="64px" /> : <span class="relative flex size-full items-center justify-center"><span class="absolute inset-0 opacity-60"><Art seed={seed + i} /></span><span class="relative flex size-8 items-center justify-center rounded-full bg-card font-semibold" aria-hidden="true">{item.name[0]}</span></span>}</span><div class="min-w-0 flex-1 items-baseline justify-between gap-8 md:flex"><h3 class="text-h2 break-words md:text-h1">{item.name}</h3><p class="text-muted-foreground">{item.role}</p></div>{!item.image && <span class="pointer-events-none absolute inset-y-0 right-0 w-40" data-empty={`items.${i}.image`}></span>}</div><div data-face aria-hidden="true" class="aspect-[4/5] overflow-hidden rounded-xl shadow-xl">{item.image ? <img src={item.image.src} srcSet={item.image.srcset} sizes="224px" alt="" loading="lazy" decoding="async" class="size-full object-cover" /> : <Art seed={seed + i} />}</div></li>)}</ul></div>
+</Band>

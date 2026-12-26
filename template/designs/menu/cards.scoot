@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, groups, top, turn } = props;
+// No empty places in a row: one card lies flat, two and four go in two columns.
+const columns = (n) => (n === 1 ? "" : n === 2 || n === 4 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3");
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div class="grid gap-16">{groups.map((g) => <div key={g.name}><h3 class="text-h2">{g.name}</h3><ul class={`mt-6 grid gap-4 ${columns(g.items.length)}`}>{g.items.map((item) => <li key={item.name} data-reveal data-card class={`flex flex-col rounded-xl border bg-card p-6 ${g.items.length === 1 ? "sm:flex-row sm:items-center sm:justify-between sm:gap-8" : ""}`}><div class="min-w-0"><p class="text-h3 break-words">{item.name}</p>{item.text && <p class="mt-1 text-muted-foreground">{item.text}</p>}</div>{item.price && <p class={`mt-auto pt-4 font-semibold text-link tabular-nums ${g.items.length === 1 ? "sm:mt-0 sm:pt-0" : ""}`}>{item.price}</p>}</li>)}</ul></div>)}</div>
+</Band>

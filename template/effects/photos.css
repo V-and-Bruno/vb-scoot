@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+/* A picture cannot carry extra parts, so everything here is done to the picture itself. When it grows, it is cut by as much and keeps its edges. */
+[data-photos="soft"] [data-photo] { mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent) intersect, linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+[data-photos="corners"] [data-photo] { clip-path: inset(0 round min(5rem, 22%) 0); }
+:is([data-photos="soft"], [data-photos="corners"]) :has(> [data-photo]) { box-shadow: none; }
+[data-photos="duo"] [data-photo][data-in] { filter: url(#duo); }
+@media (hover: hover) { [data-photos="duo"] [data-photo]:hover { filter: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  html.js:not([data-motion="none"]) {
+    &[data-photos="zoom"] [data-photo] { clip-path: inset(0 round var(--r, 0px)); transition: scale 1.4s cubic-bezier(0.22, 1, 0.36, 1), clip-path 1.4s cubic-bezier(0.22, 1, 0.36, 1); }
+    &[data-photos="zoom"] [data-photo]:not([data-in]) { scale: 1.1; clip-path: inset(4.55% round var(--r, 0px)); }
+    &[data-photos="gray"] [data-photo] { transition: filter 1.2s ease-out 300ms; }
+    &[data-photos="gray"] [data-photo]:not([data-in]) { filter: grayscale(1); }
+    &[data-photos="sharp"] [data-photo] { transition: filter 900ms ease-out 150ms; }
+    &[data-photos="sharp"] [data-photo]:not([data-in]) { filter: blur(14px); }
+    &[data-photos="corners"] [data-photo] { transition: clip-path 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+    &[data-photos="lean"] :is([data-photo], :has(> [data-photo])) { transition: rotate 300ms ease-out; }
+    /* --p goes from 1 (below) to -1 (above). The cut moves against the picture, so its edges stay where they are. */
+    &[data-photos="depth"] [data-photo] { scale: 1.12; translate: 0 calc(var(--p, 0) * -5%); clip-path: inset(calc(5.357% + var(--p, 0) * 4.464%) 5.357% calc(5.357% - var(--p, 0) * 4.464%) round var(--r, 0px)); }
+    @media (hover: hover) {
+      &[data-photos="zoom"] [data-photo][data-in]:hover { scale: 1.06; clip-path: inset(2.83% round var(--r, 0px)); }
+      &[data-photos="corners"] [data-photo]:hover { clip-path: inset(0 round 0 min(5rem, 22%)); }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, action, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <!-- A light runs once around the edge of the card, and again when you point at it. -->
+  <div data-reveal data-move="list-glow" class="relative isolate mx-auto max-w-3xl"><span data-light aria-hidden="true"></span><div class="rounded-xl bg-card px-6 py-16 text-center md:px-16"><Title data-title class="text-h2 break-words">{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}<div class="mt-8"><Action link={action} /></div></div></div>
+</Band>

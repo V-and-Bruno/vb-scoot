@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, items, top, turn } = props;
+// Four dates fit next to each other on a wide screen, so there is nothing to step through there.
+const wide = items.length < 5 ? "lg:w-1/4" : "";
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div data-move="swipe"><ol data-track>{items.map((item) => <li key={item.title} class={`w-72 max-w-[85%] md:w-80 ${wide}`}><p class="pr-6 pb-4 text-h2 text-link">{item.when}</p><div class="relative border-t-2 border-primary/40 pt-8 pr-8"><span class="absolute -top-[9px] left-0 size-4 rounded-full bg-primary" aria-hidden="true"></span><h3 class="text-h3 break-words">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></div></li>)}</ol></div>
+</Band>

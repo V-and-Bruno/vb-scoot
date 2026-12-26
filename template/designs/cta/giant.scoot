@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, action, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <Title data-title data-reveal class="text-mega break-words">{title}</Title>
+  <div data-reveal class="mt-8 flex flex-wrap items-center justify-between gap-6 border-t-2 border-primary pt-8">{text && <p class="max-w-xl text-lead text-muted-foreground">{text}</p>}<Action link={action} /></div>
+</Band>

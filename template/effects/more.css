@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+/* What the newer kinds of sections need. The script in runtime/effects/more.ts sets data-on; without it everything is simply shown. */
+
+/* data-move="tabs" */
+[data-move="tabs"] { display: grid; gap: 1.5rem; }
+[data-move="tabs"] [role="tablist"] { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+[data-move="tabs"][data-side] [role="tablist"] { justify-content: flex-start; }
+[data-move="tabs"] [role="tab"] { min-height: 2.75rem; padding: 0.5rem 1.25rem; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-weight: 600; cursor: pointer; transition: background-color 150ms, color 150ms; }
+[data-move="tabs"] [role="tab"]:hover { border-color: var(--primary); }
+[data-move="tabs"] [role="tab"][aria-selected="true"] { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); }
+@media (min-width: 768px) {
+  [data-move="tabs"][data-side][data-on] { grid-template-columns: 16rem minmax(0, 1fr); align-items: start; gap: 2rem; }
+  [data-move="tabs"][data-side] [role="tablist"] { flex-direction: column; justify-content: flex-start; gap: 0; border-left: 1px solid var(--border); }
+  [data-move="tabs"][data-side] [role="tab"] { min-height: 3.5rem; margin-left: -2px; padding: 0.5rem 1.5rem; border: 0; border-left: 3px solid transparent; border-radius: 0; background: none; color: var(--muted-foreground); text-align: left; }
+  [data-move="tabs"][data-side] [role="tab"]:hover { color: var(--foreground); }
+  [data-move="tabs"][data-side] [role="tab"][aria-selected="true"] { border-left-color: var(--primary); background: none; color: var(--foreground); }
+}
+[data-move="tabs"][data-on] h3[hidden] + p { margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) { [data-move="tabs"][data-on] > [data-panel] > * { animation: more-in 250ms ease-out; } }
+@keyframes more-in { from { opacity: 0; translate: 0 8px; } }
+
+/* data-move="wipe": the thumb is 44 pixels wide, so the line can be held with a finger. The line follows the middle of it. */
+[data-move="wipe"] > figure > figcaption { left: 1rem; }
+[data-move="wipe"][data-on] { --x: calc(22px + (100% - 44px) * var(--at, 0.5)); position: relative; }
+[data-move="wipe"][data-on] > * { grid-area: 1 / 1; }
+[data-move="wipe"][data-on] > figure + figure { clip-path: inset(0 0 0 var(--x)); }
+[data-move="wipe"][data-on] > figure + figure > figcaption { left: auto; right: 1rem; }
+[data-move="wipe"] > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; appearance: none; }
+[data-move="wipe"] > input::-webkit-slider-thumb { width: 44px; height: 100vh; appearance: none; }
+[data-move="wipe"] > input::-moz-range-thumb { width: 44px; height: 100vh; border: 0; }
+[data-move="wipe"] > [data-line] { position: absolute; top: 0; bottom: 0; left: var(--x); width: 4px; margin-left: -2px; background: var(--card); pointer-events: none; }
+[data-move="wipe"] > [data-line]::after { content: "‹ ›"; position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--card); color: var(--foreground); font: 700 1.25rem / 1 system-ui, sans-serif; box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); translate: -50% -50%; }
+[data-move="wipe"] > input:focus-visible + [data-line]::after { outline: 3px solid var(--ring); outline-offset: 3px; }
+
+/* The torn edge of a ticket. */
+[data-torn] { mask: radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) 0 0 / 100% 16px; }
+
+/* One very long word breaks instead of being cut off. */
+[data-section] { overflow-wrap: break-word; }

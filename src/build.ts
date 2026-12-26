@@ -4,16 +4,16 @@
 import { cpSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build as bundle, type BuildFailure, type Plugin } from "esbuild";
-import { SECTION_NAMES, sendingOf } from "../catalog/index.ts";
-import { adminCss, buildImages, ogImage, siteCss } from "./assets.ts";
+import { build as bundle, context, type BuildContext, type BuildFailure, type BuildOptions, type Plugin } from "esbuild";
+import { SECTION_NAMES, designsOf, mayGoTo, sendingOf } from "../catalog/index.ts";
+import { adminCss, buildImages, ogImage, packageFile, siteCss } from "./assets.ts";
 import { ScootError, type Problem } from "./errors.ts";
 import { HOME, hash, type Project } from "./project.ts";
 import { llms, robots, seoOf, sitemap } from "./seo.ts";
 import { camel } from "./spec.ts";
 import { controllerFile, functionsFile, inOrder, migrate, NOTE, pageFile, pagesController, routesFile, schemaFile, typesFile } from "./tables.ts";
 import { compileScoot } from "./scoot-file.ts";
-import { appDocs } from "./docs.ts";
+import { appDocs, appDocsHtml } from "./docs.ts";
 
 export const COMPATIBLE = "2026-09-01";
 const workerName = (p: Project): string => p.brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "my-site";
@@ -54,8 +54,19 @@ export function generate(p: Project): Problem[] {
   return said.filter((x) => x !== null);
 }
 
+/** Which file of the icon library holds an icon. Naming the file saves reading 2,000 others at every build. */
+let icons: Map<string, string> | null = null;
+function oneByOne(code: string): string {
+  return code.replace(/^import \{([^}]*)\} from "lucide-react";?$/gm, (whole, names: string) => {
+    icons ??= new Map([...readFileSync(packageFile("lucide-react", "dist/esm/lucide-react.mjs"), "utf8").matchAll(/^export \{([^}]*)\} from '\.\/(icons\/[\w-]+\.mjs)';$/gm)].flatMap(([, all, file]) => [...all!.matchAll(/default as (\w+)/g)].map(([, name]) => [name!, file!] as const)));
+    const wanted = names.split(",").map((x) => x.trim()).filter(Boolean).map((x) => x.split(/\s+as\s+/));
+    // One that is not an icon of its own, such as a type: the library is read as usual.
+    return wanted.every(([name]) => icons!.has(name!)) ? wanted.map(([name, as]) => `import ${as ?? name} from ${JSON.stringify(packageFile("lucide-react", `dist/esm/${icons!.get(name!)!}`))};`).join(" ") + "\n".repeat(whole.split("\n").length - 1) : whole;
+  });
+}
 const pageFiles = (p: Project): Plugin => ({ name: "page-files", setup(b) {
-  b.onLoad({ filter: /\.scoot$/ }, ({ path }) => ({ contents: compileScoot(readFileSync(path, "utf8"), path.slice(p.root.length + 1).replaceAll("\\", "/")), loader: "tsx", resolveDir: dirname(path) }));
+  b.onLoad({ filter: /\.scoot$/ }, ({ path }) => ({ contents: oneByOne(compileScoot(readFileSync(path, "utf8"), path.slice(p.root.length + 1).replaceAll("\\", "/"))), loader: "tsx", resolveDir: dirname(path) }));
+  b.onLoad({ filter: /[\\/](?:ui|admin|views)[\\/].*\.tsx$/ }, ({ path }) => ({ contents: oneByOne(readFileSync(path, "utf8")), loader: "tsx", resolveDir: dirname(path) }));
 } });
 const scoot: Plugin = { name: "vb-scoot", setup(b) {
   const at = (file: string) => () => ({ path: join(HOME, "runtime", file) });
@@ -65,11 +76,29 @@ const scoot: Plugin = { name: "vb-scoot", setup(b) {
   b.onResolve({ filter: /^vb-scoot\/site$/ }, at("site.tsx"));
 } };
 
+/** Pages without sign-in are never asked for one, so half of the library code stays out of their build. */
+const noSignIn: Plugin = { name: "no-sign-in", setup(b) {
+  b.onResolve({ filter: /^(?:better-auth|@better-auth\/drizzle-adapter)$/ }, () => ({ path: "none", namespace: "no-sign-in" }));
+  b.onLoad({ filter: /.*/, namespace: "no-sign-in" }, () => ({ contents: "export const betterAuth = null, drizzleAdapter = null;" }));
+} };
+
+/** While the preview runs, the bundler remembers what it has read, so a change shows up in a fraction of the time. */
+let warm: Map<string, Promise<BuildContext>> | null = null;
+export function stayWarm(on: boolean): void {
+  for (const c of warm?.values() ?? []) void c.then((x) => x.dispose(), () => undefined);
+  warm = on ? new Map() : null;
+}
+async function bundled(options: BuildOptions): Promise<void> {
+  if (warm === null) { await bundle(options); return; }
+  const key = JSON.stringify([options, options.plugins?.map((x) => x.name)]);
+  if (!warm.has(key)) warm.set(key, context(options));
+  await (await warm.get(key)!).rebuild();
+}
 async function run(p: Project, options: Parameters<typeof bundle>[0]): Promise<void> {
   const nodePaths: string[] = [];
   for (let at = HOME; ; at = dirname(at)) { if (existsSync(join(at, "node_modules"))) nodePaths.push(join(at, "node_modules")); if (dirname(at) === at) break; }
   try {
-    await bundle({ absWorkingDir: p.root, bundle: true, format: "esm", target: "es2023", jsx: "automatic", logLevel: "silent", nodePaths, plugins: [pageFiles(p), scoot], minify: p.config.stage === "production", alias: { "@/views/components/ui": existsSync(p.path("src/views/components/ui")) ? p.path("src/views/components/ui") : join(HOME, "template/ui"), "@": p.path("src") }, ...options, define: { "process.env.NODE_ENV": JSON.stringify(p.config.stage), ...options.define } });
+    await bundled({ absWorkingDir: p.root, bundle: true, format: "esm", target: "es2023", jsx: "automatic", logLevel: "silent", nodePaths, plugins: [pageFiles(p), scoot, ...(p.config.mode === "web" ? [] : [noSignIn])], minify: p.config.stage === "production", alias: { "@/views/components/ui": existsSync(p.path("src/views/components/ui")) ? p.path("src/views/components/ui") : join(HOME, "template/ui"), "@": p.path("src") }, ...options, define: { "process.env.NODE_ENV": JSON.stringify(p.config.stage), ...options.define } });
   } catch (e) {
     const first = (e as BuildFailure).errors?.[0];
     if (first === undefined) throw e;
@@ -91,6 +120,8 @@ export async function buildSite(p: Project): Promise<Result> {
   if (!pages.some((x) => x.path === "/")) throw new ScootError("page.home", 'There is no page at "/".', "One page must be the home page.", { run: "vbs go pages" });
   for (const page of pages) for (const s of page.sections) if (p.content(page.name, s.id) === null) throw new ScootError("content.none", `The section "${s.id}" on the page "${page.name}" has no words yet.`, "Write them.", { run: `vbs go section:${page.name}/${s.id}` });
   const web = config.mode === "web";
+  // A project made with an older version does not have the newer kinds of sections yet.
+  for (const s of SECTION_NAMES) if (!p.has(`src/views/sections/${s}.scoot`)) cpSync(join(HOME, "template/views/sections", `${s}.scoot`), p.path(`src/views/sections/${s}.scoot`));
   p.remove("dist");
   let files = 0;
   const out = (file: string, data: string | Uint8Array): void => { files += 1; p.write(`dist/client/${file}`, data); };
@@ -106,16 +137,22 @@ export async function buildSite(p: Project): Promise<Result> {
   const urls = { css: named("site", "css", css), js: named("site", "js", p.text(".vbs/build/site.js")), adminJs: web ? named("admin", "js", p.text(".vbs/build/admin.js")) : "", adminCss: web ? named("admin", "css", await adminCss(out)) : "" };
   const docs = appDocs(p);
   p.write("docs/APP.md", docs);
+  p.write("docs/APP.html", appDocsHtml(p));
 
   const used = SECTION_NAMES.filter((s) => web || pages.some((x) => x.sections.some((y) => y.section === s)));
+  // A static page needs only the designs it shows; in a web app the panel can choose any.
+  const shown = used.flatMap((s) => designsOf(s).slice(1).filter((d) => web || pages.some((x) => x.sections.some((y) => y.section === s && p.content(x.name, y.id)?.["style"] === d))).map((d) => `${s}/${d}`));
+  const fileOf = (d: string): string => { const own = p.path(`src/views/designs/${d}.scoot`); return existsSync(own) ? own : join(HOME, "template/designs", `${d}.scoot`); };
   const own = web && p.has("src/middleware/custom.ts");
   p.write(".vbs/entry.ts", `import { createSite } from "vb-scoot/site";
 ${used.map((s) => `import S_${s} from "@/views/sections/${s}.scoot";`).join("\n")}
+${shown.map((d, i) => `import D${i} from ${JSON.stringify(fileOf(d))};`).join("\n")}
 ${pages.map((x, i) => `import P${i} from "@/views/pages/${x.name}.scoot";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`).join("\n")}
 ${web ? 'import router from "@/routes";\nimport * as schema from "@/db/schema";' : "const router = null, schema = {};"}
 ${own ? 'import before from "@/middleware/custom";' : "const before = null;"}
 export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, tables: ${JSON.stringify(web ? tables : [])}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},
   sections: { ${used.map((s) => `${JSON.stringify(s)}: S_${s}`).join(", ")} },
+  designs: { ${shown.map((d, i) => `${JSON.stringify(d)}: D${i}`).join(", ")} },
   pages: { ${pages.map((x, i) => `${JSON.stringify(x.name)}: { view: P${i}, seo: E${i}, spec: ${JSON.stringify(x)}, contents: ${JSON.stringify(Object.fromEntries(x.sections.map((s) => [s.id, p.content(x.name, s.id)])))} }`).join(",\n    ")} } } as any);
 ${web ? "export default site.server();" : ""}
 `);
@@ -124,9 +161,9 @@ ${web ? "export default site.server();" : ""}
     const { site } = (await import(`${pathToFileURL(p.path(".vbs/build/index.js")).href}?v=${hash(p.text(".vbs/build/index.js"))}`)) as { site: { show(name: string): Promise<string> } };
     for (const page of pages) out(page.path === "/" ? "index.html" : `${page.path.slice(1)}/index.html`, await site.show(page.name));
     if (!p.has("public/404.html")) out("404.html", (await site.show(pages[0]!.name)).replace(/<main id="main">[\s\S]*<\/main>/, '<main id="main" class="flex min-h-96 flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">This page took another road</h1><a class="underline" href="/">Back to the start</a></main>').replace("</title>", '</title><meta name="robots" content="noindex">'));
-    const { host } = sendingOf(config, brand), outside = host === null ? "" : ` ${host}`;
+    const outside = mayGoTo(sendingOf(config, brand));
     const open = config.gtm !== null && config.stage === "production";
-    out("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'${outside}; img-src 'self' data:${open ? " https:" : ""}; style-src 'self' 'unsafe-inline'; script-src 'self'${open ? " 'unsafe-inline' https:" : ""}; connect-src 'self'${outside}${open ? " https:; frame-src https:" : ""}\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`);
+    out("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'${outside.form}; img-src 'self' data:${open ? " https:" : ""}; style-src 'self' 'unsafe-inline'; script-src 'self'${open ? " 'unsafe-inline' https:" : ""}; connect-src 'self'${outside.connect}${open ? " https:; frame-src https:" : ""}\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`);
   } else out("_headers", "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");
   out("robots.txt", robots(config.url, web));
   out("llms.txt", llms(brand, pages, config.url));

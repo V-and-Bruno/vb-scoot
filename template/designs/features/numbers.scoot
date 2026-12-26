@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid gap-x-8 gap-y-8 sm:grid-cols-2 md:gap-y-16 lg:grid-cols-3">{items.map((item, i) => <li key={item.title} data-reveal class="border-t-2 border-primary pt-6"><span class="block text-h1 text-link tabular-nums" aria-hidden="true">0{i + 1}</span><h3 class="mt-6 text-h3 break-words">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></li>)}</ul>
+</Band>

@@ -6,7 +6,7 @@ const Title = top ? "h1" : "h2";
 ---
 <section id={id} data-section={id} class="px-4 py-16 md:px-8 md:py-24">
   <div data-reveal class="relative isolate mx-auto max-w-6xl overflow-hidden rounded-xl px-4 py-16 text-center on-main md:px-8 md:py-24"><Background kind={background} />
-    <Title class="mx-auto max-w-2xl text-h2">{title}</Title>
+    <Title data-title class="mx-auto max-w-2xl text-h2">{title}</Title>
     {text && <p class="mx-auto mt-4 max-w-2xl text-lead">{text}</p>}
     <div class="mt-8"><Action link={action} /></div>
   </div>

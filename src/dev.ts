@@ -8,7 +8,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import { buildSite, type Result } from "./build.ts";
+import { buildSite, generate, stampOf, stayWarm, type Result } from "./build.ts";
 import { ScootError, tell } from "./errors.ts";
 import { hash, type Project } from "./project.ts";
 import { readSecrets } from "./secrets.ts";
@@ -16,7 +16,8 @@ import { addImage } from "./assets.ts";
 import { missingPictures, putPicture } from "./pictures.ts";
 import { History } from "./history.ts";
 import { setting } from "./settings.ts";
-import { toolbar, tries } from "./toolbar.ts";
+import type { Config } from "./spec.ts";
+import { rooms, toolbar, touches, tries } from "./toolbar.ts";
 import { hashPassword } from "../runtime/password.ts";
 
 /** Cloudflare's D1, played by the SQLite inside Node.js. The same code then runs on both. */
@@ -83,13 +84,30 @@ const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".c
 const send = (res: ServerResponse, status: number, type: string, body: string | Uint8Array): void => { res.writeHead(status, { "content-type": type, "cache-control": "no-store" }); res.end(body); };
 const read = async (req: IncomingMessage, most = 5e6): Promise<Buffer> => { const parts: Buffer[] = []; let size = 0; for await (const part of req) { size += (part as Buffer).length; if (size > most) throw new Error("too large"); parts.push(part as Buffer); } return Buffer.concat(parts); };
 
+/** What the scooter menu may change: how things look, and nothing else. @returns how to take it back */
+export function tryOut(p: Project, name: string, value: string): () => void {
+  const at = /^(?:design|hero):([\w-]+)(?:\/([\w-]+))?$/.exec(name), page = at?.[1] ?? "";
+  if (at === null ? ![...tries(p, ""), ...touches(p)].some((t) => t.name === name) : p.page(page) === undefined) throw new ScootError("set.unknown", "This cannot be changed here.", "Use vbs set.");
+  const before = p.config, room = rooms(p, page).find((r) => r.id === (at?.[2] ?? p.page(page)?.sections.find((s) => s.section === "hero")?.id));
+  setting(p, name, value);
+  if (at !== null) return () => { setting(p, name, room!.now); };
+  const now = p.config, changed = (Object.keys(now) as (keyof Config)[]).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(before[k]));
+  return () => p.setConfig(Object.fromEntries(changed.map((k) => [k, before[k]])));
+}
+
 /** Look at the site while working on it. Only this computer can reach it. */
 export async function dev(p: Project, port: number, say: (text: string) => void): Promise<{ server: Server; stop(): void }> {
   let app: Awaited<ReturnType<typeof openApp>> | null = null;
   let broken: string | null = null;
   const live = new Set<ServerResponse>();
+  // Every build has a number, so a page knows when it is old. `seen` is what the last build was made from.
+  let builds = 0, seen = "";
   const make = async (): Promise<Result | null> => {
     try {
+      // The files the framework writes come first: they are part of what the build is made from.
+      seen = stampOf(p);
+      if (p.config.mode !== "blank") generate(p);
+      seen = stampOf(p);
       const result = await buildSite(p);
       app?.close();
       app = result.web ? await openApp(p) : null;
@@ -100,25 +118,44 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
       broken = e instanceof ScootError ? tell(e.problem) : String((e as Error).stack);
       say(broken);
       return null;
-    } finally { for (const res of live) res.write("data: 1\n\n"); }
+    } finally { builds += 1; for (const res of live) res.write(`data: ${builds}\n\n`); }
   };
+  stayWarm(true);
   await make();
+  // One build after another, and none when nothing changed since the last one started.
+  let busy: Promise<unknown> = Promise.resolve();
+  const again = (): void => { busy = busy.then(async () => { if (stampOf(p) !== seen) await make(); }).catch((e: unknown) => say(String(e))); };
+  /** What was tried in the scooter menu, so that it can be taken back one by one. */
+  const tried: { what: string; back: () => void }[] = [];
+  const saved = (what: string): void => { if (p.config.mode !== "blank") generate(p); new History(p.root).save(what); again(); };
+  const refused = (e: unknown): string => JSON.stringify({ error: e instanceof ScootError ? `${e.problem.what} ${e.problem.fix}` : "This did not work." });
+  /** The page asks for the script with the number of its build. */
+  const numbered = (html: string): string => html.replace("/__vbs/toolbar.js", `/__vbs/toolbar.js?${builds}`);
   const answer = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
     // Only names of this computer: another website must not reach the preview through a made-up name.
     if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return send(res, 403, "text/plain", "Open the preview at http://localhost");
-    if (url.pathname === "/__vbs/live") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(":\n\n"); live.add(res); res.on("close", () => live.delete(res)); return; }
+    if (url.pathname === "/__vbs/live") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(`data: ${builds}\n\n`); live.add(res); res.on("close", () => live.delete(res)); return; }
     if (url.pathname === "/__vbs/toolbar.js") return send(res, 200, TYPES[".js"]!, toolbar());
-    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p) }));
+    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), touches: touches(p), sections: rooms(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p), undo: tried.length > 0 }));
     if (url.pathname === "/__vbs/set" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
-      const { name, value } = JSON.parse((await read(req)).toString()) as Record<string, unknown>;
       try {
-        if (!tries(p, String(name).replace(/^hero:/, "")).some((t) => t.name === name)) throw new ScootError("set.unknown", "This cannot be changed here.", "Use vbs set.");
-        setting(p, String(name), String(value));
-        new History(p.root).save(`${String(name)} is ${String(value)}`);
+        const sent = JSON.parse((await read(req)).toString()) as Record<string, unknown>, what = `${String(sent["name"])} is ${String(sent["value"])}`;
+        tried.push({ what, back: tryOut(p, String(sent["name"]), String(sent["value"])) });
+        saved(what);
         return send(res, 200, TYPES[".json"]!, '{"ok":true}');
-      } catch (e) { return send(res, 400, TYPES[".json"]!, JSON.stringify({ error: e instanceof ScootError ? `${e.problem.what} ${e.problem.fix}` : "This did not work." })); }
+      } catch (e) { return send(res, 400, TYPES[".json"]!, refused(e)); }
+    }
+    if (url.pathname === "/__vbs/undo" && req.method === "POST") {
+      if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
+      try {
+        const last = tried.pop();
+        if (last === undefined) throw new ScootError("undo.none", "There is nothing to take back here.", "In the terminal, vbs history shows every saved state.");
+        last.back();
+        saved(`back from "${last.what}"`);
+        return send(res, 200, TYPES[".json"]!, '{"ok":true}');
+      } catch (e) { return send(res, 400, TYPES[".json"]!, refused(e)); }
     }
     if (url.pathname === "/__vbs/picture" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
@@ -136,11 +173,13 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
       const problem = nameEvent(p, String(sent["page"]), String(sent["section"]), String(sent["label"]), String(sent["name"]));
       return send(res, problem === null ? 200 : 400, TYPES[".json"]!, JSON.stringify(problem === null ? { ok: true } : { error: problem }));
     }
-    if (broken !== null) return send(res, 500, TYPES[".html"]!, `<!doctype html><meta name="viewport" content="width=device-width"><title>Stopped</title><body style="margin:0;padding:32px;background:#14161a;color:#f1f2f4;font:16px/1.6 system-ui"><h1>The scooter stopped</h1><pre style="white-space:pre-wrap;font:15px/1.7 ui-monospace,monospace">${broken.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre><script src="/__vbs/toolbar.js" data-page=""></script>`);
+    // While a build runs, the old files are gone and the new ones are not there yet.
+    for (let now; now !== busy;) await (now = busy);
+    if (broken !== null) return send(res, 500, TYPES[".html"]!, numbered(`<!doctype html><meta name="viewport" content="width=device-width"><title>Stopped</title><body style="margin:0;padding:32px;background:#14161a;color:#f1f2f4;font:16px/1.6 system-ui"><h1>The scooter stopped</h1><pre style="white-space:pre-wrap;font:15px/1.7 ui-monospace,monospace">${broken.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre><script src="/__vbs/toolbar.js" data-page=""></script>`));
     const path = decodeURIComponent(url.pathname);
     if (!path.includes("..") && !path.includes("\0")) for (const file of [path, `${path.replace(/\/$/, "")}/index.html`]) {
       const full = join(p.root, "dist/client", file);
-      if (extname(file) !== "" && !file.startsWith("/_") && existsSync(full)) return send(res, 200, TYPES[extname(file)] ?? "application/octet-stream", readFileSync(full));
+      if (extname(file) !== "" && !file.startsWith("/_") && existsSync(full)) return send(res, 200, TYPES[extname(file)] ?? "application/octet-stream", extname(file) === ".html" ? numbered(readFileSync(full, "utf8")) : readFileSync(full));
     }
     if (app === null) return send(res, 404, TYPES[".html"]!, p.has("dist/client/404.html") ? p.text("dist/client/404.html") : "Not found");
     const headers = new Headers();
@@ -151,19 +190,18 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     reply.headers.forEach((v, k) => { if (k !== "set-cookie") res.setHeader(k, v); });
     const cookies = reply.headers.getSetCookie();
     if (cookies.length > 0) res.setHeader("set-cookie", cookies);
-    res.end(Buffer.from(await reply.arrayBuffer()));
+    res.end(reply.headers.get("content-type")?.includes("html") === true ? numbered(await reply.text()) : Buffer.from(await reply.arrayBuffer()));
   };
   const server = createServer((req, res) => { answer(req, res).catch((e) => { say(String(e)); if (!res.headersSent) send(res, 500, "text/plain", "Something went wrong."); else res.end(); }); });
   await new Promise<void>((done, fail) => { server.once("error", (e: NodeJS.ErrnoException) => fail(e.code === "EADDRINUSE" ? new ScootError("dev.port", `Something already uses port ${port}.`, "Use another number.", { run: `vbs dev --port ${port + 1}` }) : e)); server.listen(port, "127.0.0.1", done); });
   let timer: NodeJS.Timeout | undefined;
-  let busy: Promise<unknown> = Promise.resolve();
-  let last = Date.now();
-  const watchers = ["src", "public", "vbs.json"].filter((f) => p.has(f)).map((f) => watch(p.path(f), { recursive: f !== "vbs.json" }, () => {
+  // vbs.json is watched through its folder: going back in history puts a new file in its place, and a watch on the old one would be lost.
+  const watchers = [...["src", "public"].filter((f) => p.has(f)), "."].map((f) => watch(p.path(f), { recursive: f !== "." }, (_, file) => {
+    if (f === "." && file !== "vbs.json") return;
     clearTimeout(timer);
-    // The build writes a few files itself; that must not start another one.
-    timer = setTimeout(() => { busy = busy.then(async () => { if (Date.now() - last < 700) return; await make(); last = Date.now(); }); }, 150);
+    timer = setTimeout(again, 150);
   }));
-  return { server, stop: () => { clearTimeout(timer); watchers.forEach((w) => w.close()); live.forEach((r) => r.end()); server.close(); server.closeAllConnections(); app?.close(); } };
+  return { server, stop: () => { clearTimeout(timer); stayWarm(false); watchers.forEach((w) => w.close()); live.forEach((r) => r.end()); server.close(); server.closeAllConnections(); app?.close(); } };
 }
 
 /** @returns what is wrong, or null when it is saved */

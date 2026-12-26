@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, left, leftPoints, right, rightPoints, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn}>
+  <div data-reveal class="grid gap-8 md:grid-cols-2 md:gap-0">{[[left, leftPoints], [right, rightPoints]].map(([name, points], side) => <div key={side} class={side === 0 ? "md:pr-16" : "md:border-l md:pl-16"}><h3 class={`border-b-2 pb-4 text-h2 break-words ${side === 0 ? "text-muted-foreground" : "border-primary"}`}>{name}</h3><ul>{points.map((p) => <li key={p} class={`flex gap-4 border-b py-4 ${side === 0 ? "text-muted-foreground" : ""}`}>{side === 0 ? <span class="w-5 shrink-0 text-center" aria-hidden="true">–</span> : <span class="mt-1 text-link"><Icon name="check" /></span>}<span class="min-w-0 break-words">{p}</span></li>)}</ul></div>)}</div>
+</Band>

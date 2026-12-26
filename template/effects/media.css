@@ -1,0 +1,115 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+/* What the picture and people designs need. Without a script, and for people who ask for less motion, all of them are plain lists. */
+
+/* From one side of the screen to the other, out of the column of the page. */
+[data-wide] { margin-inline: calc(50% - 50vw); }
+
+/* Two rows that glide in opposite ways are stopped together, with one button. */
+[data-both]:is(:hover, :focus-within, :has([data-paused])) [data-track] { animation-play-state: paused !important; }
+[data-both] > :not(:last-child):not([data-move]) { display: none; }
+
+/* gallery/large */
+[data-viewer] { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; }
+[data-viewer][open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+[data-viewer] > img { width: 100%; height: 100%; object-fit: contain; padding: 1rem 1rem 0; pointer-events: none; }
+html:has([data-viewer][open]) { overflow: hidden; }
+
+/* gallery/stage */
+[data-move="stage"] > [data-track] { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+[data-move="stage"] > [data-track] > * { flex: none; width: 100%; scroll-snap-align: start; }
+[data-pick] { opacity: 0.6; }
+[data-pick]:is(:hover, :focus-visible, [aria-current]) { opacity: 1; }
+[data-pick][aria-current] { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* gallery/flow: the row starts and ends in the middle, so every picture can face you. */
+[data-flow] > [data-track] { padding-inline: calc(50% - var(--half)); --half: 7rem; }
+[data-flow] > [data-track] > * { width: calc(var(--half) * 2); scroll-snap-align: center; }
+[data-flow] [data-first] { scroll-initial-target: nearest; }
+@media (min-width: 768px) { [data-flow] > [data-track] { --half: 11rem; } }
+
+/* gallery/pile */
+[data-loose] > * { rotate: var(--tilt); translate: 0 var(--down); }
+
+/* team/names */
+[data-move="names"] [data-face] { display: none; }
+
+/* testimonials/one and testimonials/deck: all in the same place */
+:is([data-move="one"], [data-move="deck"])[data-on] > [data-track] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-items: center; }
+:is([data-move="one"], [data-move="deck"])[data-on] > [data-track] > * { grid-area: 1 / 1; }
+[data-move="one"][data-on] > [data-track] > * { opacity: 0; visibility: hidden; }
+[data-move="one"][data-on] > [data-track] > [data-now] { opacity: 1; visibility: visible; }
+[data-move="one"] button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+[data-move="deck"][data-on] > [data-track] { max-width: 40rem; margin-inline: auto; align-items: stretch; touch-action: pan-y; }
+[data-move="deck"][data-on] > [data-track] > * { z-index: calc(10 - var(--n)); translate: 0 calc(var(--n) * 1.25rem); scale: calc(1 - var(--n) * 0.06); }
+[data-move="deck"][data-on] > [data-track] > [data-deep] { opacity: 0; }
+
+/* contact/call and highlight/giant: letters as large as the words allow. --n is how many letters the longest line has. */
+[data-fit] { container-type: inline-size; }
+[data-fit] > * { font-size: clamp(1.25rem, calc(160cqi / var(--n)), var(--most, 6rem)); }
+@media (min-width: 768px) { [data-fit] > * { font-size: clamp(1.25rem, calc(160cqi / var(--wide, var(--n))), var(--most, 6rem)); } }
+
+/* highlight/marker */
+[data-marker] { position: relative; display: inline-block; white-space: nowrap; }
+[data-marker]::after { content: ""; position: absolute; inset: auto -0.05em -0.12em; height: 0.16em; border-radius: 1em; background: var(--second); transform-origin: left; }
+
+/* text/letter */
+[data-letter] > p:first-child::first-letter { float: left; padding: 0.08em 0.14em 0 0; font: var(--weight, 700) 2.8em / 0.9 var(--font-heading), system-ui, sans-serif; color: var(--link); }
+
+/* banner/ticker: the button to stop it stands in the bar, not below it. */
+[data-ticker] > div:not([data-move]) { margin: 0; }
+[data-ticker] button { background: transparent; border-color: currentColor; color: inherit; opacity: 1; }
+[data-ticker] [data-more] { display: none; }
+[data-ticker] [data-on] [data-more] { display: flex; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="none"]) {
+    [data-viewer][open] { animation: media-in 200ms ease-out; }
+    [data-pick] { transition: opacity 200ms ease-out; }
+    [data-loose] > * { transition: rotate 300ms ease-out, translate 300ms ease-out, scale 300ms ease-out; }
+    [data-loose] > :hover { rotate: 0deg; translate: 0 0; scale: 1.08; }
+    [data-move="one"][data-on] > [data-track] > * { transition: opacity 400ms ease-out, visibility 400ms; }
+    [data-move="deck"][data-on] > [data-track] > * { transition: translate 260ms ease-out, scale 260ms ease-out, rotate 260ms ease-out, opacity 260ms ease-out; }
+    [data-move="deck"][data-on] > [data-track] > [data-out] { translate: 70% 0; rotate: 8deg; scale: 1; opacity: 0; z-index: 11; }
+    &.js [data-reveal] [data-marker]::after { scale: 0 1; transition: scale 700ms 400ms cubic-bezier(0.22, 1, 0.36, 1); }
+    &.js [data-seen] [data-marker]::after { scale: 1 1; }
+  }
+}
+/* Only where there is a real pointer and room for the portrait. */
+@media (hover: hover) and (min-width: 768px) {
+  [data-move="names"] [data-face] { display: block; position: absolute; z-index: 20; top: 0; left: 0; width: 14rem; pointer-events: none; opacity: 0; scale: 0.9; translate: calc(var(--x, 40rem) + 2rem) calc(var(--y, 0px) - 50%); }
+  [data-move="names"] li:hover [data-face] { opacity: 1; scale: 1; }
+  [data-move="names"]:has(li:hover) li:not(:hover) h3 { opacity: 0.4; }
+}
+@media (hover: hover) and (min-width: 768px) and (prefers-reduced-motion: no-preference) { [data-move="names"] :is([data-face], h3) { transition: opacity 200ms ease-out, scale 200ms ease-out; } }
+
+/* Tied to the scrolling. Browsers that do not know this show the plain list. */
+@supports (animation-timeline: view()) and (animation-range: contain) {
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="none"]) {
+      [data-flow] > [data-track] > * { view-timeline: --turn inline; perspective: 60rem; }
+      [data-flow] > [data-track] > * > * { animation: media-turn linear both; animation-timeline: --turn; }
+
+      [data-light] { view-timeline: --light block; }
+      [data-light] > span { animation: media-light linear both; animation-timeline: --light; animation-range: cover calc(12% + var(--n) * 32%) cover calc(22% + var(--n) * 32%); }
+
+      [data-zoom] { height: 240vh; view-timeline: --zoom block; }
+      [data-zoom] > ul { display: block; position: sticky; top: 0; height: 100vh; padding: 0; overflow: clip; }
+      [data-zoom] li { position: absolute; margin: 0; animation: media-away linear both; animation-timeline: --zoom; animation-range: contain 0% contain 60%; }
+      [data-zoom] li:first-child { inset: 0; z-index: 1; animation-name: media-grow; animation-range: contain 0% contain 85%; }
+      [data-zoom] li > img { width: 100%; height: 100%; aspect-ratio: auto; }
+      [data-zoom] li:first-child > img { border-radius: 0; }
+      [data-zoom] li:nth-child(2) { left: 4%; top: 12%; width: 20%; height: 32%; --gox: -120%; --goy: -40%; }
+      [data-zoom] li:nth-child(3) { right: 4%; bottom: 10%; width: 20%; height: 36%; --gox: 120%; --goy: 40%; }
+      [data-zoom] li:nth-child(4) { right: 6%; top: 12%; width: 18%; height: 30%; --gox: 120%; --goy: -40%; }
+      [data-zoom] li:nth-child(5) { left: 6%; bottom: 14%; width: 18%; height: 28%; --gox: -120%; --goy: 40%; }
+      [data-zoom] li:nth-child(6) { left: 36%; top: 4%; width: 28%; height: 16%; --goy: -130%; }
+      [data-zoom] li:nth-child(7) { left: 36%; bottom: 4%; width: 28%; height: 16%; --goy: 130%; }
+    }
+  }
+}
+@keyframes media-in { from { opacity: 0; } }
+@keyframes media-turn { 0% { transform: rotateY(-50deg) scale(0.8); } 40%, 60% { transform: none; } 100% { transform: rotateY(50deg) scale(0.8); } }
+@keyframes media-light { from { opacity: 0.45; } to { opacity: 1; } }
+@keyframes media-grow { from { clip-path: inset(26% 28% round 1rem); } to { clip-path: inset(0 round 0); } }
+@keyframes media-away { to { translate: var(--gox, 0) var(--goy, 0); opacity: 0; } }

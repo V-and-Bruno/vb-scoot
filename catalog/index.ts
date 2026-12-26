@@ -3,11 +3,16 @@
 
 import type { Shape } from "../src/schema.ts";
 import { FORMS } from "./forms.ts";
+import { designsOf } from "./designs/index.ts";
 import { HERO_NAMES } from "./heroes.ts";
+import { KINDS } from "./kinds.ts";
 
 export * from "./palettes.ts";
 export * from "./forms.ts";
 export * from "./heroes.ts";
+export * from "./designs/index.ts";
+export * from "./effects.ts";
+export * from "./anchors.ts";
 
 // Every section a page can have. `facts` marks sections whose numbers and names must come from the user, never from a model.
 
@@ -21,8 +26,8 @@ const action = { type: "link", optional: true } as const;
 
 export const SECTIONS = {
   hero: { says: "the first thing visitors see: one promise and one button", shape: { title: { type: "text", max: 70 }, text: { type: "text", max: 200 }, action: { type: "link" }, second: action, small: { type: "text", max: 40, optional: true, hint: "a few words above the title, such as the place" }, points: { type: "words", min: 3, max: 4, each: 40, optional: true, hint: "good points of two to five words" }, image: { type: "image", optional: true }, image2: { type: "image", optional: true }, image3: { type: "image", optional: true }, style: { type: "choice", of: HERO_NAMES, optional: true } } },
-  features: { says: "three to six good points, as cards", shape: { title, text: intro, items: { type: "list", min: 3, max: 6, of: { icon: { type: "choice", of: ICONS }, title: { type: "text", max: 40 }, text: { type: "text", max: 140 } } } } },
-  steps: { says: "how it works, in order", shape: { title, text: intro, items: { type: "list", min: 2, max: 5, of: { title: { type: "text", max: 40 }, text: { type: "text", max: 140 } } } } },
+  features: { says: "what you offer, as three to six cards: services, classes, products or good points", shape: { title, text: intro, items: { type: "list", min: 3, max: 6, of: { icon: { type: "choice", of: ICONS }, title: { type: "text", max: 40 }, text: { type: "text", max: 140 } } } } },
+  steps: { says: "how something is done, one step after the other; not for a list of offers", shape: { title, text: intro, items: { type: "list", min: 2, max: 5, of: { title: { type: "text", max: 40 }, text: { type: "text", max: 140 } } } } },
   split: { says: "a text next to a picture", shape: { title, text: { type: "long", max: 600 }, points: { type: "words", min: 2, max: 5, each: 80, optional: true }, image: { type: "image", optional: true }, side: { type: "choice", of: ["left", "right"], optional: true, hint: "where the picture goes" }, action } },
   pricing: { says: "one to three plans with prices", facts: true, shape: { title, text: intro, plans: { type: "list", min: 1, max: 3, of: { name: { type: "text", max: 30 }, price: { type: "text", max: 20 }, per: { type: "text", max: 20, optional: true, hint: "for example a month" }, points: { type: "words", min: 1, max: 6, each: 60 }, action: { type: "link" } } } } },
   stats: { says: "two to four numbers to be proud of", facts: true, shape: { title: { ...title, optional: true }, items: { type: "list", min: 2, max: 4, of: { value: { type: "text", max: 12 }, label: { type: "text", max: 40 } } } } },
@@ -36,20 +41,25 @@ export const SECTIONS = {
   banner: { says: "one short line in a coloured bar, for news", shape: { text: { type: "text", max: 110 }, action } },
   highlight: { says: "one big sentence on its own, to make people pause", shape: { text: { type: "text", max: 160 }, small: { type: "text", max: 60, optional: true, hint: "a few small words above it" } } },
   bento: { says: "four or five highlights in boxes of different sizes; looks modern", shape: { title, text: intro, items: { type: "list", min: 4, max: 5, of: { icon, title: { type: "text", max: 40 }, text: { type: "text", max: 140 } } } } },
-  links: { says: "two to four large cards that lead to other pages", shape: { title, text: intro, items: { type: "list", min: 2, max: 4, of: { icon, title: { type: "text", max: 40 }, text: { type: "text", max: 120 }, action: { type: "link" } } } } },
+  links: { says: "two to four large cards, only to lead people to other pages", shape: { title, text: intro, items: { type: "list", min: 2, max: 4, of: { icon, title: { type: "text", max: 40 }, text: { type: "text", max: 120 }, action: { type: "link" } } } } },
   checklist: { says: "what is included, as a list with check marks", shape: { title, text: intro, points: { type: "words", min: 4, max: 10, each: 80 }, action } },
   compare: { says: "two lists side by side, such as before and after", shape: { title, left: { type: "text", max: 40, hint: "name of the first list" }, leftPoints: { type: "words", min: 2, max: 6, each: 80 }, right: { type: "text", max: 40, hint: "name of the second list, the better one" }, rightPoints: { type: "words", min: 2, max: 6, each: 80 } } },
   timeline: { says: "a story in steps with dates", facts: true, shape: { title, text: intro, items: { type: "list", min: 2, max: 7, of: { when: { type: "text", max: 24 }, title: { type: "text", max: 50 }, text: { type: "text", max: 160 } } } } },
   hours: { says: "opening hours, day by day", facts: true, shape: { title, text: intro, items: { type: "list", min: 1, max: 7, of: { day: { type: "text", max: 24 }, time: { type: "text", max: 30, hint: "such as 9:00 to 18:00, or Closed" } } }, action } },
-  menu: { says: "a list of things with prices, such as dishes or services", facts: true, shape: { title, text: intro, groups: { type: "list", min: 1, max: 4, of: { name: { type: "text", max: 40 }, items: { type: "list", min: 1, max: 12, of: { name: { type: "text", max: 50 }, price: { type: "text", max: 20, optional: true }, text: { type: "text", max: 100, optional: true } } } } } } },
+  menu: { says: "a long list with prices, such as dishes or treatments", facts: true, shape: { title, text: intro, groups: { type: "list", min: 1, max: 4, of: { name: { type: "text", max: 40 }, items: { type: "list", min: 1, max: 12, of: { name: { type: "text", max: 50 }, price: { type: "text", max: 20, optional: true }, text: { type: "text", max: 100, optional: true } } } } } } },
   partners: { says: "names of partners, brands or clients", facts: true, shape: { title: { ...title, optional: true }, names: { type: "words", min: 2, max: 10, each: 30 } } },
   message: { says: "a ready-made form, so visitors can write to you", shape: { title, text: intro, form: { type: "choice", of: Object.keys(FORMS), hint: Object.entries(FORMS).map(([k, f]) => `${k} (${f.says})`).join("; ") }, style: { type: "choice", of: ["side", "card", "wide", "dark"], optional: true, hint: "side shows your phone and address beside it" }, thanks: { type: "text", max: 160 } } },
   records: { says: "a list of records from a table", web: true, shape: { title, text: intro, table: { type: "table" }, columns: { type: "columns", max: 5 }, style: { type: "choice", of: ["cards", "table"], optional: true }, empty: { type: "text", max: 120, optional: true, hint: "shown when there are none" } } },
   form: { says: "a form with your own fields, that adds one record to a table", web: true, shape: { title, text: intro, table: { type: "table" }, columns: { type: "columns", max: 8 }, button: { type: "text", max: 30 }, thanks: { type: "text", max: 160 } } },
+  ...KINDS,
 } as const satisfies Record<string, SectionKind>;
 export type SectionName = keyof typeof SECTIONS;
 export const SECTION_NAMES = Object.keys(SECTIONS) as SectionName[];
-export const kindOf = (name: SectionName): SectionKind => SECTIONS[name];
+/** A section with everything it can hold, the choice of its design included. */
+export function kindOf(name: SectionName): SectionKind {
+  const kind: SectionKind = SECTIONS[name], designs = designsOf(name);
+  return designs.length === 0 ? kind : { ...kind, shape: { ...kind.shape, style: { type: "choice", of: designs, optional: true, hint: "the design" } } };
+}
 
 /** Fonts and corners. The colours come from the palette. */
 export interface Look { says: string; font: string; heading: string; radius: string; weight: number }

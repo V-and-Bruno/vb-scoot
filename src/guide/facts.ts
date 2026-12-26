@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 V and Bruno LLC
+
+import { ScootError } from "../errors.ts";
+import { CLAIMS } from "../facts.ts";
+import { isObject, type Json } from "../schema.ts";
+
+// Checks that numbers, names and claims in an answer come from what the user said.
+
+/** How many numbers in the notes count something. Phones, prices, ages, times and dates do not. */
+export function counts(notes: string): number {
+  const rest = notes.replace(/\S+@\S+|https?:\S+|#[0-9a-f]{3,6}\b/gi, " ").replace(/\+?\d[\d ()-]{6,}\d/g, " ")
+    .replace(/(?:[$€£₹]|\b[A-Z]{3}\b|\bDhs?\.?)\s?\d[\d.,]*|\d[\d.,]*\s?(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?)\b)/g, " ")
+    .replace(/\bage[sd]?\b[^.]*?\d+(?:\s*(?:to|-|–|and)\s*\d+)?/gi, " ").replace(/\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\d{1,2}:\d\d/gi, " ").replace(/\b(?:19|20)\d\d\b/g, " ");
+  return new Set(rest.match(/(?<![\w-])\d[\d,.]*\+?%?(?=\s*[a-z%])/gi) ?? []).size;
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** Every full date in the notes, as "14 March 2027". One that can be read in two ways, such as 3/4/2027, is not taken. */
+export function datesIn(notes: string): string[] {
+  const out = new Set<string>(), month = `(${MONTHS.map((m) => `${m.slice(0, 3)}(?:${m.slice(3)})?`).join("|")})`;
+  const add = (d: unknown, m: number, y: unknown): void => { const at = new Date(Date.UTC(Number(y), m, Number(d))); if (at.getUTCMonth() === m && at.getUTCDate() === Number(d)) out.add(`${Number(d)} ${MONTHS[m]} ${String(y)}`); };
+  const named = (word: string): number => MONTHS.findIndex((m) => m.slice(0, 3).toLowerCase() === word.slice(0, 3).toLowerCase());
+  for (const [, d, m, y] of notes.matchAll(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? ${month}\\.?,? (\\d{4})\\b`, "gi"))) add(d, named(m!), y);
+  for (const [, m, d, y] of notes.matchAll(new RegExp(`\\b${month}\\.? (\\d{1,2})(?:st|nd|rd|th)?,? (\\d{4})\\b`, "gi"))) add(d, named(m!), y);
+  for (const [, y, m, d] of notes.matchAll(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/g)) add(d, Number(m) - 1, y);
+  for (const [, a, b, y] of notes.matchAll(/\b(\d{1,2})[./](\d{1,2})[./](\d{4})\b/g)) { const [d, m] = [Number(a), Number(b)]; if (d === m || d > 12) add(d, m - 1, y); else if (m > 12) add(m, d - 1, y); }
+  return [...out];
+}
+
+/** Words that say what a thing is, not which one. They need not come from the user. */
+const COMMON = /^(?:branch|shop|store|main|city|centre|center|street|road|near|next|award|prize|winner|best|certif|medal|first|second|third|place|with|from|your|this|that|every|class|event|worksh)/;
+/** The words of a name that the user never used. */
+const strange = (text: string, plain: string): string[] => (text.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => !COMMON.test(w) && !plain.includes(w.slice(0, 5)));
+/** Names in the newer sections. "all": every word must come from the user; "half": the model may word it, but it must be about what the user named. */
+const NAMED: Record<string, Record<string, "all" | "half">> = { places: { name: "all", address: "all" }, area: { names: "all" }, awards: { title: "half", from: "all" }, events: { title: "half", place: "all" }, products: { name: "half" }, promise: { points: "half" } };
+const letters = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+/** English words for a non-negative integer under 100 so "three" and "3" count as the same fact. */
+function numberWordPattern(n: string): RegExp | null {
+  if (!/^\d{1,2}$/.test(n)) return null;
+  const v = Number(n);
+  if (v < 20) return new RegExp(`(?<![\\p{L}])${ONES[v]!}(?![\\p{L}])`, "iu");
+  const t = TENS[Math.floor(v / 10)]!, o = v % 10;
+  return new RegExp(`(?<![\\p{L}])${o === 0 ? t : `${t}[\\s-]+${ONES[o]!}`}(?![\\p{L}])`, "iu");
+}
+
+/** Numbers, addresses and names in a text must come from the user. This is what stops a model from making things up. */
+export function checkFacts(notes: string, section: string, content: unknown, where: string): void {
+  const plain = notes.toLowerCase().replace(/(\d)[ ,](?=\d)/g, "$1");
+  const phones = new Set((notes.match(/\+?\d[\d ()-]*\d/g) ?? []).map((x) => x.replace(/\D/g, "")));
+  const walk = (v: unknown, at: string, field: string): void => {
+    if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${at}[${i}]`, field));
+    if (isObject(v)) return Object.entries(v).forEach(([k, x]) => walk(x, `${at}.${k}`, k));
+    if (typeof v !== "string" || ["to", "image", "image2", "image3", "table", "columns", "icon", "side", "style", "form", "video", "file"].includes(field) || (section === "countdown" && field === "day")) return;
+    const invented = (what: string): never => { throw new ScootError("fact.unknown", `${JSON.stringify(what)} is not something the user told us.`, "Leave it out, or ask the user. When they answer, save it first, then send this again.", { where: at, why: "Made-up facts on a real website can hurt the business.", run: `vbs say "<what the user said>"` }); };
+    for (const mail of v.match(/[\w.+-]+@[\w-]+\.[\w.]+/g) ?? []) if (!plain.includes(mail.toLowerCase().replace(/\.$/, ""))) invented(mail);
+    for (const cut of v.match(/[\w.+-]+@[\w-]*(?![\w.-]*\.\w)/g) ?? []) invented(cut);
+    if (section === "stats" && field === "value" && (/@|https?:/.test(v) || v.replace(/\D/g, "").length > 7)) throw new ScootError("stats.value", `${JSON.stringify(v)} is not a quantity.`, 'A number here counts something, such as "250 members". Phone and email belong in the contact section. With fewer than two real numbers, answer: drop', { where: at });
+    // Opening hours may be written another way: 6 pm is 18:00.
+    const timed = section === "hours" || (["places", "events", "countdown"].includes(section) && /\d:\d\d/.test(v));
+    const hour = (n: string): boolean => timed && (Number(n) === 0 || (Number(n) > 12 && Number(n) <= 24 && new RegExp(`(?<!\\d)${Number(n) - 12}(?!\\d)`).test(plain)) || new RegExp(`(?<!\\d)0?${Number(n)}(?!\\d)`).test(plain));
+    for (const [number] of v.matchAll(/\+?\d[\d ,.()-]*\d|\d/g)) {
+      const bare = number.replace(/\D/g, "");
+      const small = bare.length === 1 && !/[%$€£]|\b(?:aed|usd|eur|years?|stars?)\b/i.test(v) && !["price", "value", "per", "cells", "year"].includes(field);
+      // A long number is one phone number; a short one can be a range such as 20-45, whose parts count one by one.
+      const told = bare.length > 6 ? phones.has(bare) : (number.replace(/(\d)[ ,](?=\d{3})/g, "$1").match(/\d+/g) ?? []).every((n) => hour(n) || new RegExp(`(?<!\\d)${n}(?!\\d)`).test(plain) || numberWordPattern(n)?.test(plain) === true);
+      if (!small && !told) invented(number.trim());
+    }
+    for (const [claim, told] of CLAIMS) for (const [words] of v.matchAll(claim)) if (!plain.includes(words.toLowerCase()) && told?.test(plain) !== true) invented(words);
+    if (section === "promise") for (const [claim] of v.matchAll(/\b(?:refund|lifetime|for life|warrant|risk[- ]free|no questions|replace|repair|return|free)\w*/gi)) if (!plain.includes(claim.toLowerCase().slice(0, 6))) invented(claim);
+    // A day or a month in a list of dates is as much a fact as a number.
+    if (["events", "posts"].includes(section) && field === "when") for (const [day] of v.matchAll(/\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)\b/gi)) if (!(plain.match(/[a-z]{3,}/g) ?? []).some((w) => day.toLowerCase().replace(/days$/, "day").startsWith(w.replace(/days$/, "day"))) && !datesIn(notes).some((x) => x.toLowerCase().includes(day.toLowerCase()))) invented(day);
+    const named = NAMED[section]?.[field], odd = named === undefined ? [] : strange(v, plain);
+    if (odd.length > 0 && (named === "all" || odd.length * 2 > (v.match(/\p{L}{4,}/gu) ?? []).length)) invented(v);
+    if (section === "owner" && field === "quote") for (const x of v.split(/(?<=[.!?])\s+/)) if (!letters(notes).includes(letters(x))) invented(x);
+    if (["team", "owner"].includes(section) && field === "name" && !new RegExp(`(?<!\\w)${v.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(notes)) invented(v);
+    if (["testimonials", "team"].includes(section) && ["name", "quote"].includes(field) && !plain.includes(v.toLowerCase().slice(0, 40).replace(/[."“”]+$/, ""))) invented(v);
+  };
+  walk(content, where, "");
+}
+
+/** A price belongs to the thing the user named with it. A price put on something else is taken off. */
+export function ownPrices(notes: string, content: Json): string[] {
+  const sentences = notes.toLowerCase().split(/[.;\n](?!\d)/), off: string[] = [];
+  for (const group of (content["groups"] ?? [content]) as Json[]) for (const item of (group["items"] ?? []) as Json[]) {
+    const number = /\d[\d.,]*/.exec(String(item["price"] ?? ""))?.[0];
+    if (number === undefined) continue;
+    const words = (String(item["name"]).toLowerCase().match(/[\p{L}]{3,}/gu) ?? []).map((w) => w.slice(0, 5));
+    if (!sentences.some((x) => new RegExp(`(?<!\\d)${number.replace(/[.,]/g, "\\$&")}(?!\\d)`).test(x) && words.some((w) => x.includes(w)))) { delete item["price"]; off.push(String(item["name"])); }
+  }
+  return off.length === 0 ? [] : [`The user gave no price for ${off.join(", ")}, so none is shown. Ask them, then change it.`];
+}

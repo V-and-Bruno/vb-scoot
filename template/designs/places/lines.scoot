@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="divide-y border-y">{items.map((item, i) => <li key={i} data-reveal class="grid gap-x-8 gap-y-2 py-6 md:grid-cols-3 md:items-baseline"><h3 class="text-h3">{item.name}</h3><div><a class="underline underline-offset-4" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.address)}`} data-event="click_map">{item.address}</a>{item.hours && <p class="mt-1 text-muted-foreground">{item.hours}</p>}</div>{item.phone && <p class="md:text-right"><a class="font-semibold tabular-nums underline underline-offset-4" href={`tel:${item.phone.replace(/[^+\d]/g, "")}`} data-event="click_phone">{item.phone}</a></p>}</li>)}</ul>
+</Band>

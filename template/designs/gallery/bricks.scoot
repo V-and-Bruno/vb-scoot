@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, items, top, turn } = props;
+// Different heights in a fixed order, so it looks like a wall even when all pictures have the same shape.
+// Six pictures fill three columns to the same height: 5 + 3, 3 + 5 and 4 + 4 rows.
+const rows = ["row-span-5", "row-span-3", "row-span-4", "row-span-5", "row-span-4", "row-span-3"];
+---
+<Band id={id} title={title} top={top} turn={turn}><ul class="grid grid-flow-dense auto-rows-[2rem] grid-cols-2 gap-4 md:auto-rows-[4rem] md:grid-cols-3">{items.map((item, i) => <li key={i} data-reveal class={rows[i % rows.length]}><Picture image={item.image} class="h-full" sizes="(min-width: 768px) 33vw, 50vw" /></li>)}</ul></Band>

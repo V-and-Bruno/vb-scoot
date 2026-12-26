@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+const middle = (items.length - 1) / 2;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <!-- Like cards in a hand. The one you point at stands up straight. On small screens they are a plain list. -->
+  <ul data-move="list-fan" class="grid gap-4 sm:grid-cols-2 lg:flex lg:justify-center lg:gap-0 lg:px-6 lg:py-8">{items.map((item, i) => <li key={item.title} data-reveal style={{ "--n": i - middle }} class="lg:max-w-72 lg:min-w-0 lg:flex-1"><div class="flex h-full min-h-64 flex-col rounded-xl border bg-card p-6 lg:shadow-lg"><Icon name={item.icon} box /><h3 class="mt-auto pt-8 text-h3 break-words">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></div></li>)}</ul>
+</Band>

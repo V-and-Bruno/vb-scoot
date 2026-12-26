@@ -7,11 +7,11 @@ const { id, title, text, table, inputs = [], button, thanks, top, turn } = props
 const Title = top ? "h1" : "h2";
 ---
 <Band id={id} turn={turn}>
-  <div class="grid items-start gap-8 md:grid-cols-2 md:gap-16"><div data-reveal><span class="mb-4 block h-1 w-8 rounded-full bg-second" aria-hidden="true"></span><Title class={top ? "text-h1" : "text-h2"}>{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}</div>
+  <div class="grid items-start gap-8 md:grid-cols-2 md:gap-16"><div data-reveal><span class="mb-4 block h-1 w-8 rounded-full bg-second" aria-hidden="true"></span><Title data-title class={top ? "text-h1" : "text-h2"}>{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}</div>
   <form method="post" action={`/api/${table}`} data-vbs-form data-thanks={thanks} data-reveal class="grid gap-6 rounded-xl border bg-card p-6 shadow-lg md:p-8">
     <FormFields id={id} inputs={inputs} />
     <p hidden aria-hidden="true"><label>Leave this empty <input name="website_url" tabIndex={-1} autoComplete="off" /></label></p>
-    <div><Button type="submit" size="lg" class="h-12 px-6" data-event={`submit_${table}`}>{button}</Button></div>
+    <div><Button type="submit" data-button size="lg" class="h-12 px-6" data-event={`submit_${table}`}>{button}</Button></div>
     <p data-says role="status" class="empty:hidden"></p>
   </form></div>
 </Band>

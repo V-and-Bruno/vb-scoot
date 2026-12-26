@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ol class="relative mx-auto grid max-w-5xl gap-8 before:absolute before:inset-y-0 before:left-[7px] before:w-0.5 before:bg-primary/40 md:gap-0 md:before:left-1/2 md:before:-translate-x-1/2">{items.map((item, i) => <li key={item.title} data-reveal class={`relative pl-8 md:w-1/2 ${i % 2 === 0 ? "md:pr-16 md:pl-0 md:text-right" : "md:ml-auto md:pl-16"}`}><span class={`absolute top-1.5 left-0 size-4 rounded-full border-4 border-background bg-primary ${i % 2 === 0 ? "md:-right-2 md:left-auto" : "md:-left-2"}`} aria-hidden="true"></span><p class="text-lead font-semibold text-link">{item.when}</p><h3 class="mt-1 text-h3 break-words">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></li>)}</ol>
+</Band>

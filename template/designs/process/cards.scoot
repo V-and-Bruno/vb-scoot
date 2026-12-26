@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+import Art from "@/views/components/base/Art.scoot";
+const { id, title, text, items, top, turn, seed } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ol class="flex flex-wrap justify-center gap-4">{items.map((item, i) => <li key={i} data-reveal data-card class={`w-full overflow-hidden rounded-xl border bg-card sm:w-[calc(50%-0.5rem)] ${items.length === 2 || items.length === 4 ? "" : "lg:w-[calc(33.333%-0.75rem)]"}`}><div class="aspect-[4/3] overflow-hidden">{item.image ? <Picture image={item.image} class="size-full! rounded-none!" sizes="(min-width: 768px) 33vw, 100vw" /> : <span class="block size-full" data-empty={`items.${i}.image`}><Art seed={seed + i} /></span>}</div><div class="relative p-6 pt-8"><span class="absolute -top-6 left-6 flex size-12 items-center justify-center rounded-full border-4 border-card bg-primary font-semibold text-primary-foreground" aria-hidden="true">{i + 1}</span><h3 class="text-h3">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></div></li>)}</ol>
+</Band>

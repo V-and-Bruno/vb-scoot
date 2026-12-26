@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, items, top, turn } = props;
+// The ring only frames the number: it always closes, so it never looks like a share of something.
+const short = items.every((item) => item.value.length < 7);
+---
+<Band id={id} title={title} top={top} turn={turn} center>
+  <dl class="flex flex-wrap justify-center gap-8">{items.map((item) => <div key={item.label} data-reveal class={`flex flex-col-reverse items-center justify-end gap-4 text-center sm:w-64 md:w-48 lg:w-64 ${short ? "w-32" : "w-full"}`}><dt class="text-muted-foreground">{item.label}</dt><dd data-move="list-ring" class={`relative flex items-center justify-center rounded-full border-4 ${item.value.length > 6 ? "text-h3" : "text-h2"} ${short ? "size-32 sm:size-48" : "size-48"}`}><span data-half aria-hidden="true"></span><span data-half aria-hidden="true"></span>{item.value}</dd></div>)}</dl>
+</Band>
