@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import sharp from "sharp";
 import { CLASHES, DESIGNS, EDGES, EFFECTS, EFFECT_KINDS, MOVES, SECTIONS, SECTION_NAMES, clash, designFor, designsOf, fitOf, kindOf } from "../catalog/index.ts";
-import { addImage } from "../src/assets.ts";
+import { addImage, addLogo } from "../src/assets.ts";
 import { buildSite } from "../src/build.ts";
 import { doctor } from "../src/doctor.ts";
 import { newProject } from "../src/new.ts";
@@ -86,4 +86,27 @@ test("neighbours that clash are never chosen, and a person hears why", async (t)
   assert.equal(p.content("home", "features")!["style"], "rail");
   assert.ok(fitting(p, "home", "features").includes("stack"));
   assert.throws(() => setting(p, "design:home/features", "wobble"), /wobble/);
+});
+
+test("collage hero has no empty placeholder tile and wide wordmark logos do not repeat the brand name", async (t) => {
+  const p = await site(t, [["hero", "hero"]], true);
+  p.savePage({ name: "home", path: "/", title: "Blue Shelf", description: "A small library in Ajman where everyone can borrow a book and ask us.", access: "guest", menu: "Home", brandOnly: false, sections: [{ id: "hero", section: "hero", design: "collage" }] });
+  p.save("src/data/home/hero.json", { title: "Books by the sea", text: "A small library in Ajman.", action: { label: "Ask us", to: "/#hero" }, image: PICTURES[0], image2: PICTURES[1], image3: PICTURES[2] });
+
+  const wideLogo = join(dirname(p.root), "wide-logo.png");
+  writeFileSync(wideLogo, await sharp({ create: { width: 240, height: 80, channels: 3, background: "#0c7c45" } }).png().toBuffer());
+  await addLogo(p, wideLogo);
+  await buildSite(p);
+  const wideHtml = p.text("dist/client/index.html");
+  assert.ok(wideHtml.includes("col-span-3 row-span-6"), "trio collage main photo fills all 6 rows");
+  assert.ok(!wideHtml.includes("bg-primary/15"), "trio collage has no empty placeholder tile");
+  assert.ok(wideHtml.includes("min-w-0"), "split hero grid children guard against narrow-screen overflow");
+  assert.ok(wideHtml.includes('<span class="sr-only">Blue Shelf</span>'), "wide wordmark logo hides duplicate visible brand text");
+
+  const squareLogo = join(dirname(p.root), "square-logo.png");
+  writeFileSync(squareLogo, await sharp({ create: { width: 128, height: 128, channels: 3, background: "#0c7c45" } }).png().toBuffer());
+  await addLogo(p, squareLogo);
+  await buildSite(p);
+  const squareHtml = p.text("dist/client/index.html");
+  assert.ok(squareHtml.includes("<span>Blue Shelf</span>"), "square icon logo keeps visible brand name beside it");
 });
