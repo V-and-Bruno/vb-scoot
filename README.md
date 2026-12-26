@@ -1,4 +1,7 @@
-<p align="center"><img src="docs/media/logo.png" alt="VB Scoot" width="420"></p>
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/logo-dark.svg">
+  <img src="docs/media/logo.svg" alt="VB Scoot" width="420">
+</picture></p>
 
 <p align="center"><b>Scoot forward or Scoot away.</b><br>
 A web framework that small AI models on your own computer can drive.<br>
