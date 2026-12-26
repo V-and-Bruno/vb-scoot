@@ -49,6 +49,8 @@ export async function rideAlong(guide: Guide, ride: Ride, tries: number, tellSte
     if (step.id === "about" && guide.p.notes.trim().length >= 40) { guide.answer("done"); continue; }
     if (step.id === "about") throw new ScootError("ride.about", "First say what the site is for.", "Answer the first question yourself.", { run: "vbs next" });
     if (step.id === "pictures") { guide.answer("done"); continue; }
+    // Only the user knows this. The doctor tells them that it is missing.
+    if (step.id === "contact") { guide.answer("none"); continue; }
     if (step.id === "logo") { guide.answer("none"); continue; }
     const question: Message[] = [{ role: "system", content: SYSTEM }, { role: "user", content: guide.next().replace(/\n\nSend it with: vbs answer[\s\S]*$/, "") }];
     let messages = question;

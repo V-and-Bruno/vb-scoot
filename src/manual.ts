@@ -36,6 +36,7 @@ const TOPICS: Record<string, string> = {
   commands: Object.entries(COMMANDS).map(([k, v]) => `- vbs ${k}: ${v}`).join("\n"),
   about: "Ask the user, then send their words. Every number, price, name, phone and email on the site must come from them. If they tell you more later: vbs say '…'. What they said is never overwritten. A wrong fact is put right with: vbs correct '<old words>' '<right words>'",
   brand: "The name, a short tagline and a description. Used in the header, for search engines and in link previews.",
+  contact: "How visitors order or ask: a WhatsApp number with its country code, a phone number or an email. Only the user can give it. Add it with: vbs go contact. Change it with: vbs correct '<old>' '<new>'",
   mode: "static: pages only, runs on Cloudflare Pages for free. web: also keeps records and lets people sign in, runs on Cloudflare Workers with a D1 database. Change later with: vbs set mode web",
   tables: "One table for each kind of thing the site keeps, in plural: members, classes, enquiries. Not for people who sign in: the panel has those.",
   table: `A table has 1 to 12 fields. Types: ${FIELD_TYPES.join(", ")}.\n"belongsTo" says that each row belongs to one row of another table: a payment belongs to a member.\n"visitors": "nothing" (private), "read" (EVERYONE can see all of it), "add" (send in by a form, cannot see).\nFields can be added later. The kind of an existing field cannot change; give the new one another name.`,

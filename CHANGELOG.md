@@ -4,6 +4,7 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 
 ## 0.4.0
 
+- **A way to order.** When nobody gave a phone, WhatsApp or email, the guide asks how visitors should reach the business. The WhatsApp link can now be used on every section, and `vbs doctor` warns when a site has no way to get in touch. A model that rides alone is never asked for the number.
 - A redrawn scooter in the logo, and SCOOT under it in the icon.
 - Pages that are not open to someone, and pages that break, now say so in plain words with a way back. They used to show raw data.
 - Sections have designs: the same words in another arrangement. VB Scoot chooses one that fits, and `vbs set design` shows the others.

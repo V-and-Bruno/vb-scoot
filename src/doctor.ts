@@ -31,7 +31,7 @@ export function doctor(p: Project): Problem[] {
   // A half-answered site looks fine to every other check.
   if (p.has("context/guide.json") || p.pages.length === 0) attempt(() => {
     const { done } = p.json<{ done: string[] }>("context/guide.json", { done: [] });
-    const open = new Guide(p).steps.filter((s) => s.id !== "logo" && !done.includes(s.id));
+    const open = new Guide(p).steps.filter((s) => s.id !== "logo" && s.id !== "contact" && !done.includes(s.id));
     if (open.length > 0) out.push(error("guide.open", `${open.length === 1 ? "One question is" : `${open.length} questions are`} not answered yet. The next one: ${open[0]!.title}.`, "Go on answering.", { run: "vbs next" }));
   });
 
@@ -125,6 +125,8 @@ export function doctor(p: Project): Problem[] {
   if (config.accent !== null) attempt(() => { out.push(...accentFor(config.accent!, colorsOf(config.palette).ground).problems); });
   const sending = sendingOf(config, p.brand);
   if (!sending.ready && p.pages.some((x) => x.sections.some((s) => s.section === "message" || heroOf(s.design ?? "").extra === "form"))) out.push(error("forms.nowhere", "There is a form, but what people send would go nowhere.", p.brand.email !== null && sending.to !== "email" ? `Easiest: send it to ${p.brand.email}. Or: ${missingForForms(sending.to)}` : missingForForms(sending.to), { where: "vbs.json", run: p.brand.email !== null ? "vbs set forms email" : "vbs set forms" }));
+  const reachable = p.brand.email !== null || p.brand.phone !== null || p.pages.some((x) => x.sections.some((s) => s.section === "form" || s.section === "message" || heroOf(s.design ?? "").extra === "form" || /"(?:mailto:|tel:|https:)/.test(JSON.stringify(p.content(x.name, s.id)))));
+  if (config.mode === "static" && p.pages.length > 0 && !reachable) out.push(warning("contact.none", "Visitors cannot order or ask a question: the site shows no phone, WhatsApp, email or form.", "Ask the user how people should reach them, then add it.", { run: "vbs go contact" }));
   const waiting = Map.groupBy(missingPictures(p), (x) => `${x.page}/${x.section}`);
   for (const all of waiting.values()) { const x = all[0]!; out.push(warning("image.place", all.length === 1 ? `A picture is missing: ${x.says}.` : `${all.length} pictures are missing in "${x.section}" on the page "${x.page}".`, `Artwork is shown there now. Easiest: run "vbs dev" and press "Add a picture" right on the page.${all.length > 1 ? ` Places: ${all.map((y) => y.at).join(", ")}.` : ""}`, { where: `src/data/${x.page}/${x.section}.json`, run: `vbs image photo.jpg --at ${x.at}` })); }
   if (!p.has("src/assets/brand/logo.png")) out.push(warning("logo.none", "There is no logo yet. The first letter of the name is used.", "Ask the user for their logo. Any picture format works.", { run: "vbs logo <file>" }));

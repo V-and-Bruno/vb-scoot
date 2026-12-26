@@ -28,6 +28,7 @@ export interface Turn { ok: boolean; text: string }
 
 /** Sections a page can have twice: another list of offers, another text with a picture. */
 const REPEAT = new Set(["split", "features"]);
+const EMAIL_IN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/, PHONE_IN = /\+?\d[\d ()-]{6,}\d/, WHATSAPP = /whats\s?app/i;
 const CORRECT = 'vbs correct "<old words>" "<right words>"';
 
 export class Guide {
@@ -41,7 +42,7 @@ export class Guide {
     const p = this.p;
     const web = p.config.mode === "web";
     const namedColours = paletteFromNotes(p.notes) !== null;
-    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" ? [this.#mode()] : []), this.#brand(), ...(namedColours ? [] : [this.#mood(), this.#palette()]), this.#look(), this.#header(), this.#footer(), this.#background(), this.#motion(), ...(p.config.mode === "static" && (this.#ways().length > 1 || this.#ways().some((x) => x === "web3forms" || x === "other")) ? [this.#forms()] : [])];
+    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" ? [this.#mode()] : []), this.#brand(), ...(this.#unreachable ? [this.#contact()] : []), ...(namedColours ? [] : [this.#mood(), this.#palette()]), this.#look(), this.#header(), this.#footer(), this.#background(), this.#motion(), ...(p.config.mode === "static" && (this.#ways().length > 1 || this.#ways().some((x) => x === "web3forms" || x === "other")) ? [this.#forms()] : [])];
     if (web) {
       out.push(this.#layers(), this.#auth(), this.#tables());
       // Parents first, so a child can point to them.
@@ -166,7 +167,7 @@ export class Guide {
       const brand = checkShape(readAnswer(a), shape, "brand", this.p.known);
       if (!this.p.notes.toLowerCase().includes(String(brand["name"]).toLowerCase())) throw new ScootError("fact.unknown", `The user never mentioned the name ${JSON.stringify(brand["name"])}.`, "Use the name exactly as the user wrote it, or ask them.", { where: "brand.name" });
       checkFacts(this.p.notes, "brand", brand, "brand");
-      this.p.save("src/data/brand.json", { ...brand, email: brand["email"] ?? /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(this.p.notes)?.[0] ?? null, phone: brand["phone"] ?? /\+?\d[\d ()-]{6,}\d/.exec(this.p.notes)?.[0] ?? null, address: brand["address"] ?? null });
+      this.p.save("src/data/brand.json", { ...brand, email: brand["email"] ?? EMAIL_IN.exec(this.p.notes)?.[0] ?? null, phone: brand["phone"] ?? PHONE_IN.exec(this.p.notes)?.[0] ?? null, address: brand["address"] ?? null });
       if (wantsOnePage(this.p.notes) && this.p.pages.length === 0) {
         const name = String(brand["name"]), tagline = String(brand["tagline"]), desc = String(brand["description"]);
         const title = `${name} — ${tagline}`.length <= 60 ? `${name} — ${tagline}` : name;
@@ -175,6 +176,21 @@ export class Guide {
         return ["One page (home) was set up, as the user asked."];
       }
       return [];
+    } };
+  }
+  /** A site of pages with no way to write or call. An app has its own forms. */
+  get #unreachable(): boolean { const { p } = this; return p.config.mode === "static" && p.has("src/data/brand.json") && p.brand.email === null && p.brand.phone === null; }
+  /** Asked only when nothing was said about it. Without an answer the doctor keeps reminding. */
+  #contact(): Step {
+    return { id: "contact", title: "How visitors reach you", ask: () => `Nobody can order or ask a question yet: there is no phone, WhatsApp or email.\nAsk the user and wait for the answer:\n"How should visitors reach you or order? Give me your WhatsApp number with its country code, your phone number or your email."\n\nThen send their answer. Never write a number or an address that they did not give.\nIf they want none, or do not have it yet, answer: none`, take: (a) => {
+      if (/^\W*(?:none|no|later|skip|done)\W*$/i.test(a)) return ["Visitors cannot reach the business yet. Tell the user. They can add it at any time: vbs go contact"];
+      const email = EMAIL_IN.exec(a)?.[0] ?? null, phone = PHONE_IN.exec(a)?.[0].trim() ?? null;
+      if (email === null && phone === null) throw new ScootError("contact.none", "There is no phone number and no email address in this answer.", "Send the number or address the user gave. If they gave none, answer: none");
+      const { notes } = join(this.p.notes, a, true);
+      if (phone !== null && !phone.startsWith("+") && WHATSAPP.test(notes)) throw new ScootError("contact.code", `WhatsApp needs the country code, and ${phone} has none.`, "Ask the user for the whole number. It starts with + and the code of the country.");
+      this.p.write("context/notes.md", `${notes}\n`);
+      this.p.save("src/data/brand.json", { ...this.p.brand, email, phone });
+      return [`Visitors will see ${[phone, email].filter((x) => x !== null).join(" and ")}. Ask the user if this is right.`];
     } };
   }
   #look = (): Step => this.#choice("look", "The look", "Choose the look that fits the people who will use the site. It sets the fonts and corners.", Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.says])), (look) => this.p.setConfig({ look }));
@@ -206,7 +222,7 @@ export class Guide {
   }
   /** Where forms can go on a site without a database: only what works now or what the user named. With one way there is nothing to ask. */
   #ways(): Send[] {
-    const { notes, brand } = this.p, whatsapp = /whats\s?app/i.test(notes);
+    const { notes, brand } = this.p, whatsapp = WHATSAPP.test(notes);
     if (NO_FORM.test(notes) || (whatsapp && brand.phone !== null)) return [];
     const services = [...(/web3forms/i.test(notes) ? ["web3forms" as const] : []), ...(/formspree|getform|\bbasin\b|form service/i.test(notes) ? ["other" as const] : [])];
     const own = [...(brand.email === null ? [] : ["email" as const]), ...(brand.phone === null ? [] : ["whatsapp" as const])];
@@ -435,9 +451,10 @@ export class Guide {
     const other = this.p.pages.filter((x) => x.name !== page.name && x.access === "guest").map((x) => x.path);
     const parts = page.sections.filter((x) => x.id !== id && x.section !== "hero").map((x) => `${page.path}#${x.id}`);
     const forms = this.p.pages.filter((x) => x.name !== page.name).flatMap((x) => x.sections.filter((y) => y.section === "form" || y.section === "message").map((y) => `${x.path}#${y.id}`));
-    // The way to order one thing: a chat that is already open at the right number.
-    const chat = page.sections.find((x) => x.id === id)?.section === "products" && phone?.startsWith("+") && /whats\s?app/i.test(this.p.notes) ? [`https://wa.me/${phone.replace(/\D/g, "")}`] : [];
-    return [...chat, ...parts.filter((x) => /#(?:form|message|contact)/.test(x)), ...forms, ...other, ...parts.filter((x) => !/#(?:form|message|contact)/.test(x)), ...(email === null ? [] : [`mailto:${email}`]), ...(phone === null ? [] : [`tel:${phone.replace(/[^+\d]/g, "")}`])];
+    // The way to order: a chat that is already open at the right number. It comes first where people decide to buy.
+    const buying = ["products", "menu", "cta"].includes(page.sections.find((x) => x.id === id)?.section ?? "");
+    const chat = phone?.startsWith("+") && WHATSAPP.test(this.p.notes) ? [`https://wa.me/${phone.replace(/\D/g, "")}`] : [];
+    return [...(buying ? chat : []), ...parts.filter((x) => /#(?:form|message|contact)/.test(x)), ...forms, ...other, ...parts.filter((x) => !/#(?:form|message|contact)/.test(x)), ...(buying ? [] : chat), ...(email === null ? [] : [`mailto:${email}`]), ...(phone === null ? [] : [`tel:${phone.replace(/[^+\d]/g, "")}`])];
   }
   /** What to ask for a section. A hero is only asked for what its design shows. */
   #shape(s: { section: string; design?: string }): Shape {
