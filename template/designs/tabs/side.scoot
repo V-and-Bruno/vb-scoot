@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<!-- Without a script every topic is simply there, one below the other. The script makes the tabs from the headings. -->
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div data-reveal data-move="tabs" data-label={title} data-side>{items.map((item, i) => <div key={i} id={`${id}-tab-${i}`} data-panel class="rounded-xl border bg-card p-6 md:p-8"><div class={`grid gap-8 ${item.image || item.points ? "md:grid-cols-2" : ""}`}><div><h3 class="text-h3">{item.name}</h3><p class="mt-4 max-w-2xl text-lead text-muted-foreground">{item.text}</p>{item.image && item.points && <ul class="mt-6 grid gap-3">{item.points.map((p, n) => <li key={n} class="flex gap-3"><span class="mt-1 text-link"><Icon name="check" /></span>{p}</li>)}</ul>}</div>{item.image ? <Picture image={item.image} class="aspect-[4/3]" /> : item.points && <ul class="grid content-start gap-4 md:border-l md:pl-8">{item.points.map((p, n) => <li key={n} class="flex gap-3"><span class="mt-1 text-link"><Icon name="check" /></span>{p}</li>)}</ul>}</div></div>)}</div>
+</Band>

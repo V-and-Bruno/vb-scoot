@@ -4,4 +4,4 @@ const icons = { star: Star, heart: Heart, shield: Shield, clock: Clock, map: Map
 const { name, box = false } = props;
 const Shape = icons[name] ?? Star;
 ---
-{box ? <span class="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-link"><Shape class="size-6" aria-hidden="true" /></span> : <Shape class="size-5 shrink-0" aria-hidden="true" />}
+{box ? <span data-icon class="flex size-12 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-link"><Shape class="size-6" aria-hidden="true" /></span> : <Shape class="size-5 shrink-0" aria-hidden="true" />}

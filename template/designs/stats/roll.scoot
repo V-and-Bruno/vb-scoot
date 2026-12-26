@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, items, top, turn } = props;
+---
+<Band id={id} turn={turn}>
+  <!-- The digits roll to their place once. A screen reader hears the plain number. -->
+  <div data-reveal data-move="list-roll" class="rounded-xl px-6 py-8 on-main md:p-16">{title && (top ? <h1 class="mb-8 text-h2">{title}</h1> : <h2 class="mb-8 text-h2">{title}</h2>)}<dl class="grid gap-8 sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">{items.map((item) => <div key={item.label} class="flex min-w-0 flex-col-reverse justify-end gap-2 border-t pt-6"><dt>{item.label}</dt><dd class={item.value.length > 7 ? "text-h2" : "text-h1"}><span class="sr-only">{item.value}</span><span aria-hidden="true">{item.value.split(" ").map((word, w) => <span key={w}>{w > 0 && " "}<span class="whitespace-nowrap">{[...word].map((c, i) => /[0-9]/.test(c) ? <span key={i} data-digit style={{ "--d": c, "--n": i }}></span> : c)}</span></span>)}</span></dd></div>)}</dl></div>
+</Band>

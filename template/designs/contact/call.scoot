@@ -1,0 +1,17 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, email, phone, address, hours, top, turn } = props;
+const Title = top ? "h1" : "h2";
+const rows = [["Email", email, email && `mailto:${email}`, "mail"], ["Phone", phone, phone && `tel:${phone.replace(/[^+\d]/g, "")}`, "phone"], ["Address", address, address && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "map"], ["Hours", hours, null, "clock"]].filter((row) => row[1]);
+// The phone number is the hero. Without one, the first way to get in touch takes its place.
+const main = rows.find((row) => row[0] === "Phone") ?? rows[0];
+const rest = rows.filter((row) => row !== main);
+---
+<Band id={id} turn={turn}>
+  <div class="text-center">
+    <Title data-title data-reveal class="text-h2">{title}</Title>
+    {text && <p class="mx-auto mt-4 max-w-2xl text-lead text-muted-foreground">{text}</p>}
+    {main && <p data-fit data-reveal class="my-6 pb-2 md:my-16" style={{ "--n": Math.min(main[1].length, 40) }}>{main[2] ? <a class="text-mega text-link decoration-2 underline-offset-8 hover:underline" href={main[2]} data-event={`click_${main[0].toLowerCase()}`}>{main[1]}</a> : <span class="text-mega">{main[1]}</span>}</p>}
+    {rest.length > 0 && <dl class="flex flex-wrap justify-center gap-x-16 gap-y-6">{rest.map(([name, value, to]) => <div key={name} class="max-w-xs min-w-0"><dt class="text-small text-muted-foreground">{name}</dt><dd class="mt-1 font-semibold break-words">{to ? <a class="underline decoration-link underline-offset-4" href={to} data-event={`click_${name.toLowerCase()}`}>{value}</a> : value}</dd></div>)}</dl>}
+  </div>
+</Band>

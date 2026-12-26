@@ -1,0 +1,9 @@
+---
+import Action from "@/views/components/base/Action.scoot";
+import Art from "@/views/components/base/Art.scoot";
+const { id, title, text, action, top, seed } = props;
+const Title = top ? "h1" : "h2";
+---
+<section id={id} data-section={id} class="px-4 py-16 md:px-8 md:py-24">
+  <div data-reveal class="mx-auto grid max-w-6xl overflow-hidden rounded-xl on-deep md:grid-cols-[3fr_2fr]"><div class="flex min-w-0 flex-col items-start justify-center p-6 py-8 md:p-16 md:py-24"><Title class="text-h2 break-words">{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}<div class="mt-8"><Action link={action} /></div></div><div class="relative h-32 md:h-auto"><span class="absolute inset-0"><Art seed={seed} /></span></div></div>
+</section>

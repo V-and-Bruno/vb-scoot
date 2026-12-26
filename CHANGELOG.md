@@ -2,6 +2,19 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.4.0
+
+- **A way to order.** When nobody gave a phone, WhatsApp or email, the guide asks how visitors should reach the business. The WhatsApp link can now be used on every section, and `vbs doctor` warns when a site has no way to get in touch. A model that rides alone is never asked for the number.
+- A redrawn scooter in the logo, and SCOOT under it in the icon.
+- Pages that are not open to someone, and pages that break, now say so in plain words with a way back. They used to show raw data.
+- Sections have designs: the same words in another arrangement. VB Scoot chooses one that fits, and `vbs set design` shows the others.
+- Neighbours are checked: designs that clash are never chosen by themselves, and `vbs doctor` explains a clash and gives the command that solves it. How it works: `docs/designs.md`, or `vbs docs fit`.
+- Small touches for the whole site: what titles, cards, buttons and pictures do. One choice each, see `vbs set effects`.
+- The scooter menu can change the section you are looking at, and the small touches. The page stays where it is, and Undo takes a try back.
+- The preview shows a change sooner, and never misses one when you click fast.
+- The page editor in the panel has the design of a section, and marks the ones that clash with a neighbour.
+- Models have a tool for it too: `scoot_set` lists and changes how things look, and nothing else.
+
 ## 0.3.0
 
 - A starter for npm: `npm create vb-scoot my-site`. It downloads VB Scoot once in place of twice.

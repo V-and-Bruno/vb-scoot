@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, items, action, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <!-- The script marks the row of today, and only when it is sure which one that is. Without it nothing is marked. -->
+  <dl data-reveal data-move="list-today" class="mx-auto max-w-2xl">{items.map((item) => <div key={item.day} data-day class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b px-4 py-4 text-lead data-now:rounded-xl data-now:border-transparent data-now:shadow-lg data-now:on-main md:px-6"><dt class="flex flex-wrap items-center gap-x-3 font-semibold"><span>{item.day}</span><span data-today hidden class="rounded-full border px-3 text-small">Today</span></dt><dd class="text-muted-foreground tabular-nums">{item.time}</dd></div>)}</dl>
+  {action && <div class="mt-8 text-center"><Action link={action} /></div>}
+</Band>

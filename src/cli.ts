@@ -130,6 +130,7 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
   go() { say(new Guide(here()).go(need(words[0], "The step", "vbs where"))); },
   where() { say(new Guide(here()).where()); },
   say() { const p = here(); say(new Guide(p).say(words.join(" "))); save(p, "new facts"); },
+  correct() { const p = here(), run = 'vbs correct "<old words>" "<right words>"'; say(new Guide(p).correct(need(words[0], "What is wrong", run), need(words.slice(1).join(" "), "What is right", run))); save(p, "a corrected fact"); },
   async image() {
     const p = here();
     const given = need(words[0], "The picture", 'vbs image photo.jpg --alt "what it shows"');

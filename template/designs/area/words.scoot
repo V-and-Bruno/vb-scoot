@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, names, action, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ul data-reveal class="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-8 gap-y-3">{names.map((n, i) => <li key={n} class={`text-h2 ${i % 2 ? "text-link" : ""}`}>{n}</li>)}</ul>
+  {action && <div data-reveal class="mt-8 text-center"><Action link={action} /></div>}
+</Band>

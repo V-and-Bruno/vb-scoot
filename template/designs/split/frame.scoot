@@ -1,0 +1,19 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Media from "@/views/components/base/Media.scoot";
+const { id, title, text, points = [], image, side, action, top, turn, seed } = props;
+const left = side ? side === "left" : turn % 2 === 1;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div class="grid items-center gap-16 md:grid-cols-12">
+    <div data-reveal class={`p-4 md:col-span-5 ${left ? "" : "md:order-2"}`}><div class="relative mx-auto max-w-md"><div class={`absolute inset-0 rounded-xl border-2 border-primary ${left ? "-translate-x-4 translate-y-4" : "translate-x-4 translate-y-4"}`} aria-hidden="true"></div><div class="relative aspect-[4/5] overflow-hidden rounded-xl"><Media images={image ? [image] : []} kind="edge" seed={seed} /></div></div></div>
+    <div data-reveal class="md:col-span-7">
+      <Title class="text-h1">{title}</Title>
+      {text.split(/\n\s*\n/).map((p, i) => <p key={i} class="mt-6 max-w-xl text-lead text-muted-foreground">{p}</p>)}
+      {points.length > 0 && <ul class="mt-8 max-w-xl divide-y border-y">{points.map((p) => <li key={p} class="py-3 font-semibold">{p}</li>)}</ul>}
+      {action && <div class="mt-8"><Action link={action} /></div>}
+    </div>
+  </div>
+</Band>

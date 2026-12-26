@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <!-- Two large boxes, then the smaller ones. Each icon is drawn large and cut off by the corner. -->
+  <ul class="grid gap-4 md:grid-cols-6">{items.map((item, i) => <li key={item.title} data-reveal class={`relative isolate flex min-h-48 flex-col justify-end overflow-hidden rounded-xl border bg-card p-6 pt-32 ${i < 2 || items.length === 4 ? "md:col-span-3 md:min-h-64 md:p-8" : "md:col-span-2"}`}><span class="absolute -top-4 -right-4 -z-10 size-32 text-primary opacity-25 [&>svg]:size-full" aria-hidden="true"><Icon name={item.icon} /></span><h3 class={`break-words ${i < 2 ? "text-h2" : "text-h3"}`}>{item.title}</h3><p class="mt-2 max-w-md text-muted-foreground">{item.text}</p></li>)}</ul>
+</Band>

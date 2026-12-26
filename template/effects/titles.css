@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+/* data-wait, data-go, data-part and data-last come from the script (runtime/effects/touches.ts). Without it, titles are simply there. */
+/* A form also has data-title: the name of the form. It is not a title. */
+
+/* The last words. These looks stay, also for people who ask for less motion. */
+[data-title] > [data-last] { position: relative; z-index: 0; white-space: nowrap; }
+[data-titles="marker"] [data-last]::before { content: ""; position: absolute; z-index: -1; inset: 56% -0.12em 0.02em; border-radius: 0.3em 0.1em 0.25em 0.15em; background: color-mix(in oklab, var(--primary) 22%, transparent); rotate: -0.6deg; }
+[data-titles="line"] [data-last]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -0.12em; height: 0.18em; background: var(--primary); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cpath d='M2 9C50 3 120 2 198 6' fill='none' stroke='%23000' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+[data-titles="accent"] [data-last] { color: var(--link); }
+/* Both ends of this run of colour are colours for text, so it can be read on every ground. */
+[data-titles="colors"] [data-title]:not(form) { background: linear-gradient(90deg, var(--link), var(--foreground) 85%); background-clip: text; color: transparent; }
+/* Room for the lower ends of g and y, which the run of colour would cut off. In this layer, so the space a section gives stays as it is. */
+@layer base { [data-titles="colors"] [data-title]:not(form) { padding-bottom: 0.15em; margin-bottom: -0.15em; } }
+@media (forced-colors: active) { [data-titles="colors"] [data-title]:not(form) { background: none; color: CanvasText; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="none"]) {
+    /* The title moves by itself, so the part around it only fades in: two movements at once are one too many. */
+    &:is([data-titles="words"], [data-titles="letters"], [data-titles="drop"], [data-titles="type"], [data-titles="blur"], [data-titles="settle"], [data-titles="cover"], [data-titles="stamp"]) [data-reveal]:is([data-title]:not(form), :has([data-title]:not(form))) { --time: 250ms; --from: none; --blur: none; --clip: inset(0); }
+    &:is([data-titles="words"], [data-titles="letters"], [data-titles="drop"], [data-titles="type"], [data-titles="blur"], [data-titles="cover"], [data-titles="stamp"], [data-titles="settle"]) [data-title][data-wait] { opacity: 0; }
+
+    & [data-go] [data-part] { animation: 500ms cubic-bezier(0.22, 1, 0.36, 1) var(--at) backwards; }
+    &[data-titles="words"] [data-part] { animation-name: title-rise; }
+    &[data-titles="blur"] [data-part] { animation-name: title-blur; animation-timing-function: ease-out; }
+    &:is([data-titles="letters"], [data-titles="drop"], [data-titles="settle"]) [data-part] { display: inline-block; }
+    &[data-titles="letters"] [data-part] { animation-name: title-unfold; transform-origin: 50% 100%; }
+    &[data-titles="drop"] [data-part] { animation-name: title-drop; animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
+    &[data-titles="type"] [data-part] { position: relative; animation: title-show 1ms linear var(--at) backwards; }
+    &[data-titles="type"] [data-part]::after { content: ""; position: absolute; left: 100%; top: 0.1em; bottom: 0.1em; width: 0.06em; background: var(--primary); opacity: 0; animation: title-caret var(--each) steps(1) var(--at); }
+    &[data-titles="settle"] [data-part] { position: relative; animation: none; }
+    &[data-titles="settle"] [data-mixed] { color: transparent; }
+    &[data-titles="settle"] [data-mixed]::after { content: attr(data-mixed) / ""; position: absolute; inset: 0; display: flex; justify-content: center; color: var(--link); }
+
+    &[data-titles="stamp"] [data-title][data-go] { animation: title-stamp 450ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+    &[data-titles="cover"] [data-title][data-go] { position: relative; animation: title-uncover 450ms cubic-bezier(0.65, 0, 0.35, 1) backwards; }
+    &[data-titles="cover"] [data-title][data-go]::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--left, 0px) - 0.08em); width: calc(var(--wide, 100%) + 0.16em); background: var(--primary); transform-origin: 100% 50%; animation: title-bar 450ms cubic-bezier(0.65, 0, 0.35, 1) 450ms both; }
+
+    &[data-titles="marker"] [data-last]::before, &[data-titles="line"] [data-last]::after { clip-path: inset(-10% -5%); transition: clip-path 600ms cubic-bezier(0.65, 0, 0.35, 1) 350ms; }
+    &[data-titles="marker"] [data-wait] [data-last]::before, &[data-titles="line"] [data-wait] [data-last]::after { clip-path: inset(-10% 105% -10% -5%); transition: none; }
+    &[data-titles="accent"] [data-last] { transition: color 600ms ease-out 400ms; }
+    &[data-titles="accent"] [data-wait] [data-last] { color: inherit; transition: none; }
+
+    &:is([data-titles="shine"], [data-titles="colors"], [data-titles="outline"]) [data-title][data-go] { position: relative; }
+    &:is([data-titles="shine"], [data-titles="colors"], [data-titles="outline"]) [data-title][data-go]::after { content: attr(data-text) / ""; position: absolute; inset: 0; pointer-events: none; }
+    &[data-titles="shine"] [data-title][data-go]::after { color: color-mix(in oklab, var(--primary) 55%, var(--background)); animation: title-shine 800ms ease-in-out 300ms both; }
+    &[data-titles="colors"] [data-title][data-wait] { background: none; color: inherit; }
+    &[data-titles="colors"] [data-title][data-go]::after { color: var(--foreground); animation: title-away 900ms cubic-bezier(0.65, 0, 0.35, 1) 250ms both; }
+    /* The stroke is painted first and the ground over it: the outlines inside a letter would show otherwise. */
+    &[data-titles="outline"] [data-title]:is([data-wait], [data-go]) { color: var(--background); -webkit-text-stroke: 1.5px color-mix(in oklab, var(--foreground) 60%, var(--background)); paint-order: stroke fill; }
+    &[data-titles="outline"] [data-title][data-go]::after { color: var(--foreground); -webkit-text-stroke: 0; animation: title-fill 800ms cubic-bezier(0.65, 0, 0.35, 1) 350ms both; }
+  }
+}
+@keyframes title-rise { from { opacity: 0; translate: 0 0.5em; } }
+@keyframes title-blur { from { opacity: 0; filter: blur(10px); } }
+@keyframes title-unfold { from { opacity: 0; rotate: x -90deg; } }
+@keyframes title-drop { from { opacity: 0; translate: 0 -0.45em; } }
+@keyframes title-show { from { opacity: 0; } }
+@keyframes title-caret { from { opacity: 1; } to { opacity: 0; } }
+@keyframes title-stamp { from { opacity: 0; scale: 1.12; } }
+@keyframes title-uncover { from { clip-path: inset(-10% 100% -10% -10%); } to { clip-path: inset(-10%); } }
+@keyframes title-bar { from { scale: 1 1; } to { scale: 0 1; } }
+@keyframes title-shine { from { clip-path: polygon(-30% 0, -10% 0, -20% 100%, -40% 100%); } to { clip-path: polygon(120% 0, 140% 0, 130% 100%, 110% 100%); } }
+@keyframes title-away { from { clip-path: inset(-10%); } to { clip-path: inset(-10% -10% -10% 100%); } }
+@keyframes title-fill { from { clip-path: inset(-10% 100% -10% -10%); } to { clip-path: inset(-10%); } }

@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, heads, rows, top, turn } = props;
+// A wide table does not fit on a phone: there every row is a small card. Only one of the two is ever shown or read out.
+const wide = heads.length > 3;
+const cell = (row, i) => row.cells[i] ?? "–";
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div data-reveal class={`overflow-hidden rounded-xl border bg-card ${wide ? "hidden lg:block" : ""}`}><table class="w-full text-left wrap-anywhere"><thead class="border-b bg-muted"><tr>{heads.map((h, i) => <th key={i} scope="col" class="px-4 py-4 font-semibold md:px-6">{h}</th>)}</tr></thead><tbody class="divide-y">{rows.map((row, r) => <tr key={r}>{heads.map((_, i) => i === 0 ? <th key={i} scope="row" class="px-4 py-4 font-semibold md:px-6">{cell(row, i)}</th> : <td key={i} class="px-4 py-4 text-muted-foreground tabular-nums md:px-6">{cell(row, i)}</td>)}</tr>)}</tbody></table></div>
+  {wide && <ul class="grid gap-4 sm:grid-cols-2 lg:hidden">{rows.map((row, r) => <li key={r} class="rounded-xl border bg-card p-6"><h3 class="text-h3">{cell(row, 0)}</h3><dl class="mt-4 grid gap-2">{heads.slice(1).map((h, i) => <div key={i} class="flex justify-between gap-4 border-t pt-2"><dt class="text-muted-foreground">{h}</dt><dd class="min-w-0 text-right wrap-anywhere font-semibold tabular-nums">{cell(row, i + 1)}</dd></div>)}</dl></li>)}</ul>}
+</Band>

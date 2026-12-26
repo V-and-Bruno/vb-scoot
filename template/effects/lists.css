@@ -1,0 +1,75 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+/* What moves in the designs for lists of words. Without a script, or with less motion, everything stands in its last state. */
+
+/* A very long word goes on in the next line instead of leaving its box. */
+[data-section] { overflow-wrap: break-word; }
+
+/* features/fan */
+@media (min-width: 64rem) {
+  [data-move="list-fan"] > * { position: relative; margin-inline: -0.375rem; }
+  [data-move="list-fan"] > * > * { rotate: calc(var(--n) * 2.5deg); translate: 0 calc(var(--n) * var(--n) * 0.5rem); }
+  [data-move="list-fan"] > :hover { z-index: 1; }
+  [data-move="list-fan"] > :hover > * { rotate: 0deg; translate: 0 -0.5rem; }
+}
+/* features/lines */
+[data-move="list-lines"] > ::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--primary); scale: 0 1; transform-origin: left; }
+[data-move="list-lines"] > :hover::after { scale: 1 1; }
+/* features/spotlight: the script moves the light with the pointer. */
+[data-move="list-light"] > ::before { content: ""; position: absolute; z-index: -1; top: -14rem; left: -14rem; width: 28rem; height: 28rem; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 14%, transparent), transparent); translate: var(--x, 0) var(--y, 0); opacity: 0; }
+[data-move="list-light"][data-on]:hover > ::before { opacity: 1; }
+/* stats/rings: two half rings, each turned into its window. */
+[data-half] { position: absolute; inset: -4px 50% -4px -4px; overflow: hidden; }
+[data-half] + [data-half] { inset: -4px -4px -4px 50%; }
+[data-half]::before { content: ""; position: absolute; inset: 0 -100% 0 0; border: 4px solid transparent; border-color: transparent transparent var(--primary) var(--primary); border-radius: 50%; rotate: 45deg; }
+[data-half] + [data-half]::before { inset: 0 0 0 -100%; border-color: var(--primary) var(--primary) transparent transparent; }
+/* stats/roll: every digit is a column from 0 to 9 behind a small window. */
+[data-digit] { display: inline-block; height: 1lh; overflow: hidden; vertical-align: bottom; font-variant-numeric: tabular-nums; }
+[data-digit]::before { content: "0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9"; display: block; white-space: pre; text-align: center; translate: 0 calc(var(--d) * -1lh); }
+/* cta/glow: a coloured edge, and a light that goes around in it. */
+[data-light] { position: absolute; inset: -2px; z-index: -1; overflow: hidden; border-radius: calc(var(--radius) * 1.4 + 2px); background: linear-gradient(100deg, var(--primary), var(--second)); }
+[data-light]::before { content: ""; position: absolute; top: 50%; left: 50%; width: 110%; aspect-ratio: 1; translate: -50% -50%; opacity: 0; background: conic-gradient(var(--border) 0 60%, var(--primary) 85%, var(--second) 97%, var(--border)); }
+/* links/doors: every door is as wide as an open one and lies on the one before it. Pointing at one moves it and those before it to the left. */
+@media (hover: hover) and (min-width: 64rem) {
+  [data-move="list-doors"] { --slice: 13rem; position: relative; display: block; height: 26rem; overflow: hidden; border-radius: calc(var(--radius) * 1.4); }
+  [data-move="list-doors"] > * { position: absolute; inset-block: 0; left: 0; width: calc(100% - (var(--all) - 1) * var(--slice)); translate: calc(100% + (var(--n) - 1) * var(--slice)); }
+  [data-move="list-doors"] > :is(:first-child, :hover, :focus-within, :has(~ :is(:hover, :focus-within))) { translate: calc(var(--n) * var(--slice)); }
+  [data-move="list-doors"] [data-name] { max-width: calc(var(--slice) - 3rem); }
+  [data-move="list-doors"] [data-more] { opacity: 0; }
+  [data-move="list-doors"] > :is(:hover, :focus-within) [data-more], [data-move="list-doors"]:not(:hover, :focus-within) > :first-child [data-more] { opacity: 1; }
+  [data-move="list-doors"] a { outline-offset: -4px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="none"]) {
+    & [data-move="list-fan"] > * > *, & [data-move="list-lines"] > ::after { transition: rotate 300ms ease-out, translate 300ms ease-out, scale 500ms cubic-bezier(0.16, 1, 0.3, 1); }
+    & [data-move="list-light"] > ::before { transition: opacity 300ms ease-out; }
+    & [data-move="list-doors"] > * { transition: translate 600ms cubic-bezier(0.16, 1, 0.3, 1); }
+    & [data-move="list-doors"] [data-more] { transition: opacity 300ms ease-out; }
+  }
+  /* These play once, when the part comes into view. Until then onView keeps it hidden. */
+  html.js:not([data-motion="none"]) {
+    & [data-seen] [data-half]::before { animation: list-half 500ms linear 700ms both; }
+    & [data-seen] [data-half] + [data-half]::before { animation: list-half 500ms linear 200ms both; }
+    & [data-seen] [data-digit]::before { animation: list-roll 1400ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--n) * 80ms + 200ms) both; }
+    & [data-move="list-ticks"][data-seen] svg { animation: list-tick 350ms ease-out calc(var(--n) * 120ms + 300ms) both; }
+    & [data-move="list-glow"][data-seen] [data-light]::before { animation: list-round 3s ease-in-out 400ms; }
+    & [data-move="list-glow"][data-seen]:hover [data-light]::before { animation: list-again 3s ease-in-out; }
+  }
+  /* steps/line: the end of the line stays at 60% of the height of the window. */
+  @supports (animation-timeline: view()) {
+    html:not([data-motion="none"]) {
+      & [data-move="list-line"] [data-fill] { animation: list-fill linear both; animation-timeline: view(block 60% 40%); }
+      & [data-move="list-line"] [data-full] { animation: list-full linear both; animation-timeline: view(block 60% 40%); }
+    }
+  }
+}
+@keyframes list-half { from { rotate: -135deg; } }
+@keyframes list-roll { from { translate: 0 0; } }
+@keyframes list-tick { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes list-fill { from { scale: 1 0; } }
+@keyframes list-full { from { opacity: 0; } 50%, to { opacity: 1; } }
+@keyframes list-round { 0% { rotate: 0deg; opacity: 1; } 80% { opacity: 1; } 100% { rotate: 360deg; opacity: 0; } }
+@keyframes list-again { 0% { rotate: 0deg; opacity: 0; } 15%, 80% { opacity: 1; } 100% { rotate: 360deg; opacity: 0; } }
+/* hours/today */
+[data-today][hidden] { display: none; }

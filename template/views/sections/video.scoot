@@ -1,0 +1,14 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+import Art from "@/views/components/base/Art.scoot";
+const { id, title, text, video, image, top, turn, seed } = props;
+const file = /^\/[^/]/.test(video) ? video : null;
+const far = /^https:\/\//.test(video) ? video : null;
+const where = far ? new URL(far).hostname.replace(/^www\./, "") : "";
+---
+<!-- A film from another site is a link: nothing of that site is loaded here, so it learns nothing about visitors. -->
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <div data-reveal class="mx-auto max-w-5xl">{file ? <video controls playsInline preload={image ? "none" : "metadata"} poster={image?.src} aria-label={title} class="aspect-video w-full rounded-xl bg-deep object-cover shadow-lg"><source src={file} /></video>
+    : far && <a href={far} target="_blank" rel="noopener noreferrer" data-event="play_video" class="group relative block aspect-video overflow-hidden rounded-xl shadow-lg">{image ? <Picture image={image} class="size-full! rounded-none!" /> : <span data-empty="image" class="absolute inset-0"><Art seed={seed} /></span>}<span class="absolute inset-0 flex flex-col items-center justify-center gap-4"><span class="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform group-hover:scale-110 md:size-24"><svg viewBox="0 0 24 24" class="size-8 md:size-10" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg></span><span class="rounded-full bg-card px-4 py-1 text-small font-semibold text-foreground shadow-lg">Watch on {where}</span></span></a>}</div>
+</Band>

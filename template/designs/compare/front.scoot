@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, left, leftPoints, right, rightPoints, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn}>
+  <!-- The better side lies in front of the other one. -->
+  <div class="grid items-center gap-4 md:grid-cols-12 md:gap-0"><div data-reveal class="rounded-xl border bg-card p-6 md:col-span-6 md:col-start-1 md:row-start-1 md:py-8 md:pr-24 md:pl-8"><h3 class="text-h3 break-words text-muted-foreground">{left}</h3><ul class="mt-6 grid gap-4 text-muted-foreground">{leftPoints.map((p) => <li key={p} class="flex gap-3"><span aria-hidden="true">–</span><span class="min-w-0 break-words">{p}</span></li>)}</ul></div><div data-reveal class="relative rounded-xl p-6 shadow-2xl on-deep md:col-span-7 md:col-start-6 md:row-start-1 md:p-16"><h3 class="text-h2 break-words">{right}</h3><ul class="mt-8 grid gap-6 text-lead">{rightPoints.map((p) => <li key={p} class="flex gap-4"><span class="mt-1 text-link"><Icon name="check" /></span><span class="min-w-0 break-words">{p}</span></li>)}</ul></div></div>
+</Band>

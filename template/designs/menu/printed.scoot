@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, groups, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <!-- Set in the middle of a framed sheet, like a menu on the table. -->
+  <div class="mx-auto max-w-2xl rounded-xl border bg-card p-3 shadow-lg"><div class="rounded-lg border border-primary/40 px-4 py-8 text-center md:px-16 md:py-16"><Title data-title class="text-h2">{title}</Title>{text && <p class="mt-3 text-lead text-muted-foreground">{text}</p>}{groups.map((g) => <div key={g.name} data-reveal class="mt-16"><h3 class="flex items-center justify-center gap-4 text-h3 text-link"><span class="h-px w-8 bg-second" aria-hidden="true"></span><span class="min-w-0 break-words">{g.name}</span><span class="h-px w-8 bg-second" aria-hidden="true"></span></h3><ul class="mt-6 grid gap-6">{g.items.map((item) => <li key={item.name}><p class="font-semibold">{item.name}</p>{item.text && <p class="text-muted-foreground">{item.text}</p>}{item.price && <p class="mt-1 tabular-nums">{item.price}</p>}</li>)}</ul></div>)}</div></div>
+</Band>

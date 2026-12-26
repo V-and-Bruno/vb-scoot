@@ -90,6 +90,47 @@ export type PaletteName = keyof typeof PALETTES;
 export const PALETTE_NAMES = Object.keys(PALETTES) as PaletteName[];
 export const palettesOf = (mood: Mood): PaletteName[] => PALETTE_NAMES.filter((n) => PALETTES[n].mood === mood);
 
+const COLOUR_NAMES = new Set<string>([
+  "terracotta", "lavender", "emerald", "navy", "sage", "olive", "mint", "cobalt", "rust", "wine", "rosewood",
+  "sapphire", "aqua", "lime", "sand", "clay", "brick", "copper", "orchid", "midnight", "ivory", "pearl", "marble",
+  "ocean", "slate", "forest", "cocoa", "honey",
+]);
+const COLOUR_WORDS = /\b(?:terracotta|teal|turquoise|lavender|lilac|emerald|navy|sage|olive|mint|cobalt|rust|wine|burgundy|maroon|rosewood|sapphire|aqua|lime|sand|beige|clay|brick|copper|orchid|midnight|ivory|cream|off-white|pearl|marble|coral|peach|plum|gold|brass|champagne|saffron|amber|mustard|ochre|orange|yellow|pink|rose|red|blue|green|purple|violet|brown|black|dark|grey|gray|slate|forest|moss|eucalyptus|jade|indigo)\b/gi;
+const COLOUR_CLAUSE = /\b(?:colou?rs?|palettes?|shades?|tones?|hues?|theme|accent|background)\b[^.\n]*/gi;
+const LOWER_COLOUR_PHRASE = /\b(?:in|use|using|with)\s+(?:[a-z]+\s+){0,2}(?:terracotta|teal|turquoise|lavender|lilac|emerald|navy|sage|olive|mint|cobalt|rust|wine|burgundy|maroon|rosewood|sapphire|aqua|lime|sand|beige|clay|brick|copper|orchid|midnight|ivory|cream|coral|peach|plum|gold|orange|yellow|pink|rose|red|blue|green|purple|violet|brown|black|dark)\b/g;
+
+const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+const rgbDist = (a: string, b: string): number => { const [r1, g1, b1] = rgb(a), [r2, g2, b2] = rgb(b); return Math.hypot(r1 - r2, g1 - g2, b1 - b2); };
+const isWarmCream = (hex: string): boolean => { const [r, g, b] = rgb(hex); return r >= 250 && g >= 244 && b >= 235 && r - b >= 4; };
+
+/** Pick the closest palette in code when the user explicitly names colours in their brief. */
+export function paletteFromNotes(notes: string): PaletteName | null {
+  const clean = notes.replace(/https?:\/\/\S+|\S+@\S+/g, " ");
+  const clauses = [...(clean.match(COLOUR_CLAUSE) ?? []), ...(clean.match(LOWER_COLOUR_PHRASE) ?? [])];
+  if (clauses.length === 0) return null;
+  const text = clauses.join(" ").toLowerCase();
+  const words = new Set((text.match(COLOUR_WORDS) ?? []).map((w) => w.toLowerCase()));
+  if (words.size === 0) return null;
+  let best: PaletteName | null = null, bestScore = 0;
+  for (const name of PALETTE_NAMES) {
+    const p = PALETTES[name];
+    let score = 0;
+    if (COLOUR_NAMES.has(name) && words.has(name)) score += 6;
+    const says = p.says.toLowerCase();
+    for (const w of words) {
+      if (w === name && COLOUR_NAMES.has(name)) continue;
+      if (new RegExp(`\\b${w}\\b`).test(says)) score += 3;
+      else if ((w === "cream" || w === "off-white" || w === "ivory" || w === "beige") && isWarmCream(p.ground)) score += 2;
+      else if ((w === "dark" || w === "black") && p.mood === "dark") score += 3;
+      else if ((w === "burgundy" || w === "maroon") && name === "wine") score += 4;
+      else if (w === "turquoise" && /\b(?:turquoise|teal|aqua)\b/.test(says)) score += 2;
+    }
+    if (score > 0 && new RegExp(`\\b${p.mood}\\b`).test(text)) score += 1;
+    if (score > bestScore) { bestScore = score; best = name; }
+  }
+  return bestScore >= 3 ? best : null;
+}
+
 export interface Colors { dark: boolean; ground: string; soft: string; card: string; ink: string; faint: string; line: string; field: string; main: string; onMain: string; link: string; second: string; onSecond: string; deep: string; onDeep: string; deepFaint: string; deepLine: string; deepCard: string; deepLink: string; ring: string; danger: string }
 /** A few colours are too dark for black words and too light for white ones. They get a touch darker. */
 const steady = (c: string): string => (contrast(c, textOn(c)) >= 4.5 ? c : readable(c, "#ffffff"));
@@ -97,7 +138,10 @@ const steady = (c: string): string => (contrast(c, textOn(c)) >= 4.5 ? c : reada
 export function colorsOf(name: string, own: string | null = null): Colors {
   const p: Seed = PALETTES[name as PaletteName] ?? PALETTES.ocean;
   const dark = contrast(p.ground, "#000000") < 5;
-  const main = steady(own ?? p.main), second = steady(p.second);
+  const main = steady(own ?? p.main);
+  // When the user gives their own main hex (e.g. teal) on top of a named palette (e.g. terracotta), keep the palette's main colour as the second colour instead of dropping it.
+  const keepOwnMain = own !== null && rgbDist(main, p.main) > 100 && contrast(p.main, "#ffffff") < 12 && contrast(p.main, "#000000") < 12;
+  const second = steady(keepOwnMain ? p.main : p.second);
   const soft = mix(p.ground, main, dark ? 0.08 : 0.06), card = dark ? mix(p.ground, "#ffffff", 0.06) : "#ffffff";
   // The dark band at the end of a page. On a dark page it is a shade of its own.
   const deep = dark ? mix(p.ground, main, 0.16) : mix(main, "#0c0d12", contrast(main, "#ffffff") > 9 ? 0.35 : 0.68);

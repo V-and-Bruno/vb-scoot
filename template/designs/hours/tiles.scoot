@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, items, action, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <dl class="flex flex-wrap gap-4">{items.map((item) => <div key={item.day} data-reveal class="flex min-h-32 w-full grow flex-col justify-between gap-6 rounded-xl border bg-card p-6 sm:w-64"><dt class="font-semibold text-muted-foreground">{item.day}</dt><dd class={`tabular-nums ${item.time.length > 16 ? "text-h3" : "text-h2"}`}>{item.time}</dd></div>)}</dl>
+  {action && <div class="mt-8"><Action link={action} /></div>}
+</Band>

@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, items, top, turn } = props;
+---
+<!-- Logos are drawn for white paper, so each one stands on white, on dark palettes too. -->
+<Band id={id} title={title} top={top} turn={turn} center>
+  <ul class="flex flex-wrap justify-center gap-4">{items.map((item, i) => <li key={i} data-reveal class="flex h-24 w-[calc(50%-0.5rem)] items-center justify-center rounded-xl border bg-white p-4 sm:w-48 md:h-32 md:p-6"><img src={item.image.src} srcSet={item.image.srcset} sizes="12rem" width={item.image.width} height={item.image.height} alt={item.image.alt} loading="lazy" decoding="async" class="max-h-full w-auto max-w-full object-contain" /></li>)}</ul>
+</Band>

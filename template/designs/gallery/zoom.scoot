@@ -1,0 +1,10 @@
+---
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, items, top, turn } = props;
+const Title = top ? "h1" : "h2";
+// The first picture grows until it fills the screen, the others make room. More than seven stay a calm grid.
+---
+<section id={id} data-section={id} class={`relative isolate overflow-clip pt-16 md:pt-24 ${turn % 2 === 1 ? "bg-muted" : ""}`}>
+  {title && <Title data-title data-reveal class={`mx-auto max-w-4xl px-4 text-center ${top ? "text-h1" : "text-h2"}`}>{title}</Title>}
+  <div data-zoom={items.length <= 7 ? "" : undefined}><ul class="grid grid-cols-2 gap-4 px-4 py-8 md:grid-cols-3">{items.map((item, i) => <li key={i} class={i === 0 ? "order-last col-span-full" : ""}><Picture image={item.image} class={i === 0 ? "aspect-[4/3] md:aspect-[21/9]" : "aspect-square"} sizes={i === 0 ? "100vw" : "33vw"} /></li>)}</ul></div>
+</section>

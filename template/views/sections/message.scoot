@@ -12,7 +12,7 @@ const beside = style === "side" || one;
   {(style === "dark" || style === "card") && <Background kind={background} />}
   <div class={`mx-auto ${beside ? "grid max-w-6xl items-start gap-8 md:grid-cols-2 md:gap-16" : style === "wide" ? "max-w-6xl" : "max-w-3xl"}`}>
     <div data-reveal class={beside ? "" : "mb-8 text-center"}>
-      <Title class={top ? "text-h1" : "text-h2"}>{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}
+      <Title data-title class={top ? "text-h1" : "text-h2"}>{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}
       {style === "side" && ways.length > 0 && <ul class="mt-8 grid gap-6">{ways.map((w) => <li key={w.to}><a class="flex items-center gap-4 hover:underline" href={w.to} data-event={`click_${w.icon}`}><Icon name={w.icon} box /><span class="font-semibold break-words">{w.label}</span></a></li>)}</ul>}
     </div>
     <div data-reveal class="rounded-xl border bg-card p-6 text-card-foreground shadow-lg md:p-8"><MessageForm id={id} form={form} send={send} thanks={thanks} /></div>

@@ -18,7 +18,11 @@ function fieldsOf(kind: string, content: Json, design: string | undefined): { fi
     if (h.media === undefined && h.photo === undefined) return [];
     return NTH.slice(0, h.media === "trio" || h.media === "strip" ? 3 : 1).map((says, i) => ({ field: i === 0 ? "image" : `image${i + 1}`, says }));
   }
-  if (kind === "split") return [{ field: "image", says: NTH[0]! }];
+  if (kind === "split" || kind === "owner") return [{ field: "image", says: kind === "owner" ? "the photo of the owner" : NTH[0]! }];
+  if (kind === "beforeafter") return [{ field: "image", says: "the picture from before" }, { field: "image2", says: "the picture from after" }];
+  // A video of your own shows its first moment; one from another site needs a picture.
+  if (kind === "video") return String(content["video"]).startsWith("/") ? [] : [{ field: "image", says: "the picture in front of the video" }];
+  if ((kind === "products" || kind === "process") && Array.isArray(content["items"])) return content["items"].map((x, i) => ({ field: `items.${i}.image`, says: `the picture of ${isObject(x) ? String(x["name"] ?? x["title"]) : `number ${i + 1}`}` }));
   if (kind === "team" && Array.isArray(content["items"])) return content["items"].map((x, i) => ({ field: `items.${i}.image`, says: `the photo of ${isObject(x) ? String(x["name"]) : `person ${i + 1}`}` }));
   return [];
 }

@@ -1,7 +1,8 @@
 /* Eleven ways to move. <html data-motion="premium"> picks one for the whole site. People who ask their device for less motion get none. */
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion="none"]).js [data-reveal] { opacity: 0; transform: var(--from, none); filter: var(--blur, none); clip-path: var(--clip, none); transition: opacity var(--time, 400ms) var(--curve, ease-out), transform var(--time, 400ms) var(--curve, ease-out), filter var(--time, 400ms) ease-out, clip-path var(--time, 400ms) var(--curve, ease-out); transition-delay: calc(var(--turn, 0) * var(--step, 60ms)); }
-  html.js [data-reveal][data-seen] { opacity: 1 !important; transform: none !important; filter: none !important; clip-path: inset(0) !important; }
+  /* The end is wider than the element, or its shadow and the ring of the keyboard would be cut off. */
+  html.js [data-reveal][data-seen] { opacity: 1 !important; transform: none !important; filter: none !important; clip-path: inset(-6rem) !important; }
   [data-motion="light"] { --time: 400ms; --step: 40ms; }
   [data-motion="quick"] { --time: 180ms; --step: 25ms; --from: translateY(8px); }
   [data-motion="premium"] { --time: 900ms; --step: 110ms; --from: translateY(24px); --curve: cubic-bezier(0.16, 1, 0.3, 1); }

@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, text, image, image2, top, turn } = props;
+const sizes = "(min-width: 1024px) 64rem, 100vw";
+---
+<!-- Without a script the two pictures stand one below the other. The script lays them on each other and adds the line to pull. -->
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <div data-reveal class="mx-auto max-w-5xl"><div data-move="wipe" data-label={title} class="grid gap-4 overflow-hidden rounded-xl">{[["Before", image], ["After", image2]].map(([name, picture]) => <figure key={name} class="relative"><Picture image={picture} sizes={sizes} class="aspect-[4/3] md:aspect-video" /><figcaption class="absolute top-4 rounded-full bg-card px-4 py-1 text-small font-semibold shadow-lg">{name}</figcaption></figure>)}</div></div>
+</Band>

@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+import Art from "@/views/components/base/Art.scoot";
+const { id, title, quote, name, role, image, top, turn, seed } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div data-reveal class="mx-auto max-w-3xl rounded-xl border bg-card p-6 shadow-lg md:p-16">{title && <Title data-title class="mb-6 text-h2">{title}</Title>}<figure><blockquote class="text-lead">{quote}</blockquote><figcaption class="mt-8 flex items-center gap-4"><span class="block size-16 shrink-0 overflow-hidden rounded-full">{image ? <Picture image={image} class="size-full! rounded-none!" sizes="4rem" /> : <span class="block size-full" data-empty="image"><Art seed={seed} /></span>}</span><span><strong class="block text-h3">{name}</strong>{role && <span class="text-muted-foreground">{role}</span>}</span></figcaption></figure></div>
+</Band>

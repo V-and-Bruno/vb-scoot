@@ -1,0 +1,6 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, body, top, turn } = props;
+// A few lines are easier to read in one column.
+---
+<Band id={id} title={title} top={top} turn={turn}><div class={`space-y-4 ${body.length > 500 ? "gap-16 md:columns-2" : "max-w-3xl text-lead"}`}>{body.split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div></Band>

@@ -3,7 +3,7 @@
 const { page, children } = props;
 const { site, seo } = page;
 ---
-<html lang="en" data-motion={site.motion} data-look={site.look}>
+<html lang="en" data-motion={site.motion} data-look={site.look} data-header={site.header} {...site.effects}>
   <head>
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

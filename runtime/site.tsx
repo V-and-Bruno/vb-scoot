@@ -7,7 +7,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { desc, eq, inArray } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { csrf } from "hono/csrf";
-import { SECTIONS, SECTION_NAMES, kindOf, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
+import { EFFECT_KINDS, SECTIONS, SECTION_NAMES, anchorsOf, kindOf, mayGoTo, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
 import { checkShape, isObject, type Json, type Known } from "../src/schema.ts";
 import { ScootError } from "../src/errors.ts";
 import { LAYERS, columnsOf, label, nameColumn, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
@@ -22,6 +22,8 @@ export interface Site {
   config: Config; brand: Brand;
   pages: Record<string, { spec: PageSpec; contents: Record<string, Json>; view: ComponentType<any>; seo: Seo }>;
   sections: Record<string, ComponentType<any>>;
+  /** "features/stack": designs other than the first of a section */
+  designs?: Record<string, ComponentType<any>>;
   images: Record<string, Image>; logo: Image | null;
   /** names the user gave to clicks: "home/hero/Join now" -> "join_now" */
   events: Record<string, string>;
@@ -43,7 +45,7 @@ export function createSite(site: Site) {
   const tables: Record<string, Table> = Object.fromEntries(site.tables.map((spec) => [spec.name, { spec, table: site.schema[spec.name], all: () => tables }]));
   const cruds: Record<string, Crud> = Object.fromEntries(Object.entries(tables).map(([name, t]) => [name, crud(t)]));
 
-  const known: Known = { images: Object.keys(site.images), tables: Object.fromEntries(site.tables.map((t) => [t.name, columnsOf(t)])), paths: Object.values(site.pages).map((p) => p.spec.path) };
+  const known: Known = { images: Object.keys(site.images), tables: Object.fromEntries(site.tables.map((t) => [t.name, columnsOf(t)])), paths: Object.values(site.pages).map((p) => p.spec.path), said: JSON.stringify([site.brand, Object.values(site.pages).map((p) => p.contents)]) };
 
   const phoneLink = site.brand.phone === null ? null : { label: site.brand.phone, to: `tel:${site.brand.phone.replace(/[^+\d]/g, "")}` };
   const ways = (): Json[] => [
@@ -112,9 +114,12 @@ export function createSite(site: Site) {
   async function show(name: string, placed: Placed[] | null, db: Db | null, person: Person | null, preview = false): Promise<string> {
     const page = site.pages[name]!;
     const items = placed ?? page.spec.sections.map((s) => ({ ...s, content: page.contents[s.id] ?? {} }));
-    const sections = await Promise.all(items.map(async (item, i) => ({ id: item.id, Section: site.sections[item.section]!, top: i === 0, content: { ...(await fill(name, item, db, person)), turn: i } })));
-    const menu = Object.values(site.pages).filter((p) => p.spec.menu !== null && allowed(p.spec.access, person)).map((p) => ({ label: p.spec.menu!, to: p.spec.path }));
-    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
+    const sections = await Promise.all(items.map(async (item, i) => ({ id: item.id, Section: site.designs?.[`${item.section}/${String(item.content["style"] ?? "")}`] ?? site.sections[item.section]!, top: i === 0, content: { ...(await fill(name, item, db, person)), turn: i } })));
+    const open = Object.values(site.pages).filter((p) => p.spec.menu !== null && allowed(p.spec.access, person));
+    // A site with one page has a menu too: the parts of that page.
+    const parts = open.length !== 1 ? [] : anchorsOf(open[0]!.spec.path, open[0] === page ? items : open[0]!.spec.sections.map((s) => ({ ...s, content: open[0]!.contents[s.id] ?? {} })));
+    const menu = parts.length > 0 ? parts : open.map((p) => ({ label: p.spec.menu!, to: p.spec.path }));
+    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]])), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
     return `<!doctype html>${renderToStaticMarkup(createElement(page.view, props))}`;
   }
 
@@ -122,8 +127,7 @@ export function createSite(site: Site) {
   const mayRead = (t: TableSpec, p: Person | null): boolean => t.public === "read" || p?.role === "admin" || (p?.role === "employee" && t.employees !== "nothing");
   const mayEdit = (t: TableSpec, p: Person | null): boolean => p?.role === "admin" || (p?.role === "employee" && t.employees === "edit");
 
-  const host = sendingOf(config, site.brand).host;
-  const outside = host === null ? "" : ` ${host}`;
+  const outside = mayGoTo(sendingOf(config, site.brand));
   function server() {
     const app = new Hono<{ Bindings: Record<string, any>; Variables: { db: Db; person: Person | null; settings: Map<string, any> } }>();
     const settingsOf = async (db: Db, keys: string[]): Promise<Map<string, any>> => new Map((await db.select().from(own.settings).where(inArray(own.settings.key, keys))).map((row) => [row.key, JSON.parse(row.value)]));
@@ -134,7 +138,15 @@ export function createSite(site: Site) {
       return body;
     };
 
+    /** A page with one thing to say and one way on. */
+    const sign = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500, title: string, back: string, text = "") => c.html(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>${escape(title)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">${escape(title)}</h1>${text === "" ? "" : `<p class="text-lead">${escape(text)}</p>`}<a class="underline" href="/">${escape(back)}</a></main></html>`, status);
     app.onError((error, c) => {
+      // A person who opens a page gets a page; a program gets JSON.
+      if (c.req.method === "GET" && c.req.header("accept")?.includes("text/html") && !/^\/(admin\/)?api\//.test(new URL(c.req.url).pathname) && !("getResponse" in error)) {
+        if (error instanceof Refused) return error.status === 403 ? sign(c, 403, "This page is not open to you", "Back to the start", "Ask the admin of this site if you need it.") : sign(c, error.status, error.message, "Back to the start");
+        console.error(error);
+        return sign(c, 500, "Something went wrong here", "Back to the start", config.stage === "development" ? String(error.message) : "Please try again in a moment.");
+      }
       if (error instanceof Refused) return c.json({ error: error.message, fields: error.fields }, error.status);
       if (error instanceof ScootError) return c.json({ error: `${error.problem.what} ${error.problem.fix}`, where: error.problem.where }, 400);
       if ("getResponse" in error) return (error as any).getResponse();
@@ -160,7 +172,7 @@ export function createSite(site: Site) {
       await next();
       const gtm = !inside && config.gtm !== null;
       // A tag manager adds scripts of its own, so pages with one are more open. The admin panel never is.
-      c.header("content-security-policy", `default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'${outside}; frame-ancestors 'self'; font-src 'self' data:; img-src 'self' data: blob:${gtm ? " https:" : ""}; style-src 'self' 'unsafe-inline'; script-src 'self'${gtm ? " 'unsafe-inline' https:" : ""}; connect-src 'self'${outside}${gtm ? " https:" : ""}${gtm ? "; frame-src https:" : ""}`);
+      c.header("content-security-policy", `default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'${outside.form}; frame-ancestors 'self'; font-src 'self' data:; img-src 'self' data: blob:${gtm ? " https:" : ""}; style-src 'self' 'unsafe-inline'; script-src 'self'${gtm ? " 'unsafe-inline' https:" : ""}; connect-src 'self'${outside.connect}${gtm ? " https:" : ""}${gtm ? "; frame-src https:" : ""}`);
       c.header("x-content-type-options", "nosniff");
       c.header("referrer-policy", "strict-origin-when-cross-origin");
       c.header("permissions-policy", "camera=(), microphone=(), geolocation=()");
@@ -362,7 +374,7 @@ export function createSite(site: Site) {
         return adding ? c.json({ ok: true }, 201) : c.json((answer ?? { ok: true }) as any);
       });
     }
-    app.notFound((c) => c.html(`<!doctype html><meta name="viewport" content="width=device-width"><title>Not found</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">This page took another road</h1><a class="underline" href="/">Back to the start</a></main>`, 404));
+    app.notFound((c) => sign(c, 404, "This page took another road", "Back to the start"));
     return app;
   }
   return { show: (name: string) => show(name, null, null, null), names: Object.keys(site.pages), server, routes: site.router?.routes.map(({ method, path, name, layer }) => ({ method, path, name, layer })) ?? [] };

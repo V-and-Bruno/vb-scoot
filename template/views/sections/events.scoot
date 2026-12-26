@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="divide-y border-y">{items.map((item, i) => <li key={i} data-reveal class="grid gap-x-8 gap-y-3 py-6 md:grid-cols-[12rem_1fr] lg:grid-cols-[12rem_1fr_auto] md:items-center"><p class="text-h3 text-link">{item.when}</p><div><h3 class="text-h3">{item.title}</h3>{item.text && <p class="mt-1 text-muted-foreground">{item.text}</p>}{item.place && <p class="mt-2 flex items-center gap-2 text-small text-muted-foreground"><Icon name="map" />{item.place}</p>}</div>{item.action && <div class="mt-2 md:col-start-2 lg:col-start-3 lg:mt-0"><Action link={item.action} variant="outline" /></div>}</li>)}</ul>
+</Band>

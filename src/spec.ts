@@ -29,6 +29,8 @@ export interface Config {
   stage: "development" | "production";
   url: string | null;
   look: string; palette: string; header: string; footer: string; background: string; motion: string;
+  /** small animated touches, see catalog/effects.ts */
+  titles: string; cards: string; buttons: string; photos: string; extras: string;
   /** the exact colour of the brand, when there is one; else the palette decides */
   accent: string | null;
   forms: FormsTo | null;

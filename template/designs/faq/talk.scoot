@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, items, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn} center>
+  <dl class="mx-auto grid max-w-2xl gap-8">{items.map((item) => <div key={item.question} data-reveal class="grid gap-2"><dt class="max-w-[85%] justify-self-end rounded-3xl rounded-br-sm bg-primary px-6 py-3 font-semibold text-primary-foreground">{item.question}</dt><dd class="max-w-[85%] justify-self-start rounded-3xl rounded-bl-sm border bg-card px-6 py-3">{item.answer}</dd></div>)}</dl>
+</Band>

@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, points, action, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <!-- A sheet of paper on top of another one. The ticks are drawn one after the other. -->
+  <div class="relative mx-auto max-w-2xl"><span class="absolute inset-0 rotate-1 md:rotate-2 rounded-xl bg-second" aria-hidden="true"></span><div class="relative rounded-xl border bg-card p-6 shadow-lg md:p-16"><Title data-title class="text-h2">{title}</Title>{text && <p class="mt-3 text-lead text-muted-foreground">{text}</p>}<ul data-reveal data-move="list-ticks" class="mt-8 grid gap-4">{points.map((p, i) => <li key={p} class="flex gap-4"><span class="flex size-6 shrink-0 items-center justify-center rounded-sm border-2 border-primary text-link" aria-hidden="true"><svg viewBox="0 0 24 24" style={{ "--n": i }} class="size-6 -translate-y-1 translate-x-1" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 13l6 6L21 4" /></svg></span><span class="min-w-0 break-words">{p}</span></li>)}</ul>{action && <div class="mt-8"><Action link={action} /></div>}</div></div>
+</Band>

@@ -1,0 +1,13 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, email, phone, address, hours, top, turn } = props;
+const Title = top ? "h1" : "h2";
+const rows = [["Email", email, email && `mailto:${email}`, "mail"], ["Phone", phone, phone && `tel:${phone.replace(/[^+\d]/g, "")}`, "phone"], ["Address", address, address && `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "map"], ["Hours", hours, null, "clock"]].filter((row) => row[1]);
+---
+<Band id={id} tone="deep">
+  <div class="grid items-center gap-8 md:grid-cols-2 md:gap-16">
+    <div data-reveal><Title data-title class="text-h1">{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}</div>
+    <dl data-reveal class="grid gap-6 rounded-xl border bg-card p-6 md:p-8">{rows.map(([name, value, to, icon]) => <div key={name} class="grid grid-cols-[auto_1fr] items-center gap-x-4"><span class="row-span-2"><Icon name={icon} box /></span><dt class="text-small text-muted-foreground">{name}</dt><dd class="min-w-0 font-semibold break-words">{to ? <a class="underline decoration-link underline-offset-4" href={to} data-event={`click_${name.toLowerCase()}`}>{value}</a> : value}</dd></div>)}</dl>
+  </div>
+</Band>

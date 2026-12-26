@@ -4,6 +4,7 @@
 import { onView } from "@/helpers/hooks/onView";
 import { numberUp } from "@/helpers/hooks/numberUp";
 import { foldOut } from "@/helpers/hooks/foldOut";
+import { startEffects } from "./effects/index.ts";
 // The only script visitors load. Pages work without it.
 declare global { interface Window { dataLayer?: unknown[] } }
 const script = document.currentScript as HTMLScriptElement | null;
@@ -19,7 +20,11 @@ if (gtm !== undefined && /^GTM-[A-Z0-9]+$/.test(gtm)) {
 }
 onView();
 numberUp();
+startEffects();
 const fold = foldOut();
+// Jumps end right below the header, however high it is at this width. Without this script a fixed height does nearly the same.
+const bar = document.querySelector<HTMLElement>("header.sticky");
+if (bar !== null) new ResizeObserver(() => { document.documentElement.style.scrollPaddingTop = `${Math.floor(parseFloat(getComputedStyle(bar).top) + bar.offsetHeight)}px`; }).observe(bar);
 const menus = (): HTMLDetailsElement[] => [...document.querySelectorAll<HTMLDetailsElement>("[data-menu][open]")];
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") for (const menu of menus()) { fold(menu, false); menu.querySelector("summary")?.focus(); } });
 document.addEventListener("click", (e) => {
@@ -36,11 +41,20 @@ document.addEventListener("submit", async (e) => {
   const button = form.querySelector<HTMLButtonElement>("[type=submit]")!;
   const to = form.dataset["send"];
   const data = new FormData(form);
+  const written = (): [string, string][] => [...form.querySelectorAll<HTMLInputElement>("[name]:not([type=hidden]):not([name=website_url])")].filter((x) => x.value.trim() !== "").map((x) => [form.querySelector(`label[for="${x.id}"]`)?.firstChild?.textContent ?? x.name, x.value.trim()]);
   if (to === "whatsapp") {
     // The visitor's own WhatsApp opens with everything written out. Nothing is sent before they press send there.
-    const lines = [...form.querySelectorAll<HTMLInputElement>("[name]:not([type=hidden]):not([name=website_url])")].filter((x) => x.value.trim() !== "").map((x) => `*${form.querySelector(`label[for="${x.id}"]`)?.firstChild?.textContent ?? x.name}:* ${x.value.trim()}`);
+    const lines = written().map(([name, value]) => `*${name}:* ${value}`);
     open(`https://wa.me/${form.dataset["number"]!}?text=${encodeURIComponent([form.dataset["title"], ...lines].join("\n"))}`, "_blank", "noopener");
     says.textContent = "WhatsApp is open with your message. Press send there.";
+    report(button.dataset["event"]!);
+    return;
+  }
+  if (to === "email") {
+    // The same with the visitor's own email program. A browser does not say whether one opened, so the address is shown too.
+    const lines = written().map(([name, value]) => `${name}: ${value}`), address = form.getAttribute("action")!;
+    location.href = `${address}?subject=${encodeURIComponent(form.dataset["title"]!)}&body=${encodeURIComponent(lines.join("\r\n"))}`;
+    says.textContent = `Your email program should be open with the message. Press send there. If nothing opened, write to ${address.slice("mailto:".length)}`;
     report(button.dataset["event"]!);
     return;
   }

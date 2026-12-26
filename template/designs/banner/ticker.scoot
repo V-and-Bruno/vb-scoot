@@ -1,0 +1,6 @@
+---
+const { id, text, action, top } = props;
+const Text = top ? "h1" : "p";
+// The words are read once. The link does not glide, so it can always be pressed.
+---
+<section id={id} data-section={id} class="bg-second px-4 py-2 text-second-foreground md:px-8"><div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4"><div data-ticker class="flex min-w-0 flex-1 basis-64 items-center gap-2"><div data-move="glide" class="min-w-0 flex-1"><ul data-track>{[0, 1, 2, 3].map((n) => <li key={n} data-more={n > 0 ? "" : undefined} aria-hidden={n > 0 ? "true" : undefined} class="flex items-center gap-8 px-4 py-2 font-semibold">{n === 0 ? <Text>{text}</Text> : <span>{text}</span>}<span class="size-2 shrink-0 rounded-full bg-current" aria-hidden="true"></span></li>)}</ul></div></div>{action && <a class="shrink-0 py-2 font-semibold underline underline-offset-4" href={action.to} data-event={action.event}>{action.label} →</a>}</div></section>

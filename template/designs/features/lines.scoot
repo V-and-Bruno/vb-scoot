@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <!-- A line runs along under the row you point at. All words are always there. -->
+  <ul data-move="list-lines" class="border-t">{items.map((item) => <li key={item.title} data-reveal class="relative border-b"><div class="grid gap-3 py-6 md:grid-cols-2 md:items-center md:gap-8 md:py-8"><h3 class="flex items-center gap-4 text-h2"><span class="text-link"><Icon name={item.icon} /></span><span class="min-w-0 break-words">{item.title}</span></h3><p class="text-muted-foreground">{item.text}</p></div></li>)}</ul>
+</Band>

@@ -1,0 +1,13 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, points = [], action, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div data-reveal class="mx-auto flex max-w-4xl flex-col gap-8 rounded-xl border bg-card p-6 md:flex-row md:gap-16 md:p-16">
+    <svg viewBox="0 0 120 120" class="size-24 shrink-0 md:size-32" aria-hidden="true"><path fill="var(--primary)" d={`M${Array.from({ length: 48 }, (_, i) => { const r = i % 2 ? 53 : 59, a = (i * Math.PI) / 24; return `${(60 + r * Math.cos(a)).toFixed(1)} ${(60 + r * Math.sin(a)).toFixed(1)}`; }).join("L")}Z`} /><circle cx="60" cy="60" r="43" fill="none" stroke="var(--primary-foreground)" strokeWidth="1.5" /><path d="M42 61l12 12 25-26" fill="none" stroke="var(--primary-foreground)" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    <div><Title data-title class="text-h2">{title}</Title><p class="mt-4 text-lead text-muted-foreground">{text}</p>{points.length > 0 && <ul class="mt-6 grid gap-3">{points.map((p, i) => <li key={i} class="flex gap-3"><span class="mt-1 text-link"><Icon name="check" /></span>{p}</li>)}</ul>}{action && <div class="mt-8"><Action link={action} /></div>}</div>
+  </div>
+</Band>

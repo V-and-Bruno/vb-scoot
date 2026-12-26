@@ -1,0 +1,8 @@
+---
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, action, top } = props;
+const Title = top ? "h1" : "h2";
+---
+<section id={id} data-section={id} class="px-4 py-16 on-main md:px-8">
+  <div data-reveal class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-8"><div class="max-w-2xl min-w-0"><Title class="text-h2 break-words">{title}</Title>{text && <p class="mt-3 text-lead">{text}</p>}</div><Action link={action} /></div>
+</section>
