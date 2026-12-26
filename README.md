@@ -7,6 +7,8 @@
 A web framework that small AI models on your own computer can drive.<br>
 Built for Cloudflare. Your words stay on your machine.</p>
 
+<p align="center"><b>Never made a website? <a href="docs/start.md">Start here (8-step picture guide, no terminal)</a>.</b></p>
+
 <p align="center"><img src="docs/media/demo.svg" alt="A 4B model on a laptop answers VB Scoot's questions; the finished gym website appears" width="860"></p>
 
 <p align="center"><sub>A real run: a 4B model on a laptop with a 6 GB graphics card, from one paragraph to a finished website in about 3 minutes.</sub></p>
