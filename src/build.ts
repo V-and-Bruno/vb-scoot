@@ -13,7 +13,7 @@ import { llms, robots, seoOf, sitemap } from "./seo.ts";
 import { camel } from "./spec.ts";
 import { controllerFile, functionsFile, inOrder, migrate, NOTE, pageFile, pagesController, panelNumber, routesFile, schemaFile, typesFile } from "./tables.ts";
 import { compileScoot } from "./scoot-file.ts";
-import { appDocs } from "./docs.ts";
+import { appDocs, appDocsHtml } from "./docs.ts";
 
 export const COMPATIBLE = "2026-09-01";
 /** The name at Cloudflare. Once it is online it stays, also when the name of the site changes: another name would be another site. */
@@ -139,6 +139,7 @@ export async function buildSite(p: Project): Promise<Result> {
   const urls = { css: named("site", "css", css), js: named("site", "js", p.text(".vbs/build/site.js")), adminJs: web ? named("admin", "js", p.text(".vbs/build/admin.js")) : "", adminCss: web ? named("admin", "css", await adminCss(out)) : "" };
   const docs = appDocs(p);
   p.write("docs/APP.md", docs);
+  p.write("docs/APP.html", appDocsHtml(p));
 
   const used = SECTION_NAMES.filter((s) => web || pages.some((x) => x.sections.some((y) => y.section === s)));
   // A static page needs only the designs it shows; in a web app the panel can choose any.
