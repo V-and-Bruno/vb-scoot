@@ -68,9 +68,9 @@ Every mistake a 4B model made in our test runs became a rule or a simpler questi
 
 ## We make unreliable AI reliable
 
-<p align="center"><a href="https://vandbruno.net/"><img src="docs/media/reliable.svg" alt="A drawing of the idea. Left: crooked and broken bars, the answers of a model. Middle: one bright line, the check. Right: only straight, equal bars" width="860"></a></p>
+<p align="center"><a href="https://vandbruno.net/services/ai"><img src="docs/media/reliable.svg" alt="A drawing of the idea. Left: crooked and broken bars, the answers of a model. Middle: one bright line, the check. Right: only straight, equal bars" width="860"></a></p>
 
-<p align="center"><b><a href="https://vandbruno.net/">Tell us what your AI keeps getting wrong.</a></b></p>
+<p align="center"><b><a href="https://vandbruno.net/services/ai">Tell us what your AI keeps getting wrong.</a></b></p>
 
 44 questions, 2 corrections, one finished website, from a model that fits on a laptop. The model did not get smarter. The system around it stopped trusting it. Checks don't catch everything, so read the result before you publish it.
 
