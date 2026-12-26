@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 300" width="780" height="300" role="img" aria-label="Step 4: VB Harness — Build box">
+<defs>
+  <linearGradient id="blend" x1="0" y1="0" x2="1" y2="0.4">
+    <stop offset="0%" stop-color="#62d6ff"/>
+    <stop offset="52%" stop-color="#a58bff"/>
+    <stop offset="100%" stop-color="#ff8ac4"/>
+  </linearGradient>
+  <linearGradient id="scoot" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#ff8c42"/>
+    <stop offset="100%" stop-color="#ff3d77"/>
+  </linearGradient>
+</defs>
+<rect x="1" y="1" width="778" height="298" rx="14" fill="#14161a" stroke="#2c313b" stroke-width="2"/>
+
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+    <rect x="22" y="20" width="736" height="260" rx="10" fill="#191d24" stroke="#2c313b"/>
+    <rect x="22" y="20" width="736" height="34" rx="10" fill="#1f242e"/>
+    <circle cx="42" cy="37" r="5" fill="#4b5263"/><circle cx="58" cy="37" r="5" fill="#4b5263"/><circle cx="74" cy="37" r="5" fill="#4b5263"/>
+    <text x="96" y="41" font-size="12.5" font-weight="600" fill="#9ea6b5">VB Harness — Build box</text>
+    
+  <rect x="70" y="82" width="640" height="162" rx="10" fill="#1d212a" stroke="url(#blend)" stroke-width="2"/>
+  <text x="94" y="114" font-size="15" fill="#f1f2f4">A website for Sunny Bakery in Portland. We sell sourdough</text>
+  <text x="94" y="138" font-size="15" fill="#f1f2f4">bread and pastries. Open Tue-Sun 7am-4pm. Email</text>
+  <text x="94" y="162" font-size="15" fill="#f1f2f4">hello@sunnybakery.example. Warm cream and terracotta.</text>
+  <g transform="translate(94, 198)">
+    <rect x="0" y="0" width="96" height="28" rx="5" fill="#262c38"/>
+    <text x="24" y="19" font-size="12" fill="#9ea6b5">Chat</text>
+    <polygon points="50,2 94,2 88,26 44,26" fill="#f1f2f4"/>
+    <text x="69" y="19" text-anchor="middle" font-size="12" font-weight="700" fill="#14161a">Build</text>
+  </g>
+  <g transform="translate(642, 196)">
+    <polygon points="8,0 44,0 36,32 0,32" fill="url(#blend)"/>
+    <path d="M22 23V10m-5 5l5-5 5 5" fill="none" stroke="#14161a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g>
+  <circle cx="702" cy="212" r="22" fill="url(#blend)"/>
+  <circle cx="702" cy="212" r="26" fill="none" stroke="#62d6ff" stroke-opacity="0.35" stroke-width="3"/>
+  <text x="702" y="219" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="800" fill="#14161a">4</text>
+</g>
+
+  </g>
+
+</svg>
