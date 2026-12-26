@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
+import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, paletteFromNotes, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
@@ -15,7 +15,7 @@ import { inOrder } from "./tables.ts";
 import { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
 import { an, listOf, listSchema, menu, pick, short } from "./guide/schema.ts";
 import { ALIAS, FIRST_CONTACT, HAPPENS, PEOPLE, RESERVED, forTeam, inboxes, isPrivate, plural } from "./guide/tables.ts";
-import { NO_FORM, anchors, fits, opens } from "./guide/content.ts";
+import { NO_FORM, anchors, checkTitle, fits, opens, wantsOnePage } from "./guide/content.ts";
 
 export { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
 
@@ -40,7 +40,8 @@ export class Guide {
   get steps(): Step[] {
     const p = this.p;
     const web = p.config.mode === "web";
-    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" ? [this.#mode()] : []), this.#brand(), this.#mood(), this.#palette(), this.#look(), this.#header(), this.#footer(), this.#background(), this.#motion(), ...(p.config.mode === "static" && (this.#ways().length > 1 || this.#ways().some((x) => x === "web3forms" || x === "other")) ? [this.#forms()] : [])];
+    const namedColours = paletteFromNotes(p.notes) !== null;
+    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" ? [this.#mode()] : []), this.#brand(), ...(namedColours ? [] : [this.#mood(), this.#palette()]), this.#look(), this.#header(), this.#footer(), this.#background(), this.#motion(), ...(p.config.mode === "static" && (this.#ways().length > 1 || this.#ways().some((x) => x === "web3forms" || x === "other")) ? [this.#forms()] : [])];
     if (web) {
       out.push(this.#layers(), this.#auth(), this.#tables());
       // Parents first, so a child can point to them.
@@ -50,7 +51,8 @@ export class Guide {
       out.push(...tables.flatMap((t) => [this.#table(t), ...(t.fields.length === 0 || isPrivate(t) ? [] : [this.#see(t)])]));
     }
     if (p.config.mode !== "blank") {
-      out.push(this.#pictures(), this.#pages());
+      const onePage = wantsOnePage(p.notes) && p.pages.length <= 1;
+      out.push(this.#pictures(), ...(onePage ? [] : [this.#pages()]));
       for (const page of p.pages) out.push(this.#page(page), ...(page.sections.some((s) => s.section === "hero") ? [this.#hero(page)] : []), ...page.sections.map((s) => this.#section(page, s)));
       out.push(this.#logo());
     }
@@ -145,7 +147,16 @@ export class Guide {
       // The first words are the user's own. A second answer, often a model saying the same again in fewer words, only adds to them.
       const { notes, added } = join(old, a);
       this.p.write("context/notes.md", `${notes}\n`);
-      return old === "" ? [] : [`What the user said before is kept. ${added.length === 0 ? "There was nothing new." : `New: ${added.join(" ").slice(0, 300)}`}`, `To put a wrong fact right: ${CORRECT}`];
+      const out = old === "" ? [] : [`What the user said before is kept. ${added.length === 0 ? "There was nothing new." : `New: ${added.join(" ").slice(0, 300)}`}`, `To put a wrong fact right: ${CORRECT}`];
+      const palette = paletteFromNotes(notes);
+      if (palette !== null) {
+        const mood = PALETTES[palette].mood;
+        const said = /#[0-9a-f]{6}\b/i.exec(notes)?.[0];
+        this.p.setConfig({ palette, background: BACKGROUND_FOR[mood]![0]!, accent: null });
+        if (said !== undefined) setting(this.p, "accent", said);
+        out.push(`Colours set to ${palette}${said === undefined ? "" : ` with ${said}`}, matching what the user asked for.`);
+      }
+      return out;
     } };
   }
   #mode = (): Step => this.#choice("mode", "The kind of site", "Does the site need to save things or let people sign in?", { static: "no; pages that people read, such as a company site or a portfolio", web: "yes; it keeps records such as members or enquiries, and people sign in to work with them" }, (mode) => { this.p.setConfig({ mode: mode as "static" }); if (mode === "web") webFiles(this.p); });
@@ -156,12 +167,23 @@ export class Guide {
       if (!this.p.notes.toLowerCase().includes(String(brand["name"]).toLowerCase())) throw new ScootError("fact.unknown", `The user never mentioned the name ${JSON.stringify(brand["name"])}.`, "Use the name exactly as the user wrote it, or ask them.", { where: "brand.name" });
       checkFacts(this.p.notes, "brand", brand, "brand");
       this.p.save("src/data/brand.json", { ...brand, email: brand["email"] ?? /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(this.p.notes)?.[0] ?? null, phone: brand["phone"] ?? /\+?\d[\d ()-]{6,}\d/.exec(this.p.notes)?.[0] ?? null, address: brand["address"] ?? null });
+      if (wantsOnePage(this.p.notes) && this.p.pages.length === 0) {
+        const name = String(brand["name"]), tagline = String(brand["tagline"]), desc = String(brand["description"]);
+        const title = `${name} — ${tagline}`.length <= 60 ? `${name} — ${tagline}` : name;
+        const description = desc.length >= 50 ? desc.slice(0, 160) : `${tagline}. ${desc}`.slice(0, 160);
+        this.p.savePage({ name: "home", path: "/", title, description, access: "guest", menu: "Home", brandOnly: false, sections: [] });
+        return ["One page (home) was set up, as the user asked."];
+      }
       return [];
     } };
   }
   #look = (): Step => this.#choice("look", "The look", "Choose the look that fits the people who will use the site. It sets the fonts and corners.", Object.fromEntries(Object.entries(LOOKS).map(([k, v]) => [k, v.says])), (look) => this.p.setConfig({ look }));
   #motion = (): Step => this.#choice("motion", "The movement", "Choose how things appear on the page.", MOTIONS, (motion) => this.p.setConfig({ motion, ...touchesFor(motion as MotionName, this.p.config) }));
-  #header = (): Step => this.#choice("header", "The bar at the top", "Choose the header. On phones all of them have a menu button.", HEADERS, (header) => this.p.setConfig({ header }));
+  #header(): Step {
+    const wantsMenuOnly = /\b(?:hamburger|menu button only|collapsed menu)\b/i.test(this.p.notes);
+    const choices = wantsMenuOnly ? HEADERS : Object.fromEntries(Object.entries(HEADERS).filter(([k]) => k !== "simple"));
+    return this.#choice("header", "The bar at the top", "Choose the header. On phones all of them have a menu button.", choices, (header) => this.p.setConfig({ header }));
+  }
   #footer = (): Step => this.#choice("footer", "The end of every page", "Choose the footer.", FOOTERS, (footer) => this.p.setConfig({ footer }));
   /** Two small choices in place of a list of sixty-four: first the mood, then a palette in it. */
   #mood = (): Step => this.#choice("mood", "The mood", `${this.#facts(700)}\n\nWhich mood fits this business? It decides which colours you can choose next.`, MOODS, (mood) => {
@@ -456,9 +478,10 @@ export class Guide {
       }
       const content = checkShape(readAnswer(a), kind!.shape, s.id, p.known);
       checkFacts(p.notes, s.section, content, s.id);
+      checkTitle(content["title"], p.brand.name, page, s, kind!.says);
       const plain = (x: unknown): string => String(x ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const twin = page.sections.find((x) => x.id !== s.id && plain(content["title"]) !== "" && plain(p.content(page.name, x.id)?.["title"]) === plain(content["title"]));
-      if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write another title, about what is in "${s.id}": ${kind!.says}.`, { where: `${s.id}.title` });
+      if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write a different visitor-facing heading about the business (not a section description).`, { where: `${s.id}.title` });
       const notes = anchors(p, page, content);
       if (s.section === "menu" || s.section === "products") notes.push(...ownPrices(p.notes, content));
       fits(p, s.section, content, s.id);

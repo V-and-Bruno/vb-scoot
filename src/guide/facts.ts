@@ -36,6 +36,17 @@ const strange = (text: string, plain: string): string[] => (text.toLowerCase().m
 const NAMED: Record<string, Record<string, "all" | "half">> = { places: { name: "all", address: "all" }, area: { names: "all" }, awards: { title: "half", from: "all" }, events: { title: "half", place: "all" }, products: { name: "half" }, promise: { points: "half" } };
 const letters = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+/** English words for a non-negative integer under 100 so "three" and "3" count as the same fact. */
+function numberWordPattern(n: string): RegExp | null {
+  if (!/^\d{1,2}$/.test(n)) return null;
+  const v = Number(n);
+  if (v < 20) return new RegExp(`(?<![\\p{L}])${ONES[v]!}(?![\\p{L}])`, "iu");
+  const t = TENS[Math.floor(v / 10)]!, o = v % 10;
+  return new RegExp(`(?<![\\p{L}])${o === 0 ? t : `${t}[\\s-]+${ONES[o]!}`}(?![\\p{L}])`, "iu");
+}
+
 /** Numbers, addresses and names in a text must come from the user. This is what stops a model from making things up. */
 export function checkFacts(notes: string, section: string, content: unknown, where: string): void {
   const plain = notes.toLowerCase().replace(/(\d)[ ,](?=\d)/g, "$1");
@@ -55,7 +66,7 @@ export function checkFacts(notes: string, section: string, content: unknown, whe
       const bare = number.replace(/\D/g, "");
       const small = bare.length === 1 && !/[%$€£]|\b(?:aed|usd|eur|years?|stars?)\b/i.test(v) && !["price", "value", "per", "cells", "year"].includes(field);
       // A long number is one phone number; a short one can be a range such as 20-45, whose parts count one by one.
-      const told = bare.length > 6 ? phones.has(bare) : (number.replace(/(\d)[ ,](?=\d{3})/g, "$1").match(/\d+/g) ?? []).every((n) => hour(n) || new RegExp(`(?<!\\d)${n}(?!\\d)`).test(plain));
+      const told = bare.length > 6 ? phones.has(bare) : (number.replace(/(\d)[ ,](?=\d{3})/g, "$1").match(/\d+/g) ?? []).every((n) => hour(n) || new RegExp(`(?<!\\d)${n}(?!\\d)`).test(plain) || numberWordPattern(n)?.test(plain) === true);
       if (!small && !told) invented(number.trim());
     }
     for (const [claim, told] of CLAIMS) for (const [words] of v.matchAll(claim)) if (!plain.includes(words.toLowerCase()) && told?.test(plain) !== true) invented(words);

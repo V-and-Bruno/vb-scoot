@@ -13,6 +13,30 @@ import { forTeam } from "./tables.ts";
 /** The user does not want a form. */
 export const NO_FORM = /\b(?:no|not|without|don'?t|doesn'?t|never)\b[^.;\n]{0,24}\bforms?\b(?! of)/i;
 
+/** The user explicitly asked for a single-page site. */
+export function wantsOnePage(notes: string): boolean {
+  if (/\b(?:two|three|four|five|six|multiple|several|[2-9])\s+pages?\b|\b(?:another|second|separate)\s+page\b/i.test(notes)) return false;
+  return /\b(?:one|single|1)[- ]page\b|\b(?:just|only|want|need|keep it|all on)\s+(?:a\s+)?(?:one|single|1)\s+page\b|\bno\s+other\s+pages?\b/i.test(notes);
+}
+
+const INTERNAL_SECTION = /\s*[-–—:|/]\s*(?:text|hero|features|steps|split|cta|banner|highlight|bento|links|checklist|compare|timeline|hours|menu|partners|message|records|form|faq|gallery|stats|pricing|team|testimonials)\s*$/i;
+const BARE_SECTION = new Set(["features", "text", "split", "hero", "cta", "banner", "highlight", "bento", "checklist", "links", "steps", "compare", "records", "form"]);
+const norm = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Reject mechanical titles that leak section names ("... - text", "Features"), section descriptions ("Text next to a picture") or "<brand> — <page>" labels. */
+export function checkTitle(title: unknown, brand: string, page: PageSpec, s: { id: string; section: string }, says = ""): void {
+  if (typeof title !== "string" || title.trim() === "") return;
+  const t = title.trim();
+  const nt = norm(t), ns = norm(says).replace(/^(?:a|an|the) /, "");
+  if (BARE_SECTION.has(nt) || (ns !== "" && (nt === ns || nt === `a ${ns}`)) || INTERNAL_SECTION.test(t) || new RegExp(`[-–—:|/]\\s*${s.section}\\s*$`, "i").test(t)) {
+    throw new ScootError("title.mechanical", `${JSON.stringify(t)} reads like a section description, not a heading for visitors.`, "Write a real heading about the business or its work, such as \"Our studio\" or \"Our classes\".", { where: `${s.id}.title` });
+  }
+  const parts = t.split(/\s*[-–—:|/]\s*/);
+  if (parts.length === 2 && norm(parts[0]!) === norm(brand) && [norm(page.name), norm(page.menu ?? ""), norm(s.section)].includes(norm(parts[1]!))) {
+    throw new ScootError("title.mechanical", `${JSON.stringify(t)} reads like a page label, not a real heading.`, "Write a welcoming headline for visitors instead of repeating the brand and page name.", { where: `${s.id}.title` });
+  }
+}
+
 /** What a shape alone cannot say about the newer kinds. */
 export function fits(p: Project, section: string, content: Json, id: string): void {
   const items = (content["items"] ?? []) as Json[];
