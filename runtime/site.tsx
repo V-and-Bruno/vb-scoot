@@ -20,6 +20,8 @@ export interface Image { src: string; srcset: string; width: number; height: num
 export interface Seo { title: string; description: string; url: string | null; image: string | null; noindex: boolean; schema: unknown }
 export interface Site {
   config: Config; brand: Brand;
+  /** the button that opens a chat, when that is how to reach the business */
+  chat?: { label: string; to: string } | null;
   pages: Record<string, { spec: PageSpec; contents: Record<string, Json>; view: ComponentType<any>; seo: Seo }>;
   sections: Record<string, ComponentType<any>>;
   /** "features/stack": designs other than the first of a section */
@@ -47,9 +49,9 @@ export function createSite(site: Site) {
 
   const known: Known = { images: Object.keys(site.images), tables: Object.fromEntries(site.tables.map((t) => [t.name, columnsOf(t)])), paths: Object.values(site.pages).map((p) => p.spec.path), said: JSON.stringify([site.brand, Object.values(site.pages).map((p) => p.contents)]) };
 
-  const phoneLink = site.brand.phone === null ? null : { label: site.brand.phone, to: `tel:${site.brand.phone.replace(/[^+\d]/g, "")}` };
+  const phoneLink = site.brand.phone === null ? null : { label: site.brand.phone, to: site.chat?.to ?? `tel:${site.brand.phone.replace(/[^+\d]/g, "")}` };
   const ways = (): Json[] => [
-    ...(phoneLink === null ? [] : [{ icon: "phone", ...phoneLink }]),
+    ...(phoneLink === null ? [] : [{ icon: site.chat ? "chat" : "phone", ...phoneLink }]),
     ...(site.brand.email === null ? [] : [{ icon: "mail", label: site.brand.email, to: `mailto:${site.brand.email}` }]),
     ...(site.brand.address === null ? [] : [{ icon: "map", label: site.brand.address, to: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.brand.address)}` }]),
   ];
@@ -57,6 +59,8 @@ export function createSite(site: Site) {
   const contact = ((): Json | null => {
     const pages = Object.values(site.pages).filter((p) => p.spec.access === "guest");
     for (const kinds of [["message", "form"], ["contact"]]) {
+      // A chat is one step; a section with the number in it is two.
+      if (kinds[0] === "contact" && site.chat) return { ...site.chat, event: "click_contact" };
       const found = pages.flatMap((p) => p.spec.sections.filter((s) => kinds.includes(s.section)).map((s) => ({ page: p.spec, id: s.id }))).sort((a, b) => Number(b.page.name === "contact") - Number(a.page.name === "contact"))[0];
       if (found !== undefined) return { label: found.page.path === "/" || found.page.name === "contact" ? "Contact us" : found.page.menu ?? "Contact us", to: found.page.path === "/" ? `/#${found.id}` : found.page.path, event: "click_contact" };
     }

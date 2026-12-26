@@ -5,7 +5,7 @@ import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HER
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
-import { digest, join, replaceFact } from "./facts.ts";
+import { CALLS, WHATSAPP, chatOf, digest, join, replaceFact } from "./facts.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
 import type { Project } from "./project.ts";
@@ -28,7 +28,12 @@ export interface Turn { ok: boolean; text: string }
 
 /** Sections a page can have twice: another list of offers, another text with a picture. */
 const REPEAT = new Set(["split", "features"]);
-const EMAIL_IN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/, PHONE_IN = /\+?\d[\d ()-]{6,}\d/, WHATSAPP = /whats\s?app/i;
+/** Room for what the user said where words are written, so that the whole question fits a small memory. A price list gets more: it has to be whole. */
+const ENOUGH = 2800, PLENTY = 5000;
+/** A button that is about ordering. */
+const ORDER = /\b(?:order|buy|chat|whats\s?app)\b/i;
+const pricesIn = (notes: string): number => notes.match(/[$€£₹]\s?\d|\d\s?(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?|pounds?)\b)/gi)?.length ?? 0;
+const EMAIL_IN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/, PHONE_IN = /\+?\d[\d ()-]{6,}\d/;
 const CORRECT = 'vbs correct "<old words>" "<right words>"';
 
 export class Guide {
@@ -361,7 +366,7 @@ export class Guide {
   #pages(): Step {
     const web = this.p.config.mode === "web";
     const layers = this.p.config.layers === 3 ? ["guest", "employee", "admin"] : ["guest", "admin"];
-    return { id: "pages", title: "The pages", schema: () => listSchema("pages", { name: short(20, 3), title: short(60, 5), description: short(165, 50), ...(web ? { access: { type: "string", enum: layers } } : {}) }, 6), ask: () => `${this.#facts()}\n\nWhich pages does the site need? Take 1 to 6. The first must be "home".${web ? " The panel for signing in and working with records already exists: do not list it." : ""}\n${this.p.pages.length > 0 ? `Already there: ${this.p.pages.map((x) => x.name).join(", ")}. A page with the same name is replaced; the others stay.\n` : ""}\nAnswer with one JSON object that has one list called "pages". Each item has:\n- "name": one word\n- "title": at most 60 characters, for search engines\n- "description": 50 to 160 characters, for search engines${web ? `\n- "access": who can open it: ${layers.map((l) => `"${l}"`).join(", ")} ("guest" is everyone)` : ""}\n\nExample: {"pages": [{"name": "home", "title": "Blue Door Bakery in Ajman", "description": "Fresh sourdough every morning from a small family bakery in Ajman. Come by or order for tomorrow."${web ? ', "access": "guest"' : ""}}]}`, take: (a) => {
+    return { id: "pages", title: "The pages", schema: () => listSchema("pages", { name: short(20, 3), title: short(60, 5), description: short(165, 50), ...(web ? { access: { type: "string", enum: layers } } : {}) }, 6), ask: () => `${this.#facts(PLENTY)}\n\nWhich pages does the site need? Take 1 to 6. The first must be "home".${web ? " The panel for signing in and working with records already exists: do not list it." : ""}\n${this.p.pages.length > 0 ? `Already there: ${this.p.pages.map((x) => x.name).join(", ")}. A page with the same name is replaced; the others stay.\n` : ""}\nAnswer with one JSON object that has one list called "pages". Each item has:\n- "name": one word\n- "title": at most 60 characters, for search engines\n- "description": 50 to 160 characters, for search engines${web ? `\n- "access": who can open it: ${layers.map((l) => `"${l}"`).join(", ")} ("guest" is everyone)` : ""}\n\nExample: {"pages": [{"name": "home", "title": "Blue Door Bakery in Ajman", "description": "Fresh sourdough every morning from a small family bakery in Ajman. Come by or order for tomorrow."${web ? ', "access": "guest"' : ""}}]}`, take: (a) => {
       const notes: string[] = [];
       const made = listOf(a, "pages").map((x, i): PageSpec => {
         if (!isObject(x)) throw new ScootError("answer.shape", "Each page must be an object.", 'Send {"name": …, "title": …, "description": …}.', { where: `pages[${i}]` });
@@ -419,7 +424,7 @@ export class Guide {
     return Object.fromEntries(SECTION_NAMES.filter((s) => (!Object.hasOwn(KINDS, s) || likely.has(s)) && (s !== "stats" || counts(this.p.notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(this.p.notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(this.p.notes)) && !elsewhere.has(s) && (s !== "message" || (inboxes(this.p).length === 0 && this.#canSend)) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(this.p.notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(this.p.notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
   }
   #page(page: PageSpec): Step {
-    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => `${this.#facts(900, /\bpages?\b|\bshow\b|\bsections?\b|top to bottom|\bwant\b/i)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => s.section).join(", ")}.\n` : ""}Choose 2 to 7 sections, from top to bottom.\n\n${menu(this.#offered(page))}${this.#elsewhere(page).size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...this.#elsewhere(page)].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\nAnswer with the numbers in order. Example: 1, 2, 3`, take: (a) => {
+    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => `${this.#facts(1500, /\bpages?\b|\bshow\b|\bsections?\b|top to bottom|\bwant\b/i)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => s.section).join(", ")}.\n` : ""}Choose 2 to 7 sections, from top to bottom.\n\n${menu(this.#offered(page))}${this.#elsewhere(page).size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...this.#elsewhere(page)].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\nAnswer with the numbers in order. Example: 1, 2, 3`, take: (a) => {
       const all = Object.keys(this.#offered(page));
       const parts = /[a-z]/i.test(a.replace(/\band\b|sections?|"/gi, "")) ? all.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(a)).sort((x, y) => a.toLowerCase().search(new RegExp(`\\b${x}\\b`)) - a.toLowerCase().search(new RegExp(`\\b${y}\\b`))) : (a.match(/\d+/g) ?? []).map((n) => { const s = all[Number(n) - 1]; if (s === undefined) throw new ScootError("choice.unknown", `There is no number ${n} in the list.`, `Use numbers from 1 to ${all.length}.`); return s; });
       if (parts.length === 0) throw new ScootError("choice.unknown", "No section was chosen.", `Answer with numbers from 1 to ${all.length}, such as: 1, 2, 3`);
@@ -432,6 +437,13 @@ export class Guide {
       if (inbox !== undefined && page.access === "guest" && !parts.includes("form") && !this.p.pages.some((x) => x.name !== page.name && x.sections.some((y) => y.section === "form"))) { parts.splice(parts[0] === "hero" ? 1 : 0, 0, "form"); notes.push(`A form was added, so visitors can send their ${label(singular(inbox.name)).toLowerCase()}.`); }
       const contactPage = /^(?:contact|enquir|inquir|message|quote|visit)/.test(page.name);
       if (inbox === undefined && inboxes(this.p).length === 0 && contactPage && page.access === "guest" && this.#canSend && !parts.includes("message") && !parts.includes("form")) { parts.splice(parts[0] === "hero" ? 1 : 0, 0, "message"); notes.push("A ready-made form was added, so visitors can write to you."); }
+      // Cards show a few things. When the user gave a long price list, all of it belongs on the site.
+      const listed = page.name === "home" ? wantsOnePage(this.p.notes) : /^(?:menu|products?|shop|prices?|pricing)$/.test(page.name);
+      if (listed && !parts.includes("menu") && all.includes("menu") && pricesIn(this.p.notes) > 10 && !this.p.pages.some((x) => x.name !== page.name && x.sections.some((y) => y.section === "menu"))) {
+        const after = parts.lastIndexOf("products");
+        parts.splice(after >= 0 ? after + 1 : parts[0] === "hero" ? 1 : 0, 0, "menu");
+        notes.push("The full price list was added, because the user gave many prices.");
+      }
       const used = new Set<string>();
       const sections = parts.filter((s, i) => (REPEAT.has(s) ? s !== parts[i - 1] : parts.indexOf(s) === i)).map((section) => { let id = section; for (let n = 2; used.has(id); n += 1) id = `${section}-${n}`; used.add(id); const design = page.sections.find((x) => x.id === id)?.design; return { id, section, ...(section === "hero" && design !== undefined ? { design } : {}) }; });
       // The words of a section that is left out stay in its file, so choosing it again brings them back.
@@ -445,6 +457,21 @@ export class Guide {
       return notes;
     } };
   }
+  get #chat(): string | null { return chatOf(this.p.notes, this.p.brand.phone); }
+  /** Nobody should have to look for the way to order: a button that says so opens the chat, not a section with a number in it. */
+  #orders(content: Json): string[] {
+    const chat = this.#chat;
+    let changed = false;
+    const walk = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (!isObject(v)) return;
+      const { label: says, to } = v;
+      if (typeof says === "string" && typeof to === "string" && ORDER.test(says) && (/(?:#|^\/)contact$/.test(to) || (to.startsWith("tel:") && !CALLS.test(this.p.notes)))) { v["to"] = chat; changed = true; }
+      Object.values(v).forEach(walk);
+    };
+    if (chat !== null) walk(content);
+    return changed ? ["The order buttons open the WhatsApp chat."] : [];
+  }
   /** Every place a link on this page can lead to. */
   #links(page: PageSpec, id: string): string[] {
     const { email, phone } = this.p.brand;
@@ -452,9 +479,10 @@ export class Guide {
     const parts = page.sections.filter((x) => x.id !== id && x.section !== "hero").map((x) => `${page.path}#${x.id}`);
     const forms = this.p.pages.filter((x) => x.name !== page.name).flatMap((x) => x.sections.filter((y) => y.section === "form" || y.section === "message").map((y) => `${x.path}#${y.id}`));
     // The way to order: a chat that is already open at the right number. It comes first where people decide to buy.
-    const buying = ["products", "menu", "cta"].includes(page.sections.find((x) => x.id === id)?.section ?? "");
-    const chat = phone?.startsWith("+") && WHATSAPP.test(this.p.notes) ? [`https://wa.me/${phone.replace(/\D/g, "")}`] : [];
-    return [...(buying ? chat : []), ...parts.filter((x) => /#(?:form|message|contact)/.test(x)), ...forms, ...other, ...parts.filter((x) => !/#(?:form|message|contact)/.test(x)), ...(buying ? [] : chat), ...(email === null ? [] : [`mailto:${email}`]), ...(phone === null ? [] : [`tel:${phone.replace(/[^+\d]/g, "")}`])];
+    const section = page.sections.find((x) => x.id === id)?.section ?? "";
+    const buying = ["products", "menu", "pricing", "cta"].includes(section) || (section === "hero" && /\border/i.test(this.p.notes));
+    const chat = this.#chat === null ? [] : [this.#chat];
+    return [...(buying ? chat : []), ...parts.filter((x) => /#(?:form|message|contact)/.test(x)), ...forms, ...other, ...parts.filter((x) => !/#(?:form|message|contact)/.test(x)), ...(buying ? [] : chat), ...(email === null ? [] : [`mailto:${email}`]), ...(phone === null || (chat.length > 0 && !CALLS.test(this.p.notes)) ? [] : [`tel:${phone.replace(/[^+\d]/g, "")}`])];
   }
   /** What to ask for a section. A hero is only asked for what its design shows. */
   #shape(s: { section: string; design?: string }): Shape {
@@ -484,7 +512,7 @@ export class Guide {
       const mine = this.#pictureNames(s.section), pictures = Object.entries(p.images).filter(([n]) => mine.includes(n));
       const uses = JSON.stringify(kind.shape);
       const now = p.content(page.name, s.id);
-      return `${this.#facts(1300)}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${uses.includes('"table"') ? `\nTables: ${p.tables.map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\nWrite simply and warmly, for the people who use the site. Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
+      return `${this.#facts(s.section === "menu" ? PLENTY : ENOUGH)}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${uses.includes('"table"') ? `\nTables: ${p.tables.map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\nWrite simply and warmly, for the people who use the site. Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
     }, take: (a) => {
       if (/^\W*drop\W*$/i.test(a)) {
         if (page.sections.length < 2) throw new ScootError("page.empty", "This is the only section of the page.", "Write its words, or choose other sections first.", { run: `vbs go page:${page.name}` });
@@ -498,8 +526,17 @@ export class Guide {
       const plain = (x: unknown): string => String(x ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const twin = page.sections.find((x) => x.id !== s.id && plain(content["title"]) !== "" && plain(p.content(page.name, x.id)?.["title"]) === plain(content["title"]));
       if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write a different visitor-facing heading about the business (not a section description).`, { where: `${s.id}.title` });
-      const notes = anchors(p, page, content);
+      const notes = [...anchors(p, page, content), ...this.#orders(content)];
+      // A contact section without the number or the address the user gave helps nobody.
+      if (s.section === "contact") for (const way of ["phone", "email"] as const) if (content[way] === undefined && p.brand[way] !== null) { content[way] = p.brand[way]; notes.push(`The ${way} was added: ${p.brand[way]}.`); }
       if (s.section === "menu" || s.section === "products") notes.push(...ownPrices(p.notes, content));
+      // The same sentence under every dish says nothing about any of them.
+      if (s.section === "menu" || s.section === "products") {
+        const items = ((content["groups"] ?? [content]) as Json[]).flatMap((x) => (x["items"] ?? []) as Json[]);
+        const same = new Set(items.map((x) => x["text"]).filter((x) => x !== undefined && items.filter((y) => y["text"] === x).length > 2));
+        for (const x of items) if (same.has(x["text"])) delete x["text"];
+        if (same.size > 0) notes.push("A sentence that stood under many items was taken off.");
+      }
       fits(p, s.section, content, s.id);
       if (s.section === "form" || s.section === "records") notes.push(...opens(p, page, s.section, content));
       const before = p.content(page.name, s.id)?.["style"];

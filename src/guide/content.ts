@@ -16,6 +16,8 @@ export const NO_FORM = /\b(?:no|not|without|don'?t|doesn'?t|never)\b[^.;\n]{0,24
 /** The user explicitly asked for a single-page site. */
 export function wantsOnePage(notes: string): boolean {
   if (/\b(?:two|three|four|five|six|multiple|several|[2-9])\s+pages?\b|\b(?:another|second|separate)\s+page\b/i.test(notes)) return false;
+  // "The single home page", as long as the sentence names no other page.
+  if (/\b(?:one|single|1)\s+(?:home|landing|web)[- ]?page\b(?![^.\n]*\bpages?\b)/i.test(notes)) return true;
   return /\b(?:one|single|1)[- ]page\b|\b(?:just|only|want|need|keep it|all on)\s+(?:a\s+)?(?:one|single|1)\s+page\b|\bno\s+other\s+pages?\b/i.test(notes);
 }
 

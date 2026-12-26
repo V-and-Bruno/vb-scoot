@@ -5,6 +5,15 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 ## 0.4.0
 
 - **A way to order.** When nobody gave a phone, WhatsApp or email, the guide asks how visitors should reach the business. The WhatsApp link can now be used on every section, and `vbs doctor` warns when a site has no way to get in touch. A model that rides alone is never asked for the number.
+- **Long descriptions are read whole.** A model that writes a section now sees up to 2,800 characters of what you said, and 5,000 for a price list. It used to see 1,300, so the end of a long menu was left out. A menu can have 8 groups in place of 4.
+- "The single home page" means one page.
+- "Same day delivery" in your words also allows "same-day delivery" on the site.
+- When you give a WhatsApp number and never mention calls, order buttons open the chat: no phone call, and no detour past the contact section. The button at the end of every page opens it too. The contact section always shows the number and the email you gave.
+- A price list with more than ten prices goes on the site whole, not only as a few cards.
+- When a model writes "left out" as the email or the hours, nothing is shown. A sentence repeated under every dish is taken off.
+- An event needs a day or a date, so a service that is always there is no longer listed as an event "today".
+- A colour you name picks the palette that is closest to it. "Green" used to pick a blue one with some green in it.
+- Fixed: the highlight design that lights up word by word painted a gradient over the whole page and hid its own words.
 - A redrawn scooter in the logo, and SCOOT under it in the icon.
 - Pages that are not open to someone, and pages that break, now say so in plain words with a way back. They used to show raw data.
 - Sections have designs: the same words in another arrangement. VB Scoot chooses one that fits, and `vbs set design` shows the others.
