@@ -44,7 +44,7 @@ export const LIKELY: Record<KindName, RegExp | null> = {
   products: /\bproducts?\b|\bshop\b|\bstore\b|\bsell(?:s|ing)?\b|\bfor sale\b|\bbuy\b/gi,
   places: /\bbranch(?:es)?\b|\blocations\b|\boutlets\b|\b(?:two|three|four|five|six|2|3|4|5|6) (?:\w+ )?(?:shops|stores|clinics|cafes|cafés|restaurants|offices|places|studios|gyms|salons)\b/gi,
   posts: /\bnews\b|\bblog\b|\bannounce\w*/gi,
-  events: /\bevents?\b|\bworkshops?\b|\bconcerts?\b|\bfestivals?\b|\bexhibitions?\b|\bwebinars?\b|\btalks\b/gi,
+  events: /\bevents?\b|\bworkshops?\b|\bconcerts?\b|\bfestivals?\b(?! city)|\bexhibitions?\b|\bwebinars?\b|\btalks\b/gi,
   awards: /\bawards?\b|\bawarded\b|\bprizes?\b|\bcertifi\w+|\bmedals?\b|\baccredit\w*|\bISO \d+/gi,
   promise: /\bguarant\w*|\bwarrant\w*|\bpromises?\b|\bmoney[- ]back\b|\brefunds?\b|\bfree (?:repairs?|returns?)\b/gi,
   process: /\bhow (?:we|it is|it's|they are) (?:make|made|work|build|built|bake|baked)\b|\bprocess\b|\bby hand\b|\bhand-?made\b|\bstep by step\b/gi,

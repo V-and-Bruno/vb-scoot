@@ -32,6 +32,16 @@ export function pieces(notes: string): Piece[] {
 
 const CONTACT = /\S@\S|\+?\d[\d ()-]{6,}\d|https?:|\bwww\.|#[\da-f]{6}\b|\b(?:phone|call us|e-?mail|address|street|road|avenue|building|whats\s?app|instagram)\b/i;
 const TERMS = /[$€£₹]|\b(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?|pounds?|prices?|costs?|fees?|free)\b|\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\b\d{1,2}:\d\d\b|\bopen(?:ing)?\b|\bclosed\b|\bhours?\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b/i;
+export const WHATSAPP = /whats\s?app/i;
+/** The user wants to be called. */
+export const CALLS = /\b(?:calls?|phone|telephone|mobile|ring)\b/i;
+/** The address that opens a chat with the business, when the user gave a WhatsApp number. */
+export const chatOf = (notes: string, phone: string | null): string | null => (phone?.startsWith("+") && WHATSAPP.test(notes) ? `https://wa.me/${phone.replace(/\D/g, "")}` : null);
+/** The button for the whole site, when the chat is the way to reach the business. Someone who also wants calls keeps the number to call. */
+export function chatButton(notes: string, phone: string | null): { label: string; to: string } | null {
+  const to = chatOf(notes, phone);
+  return to === null || CALLS.test(notes) ? null : { label: /\border/i.test(notes) ? "Order on WhatsApp" : "Chat on WhatsApp", to };
+}
 /** The notes in at most `max` characters: how to reach the business first, then prices and hours, then what this question wants, then the rest. */
 export function digest(notes: string, max: number, want?: RegExp): string {
   const text = notes.trim();

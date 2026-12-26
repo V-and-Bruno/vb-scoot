@@ -50,6 +50,8 @@ function numberWordPattern(n: string): RegExp | null {
 /** Numbers, addresses and names in a text must come from the user. This is what stops a model from making things up. */
 export function checkFacts(notes: string, section: string, content: unknown, where: string): void {
   const plain = notes.toLowerCase().replace(/(\d)[ ,](?=\d)/g, "$1");
+  // "Same day delivery" and "same-day delivery" are the same words.
+  const loose = (x: string): string => x.replace(/[-‐‑–\s]+/g, " ");
   const phones = new Set((notes.match(/\+?\d[\d ()-]*\d/g) ?? []).map((x) => x.replace(/\D/g, "")));
   const walk = (v: unknown, at: string, field: string): void => {
     if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${at}[${i}]`, field));
@@ -69,8 +71,10 @@ export function checkFacts(notes: string, section: string, content: unknown, whe
       const told = bare.length > 6 ? phones.has(bare) : (number.replace(/(\d)[ ,](?=\d{3})/g, "$1").match(/\d+/g) ?? []).every((n) => hour(n) || new RegExp(`(?<!\\d)${n}(?!\\d)`).test(plain) || numberWordPattern(n)?.test(plain) === true);
       if (!small && !told) invented(number.trim());
     }
-    for (const [claim, told] of CLAIMS) for (const [words] of v.matchAll(claim)) if (!plain.includes(words.toLowerCase()) && told?.test(plain) !== true) invented(words);
+    for (const [claim, told] of CLAIMS) for (const [words] of v.matchAll(claim)) if (!loose(plain).includes(loose(words.toLowerCase())) && told?.test(plain) !== true) invented(words);
     if (section === "promise") for (const [claim] of v.matchAll(/\b(?:refund|lifetime|for life|warrant|risk[- ]free|no questions|replace|repair|return|free)\w*/gi)) if (!plain.includes(claim.toLowerCase().slice(0, 6))) invented(claim);
+    // A website stands for months: "Today" is no date, and a service that is always there is no event.
+    if (section === "events" && field === "when" && !/\d|\b(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:days?)?\b|\b(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)|\bevery\b|\bweek|\bmonth/i.test(v)) throw new ScootError("events.when", `${JSON.stringify(v)} is not a date.`, "Write the day or the date the user gave. When nothing has a date, answer: drop", { where: at });
     // A day or a month in a list of dates is as much a fact as a number.
     if (["events", "posts"].includes(section) && field === "when") for (const [day] of v.matchAll(/\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)\b/gi)) if (!(plain.match(/[a-z]{3,}/g) ?? []).some((w) => day.toLowerCase().replace(/days$/, "day").startsWith(w.replace(/days$/, "day"))) && !datesIn(notes).some((x) => x.toLowerCase().includes(day.toLowerCase()))) invented(day);
     const named = NAMED[section]?.[field], odd = named === undefined ? [] : strange(v, plain);
