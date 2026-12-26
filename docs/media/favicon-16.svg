@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 V and Bruno LLC -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12.8 -7 62 62" role="img" aria-label="VB Scoot">
+  <title>VB Scoot</title>
+  <defs><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="3.09" y1="-.5" x2="70.54" y2="16.38"><stop stop-color="#62d6ff"/><stop offset=".5" stop-color="#a58bff"/><stop offset="1" stop-color="#ff8ac4"/></linearGradient><mask id="w" maskUnits="userSpaceOnUse" x="0" y="0" width="80" height="50"><path fill="#fff" d="M0 0H80V50H0Z"/><circle cx="24.41" cy="37.58" r="8.92"/><circle cx="60.97" cy="37.58" r="8.92"/></mask></defs>
+  <rect x="12.8" y="-7" width="62" height="62" rx="14.63" fill="#14161a"/>
+  <g fill="url(#b)" fill-rule="evenodd">
+    <path mask="url(#w)" d="M47.04 7.33L49.22 12.56L42.69 29.53H30.51V35.62H52.26L67.93 34.31L69.89 33.01C67.49 27.79 62.71 25.17 57.49 25.17L51.39 7.33H47.04Z"/>
+    <path d="M40.51 3.2H50.96C54 3.2 55.74 4.94 55.74 7.12C55.74 9.29 54 10.81 51.83 10.81H47.48L46.61 7.55H40.51C37.47 7.55 37.47 3.2 40.51 3.2ZM22.67 6.9H36.16C38.34 6.9 40.08 8.2 40.51 10.81H19.19C20.06 8.2 20.93 6.9 22.67 6.9Z"/>
+    <path d="M17.23 37.58a7.18 7.18 0 1 0 14.36 0a7.18 7.18 0 1 0-14.36 0ZM22.32 37.58a2.09 2.09 0 1 1 4.18 0a2.09 2.09 0 1 1-4.18 0Z"/>
+    <path d="M53.79 37.58a7.18 7.18 0 1 0 14.36 0a7.18 7.18 0 1 0-14.36 0ZM58.88 37.58a2.09 2.09 0 1 1 4.18 0a2.09 2.09 0 1 1-4.18 0Z"/>
+  </g>
+  <path fill="#fff" d="M18.6 13.4H46.2L41.6 26.2H23.4Z"/>
+</svg>
