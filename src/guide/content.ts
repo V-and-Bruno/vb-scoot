@@ -23,12 +23,13 @@ const INTERNAL_SECTION = /\s*[-–—:|/]\s*(?:text|hero|features|steps|split|ct
 const BARE_SECTION = new Set(["features", "text", "split", "hero", "cta", "banner", "highlight", "bento", "checklist", "links", "steps", "compare", "records", "form"]);
 const norm = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Reject mechanical titles that leak section names ("... - text", "Features") or "<brand> — <page>" labels. */
-export function checkTitle(title: unknown, brand: string, page: PageSpec, s: { id: string; section: string }): void {
+/** Reject mechanical titles that leak section names ("... - text", "Features"), section descriptions ("Text next to a picture") or "<brand> — <page>" labels. */
+export function checkTitle(title: unknown, brand: string, page: PageSpec, s: { id: string; section: string }, says = ""): void {
   if (typeof title !== "string" || title.trim() === "") return;
   const t = title.trim();
-  if (BARE_SECTION.has(norm(t)) || INTERNAL_SECTION.test(t) || new RegExp(`[-–—:|/]\\s*${s.section}\\s*$`, "i").test(t)) {
-    throw new ScootError("title.mechanical", `${JSON.stringify(t)} includes the internal section name "${s.section}".`, "Write a natural heading for visitors, without the section kind.", { where: `${s.id}.title` });
+  const nt = norm(t), ns = norm(says).replace(/^(?:a|an|the) /, "");
+  if (BARE_SECTION.has(nt) || (ns !== "" && (nt === ns || nt === `a ${ns}`)) || INTERNAL_SECTION.test(t) || new RegExp(`[-–—:|/]\\s*${s.section}\\s*$`, "i").test(t)) {
+    throw new ScootError("title.mechanical", `${JSON.stringify(t)} reads like a section description, not a heading for visitors.`, "Write a real heading about the business or its work, such as \"Our studio\" or \"Our classes\".", { where: `${s.id}.title` });
   }
   const parts = t.split(/\s*[-–—:|/]\s*/);
   if (parts.length === 2 && norm(parts[0]!) === norm(brand) && [norm(page.name), norm(page.menu ?? ""), norm(s.section)].includes(norm(parts[1]!))) {

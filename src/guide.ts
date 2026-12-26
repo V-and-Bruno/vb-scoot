@@ -477,10 +477,10 @@ export class Guide {
       }
       const content = checkShape(readAnswer(a), kind!.shape, s.id, p.known);
       checkFacts(p.notes, s.section, content, s.id);
-      checkTitle(content["title"], p.brand.name, page, s);
+      checkTitle(content["title"], p.brand.name, page, s, kind!.says);
       const plain = (x: unknown): string => String(x ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const twin = page.sections.find((x) => x.id !== s.id && plain(content["title"]) !== "" && plain(p.content(page.name, x.id)?.["title"]) === plain(content["title"]));
-      if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write another title, about what is in "${s.id}": ${kind!.says}.`, { where: `${s.id}.title` });
+      if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write a different visitor-facing heading about the business (not a section description).`, { where: `${s.id}.title` });
       const notes = anchors(p, page, content);
       if (s.section === "menu" || s.section === "products") notes.push(...ownPrices(p.notes, content));
       fits(p, s.section, content, s.id);

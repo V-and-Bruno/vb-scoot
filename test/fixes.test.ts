@@ -134,6 +134,7 @@ test("mechanical section/page titles and stand-in placeholder sentences are refu
   assert.throws(() => checkTitle("Tidewater Clay classes - text", "Tidewater Clay", page, { id: "text", section: "text" }), (e: unknown) => (e as { problem?: { code: string } }).problem?.code === "title.mechanical");
   assert.throws(() => checkTitle("Tidewater Clay — classes", "Tidewater Clay", page, { id: "hero", section: "hero" }), (e: unknown) => (e as { problem?: { code: string } }).problem?.code === "title.mechanical");
   assert.throws(() => checkTitle("Features", "Tidewater Clay", page, { id: "features", section: "features" }), (e: unknown) => (e as { problem?: { code: string } }).problem?.code === "title.mechanical");
+  assert.throws(() => checkTitle("Text next to a picture", "Tidewater Clay", page, { id: "split", section: "split" }, "a text next to a picture"), (e: unknown) => (e as { problem?: { code: string } }).problem?.code === "title.mechanical");
   assert.doesNotThrow(() => checkTitle("Three ways to get your hands in clay", "Tidewater Clay", page, { id: "hero", section: "hero" }));
   assert.doesNotThrow(() => checkTitle("Contact", "Tidewater Clay", page, { id: "contact", section: "contact" }));
 
