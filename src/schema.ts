@@ -37,7 +37,7 @@ export function readAnswer(text: string): unknown {
 }
 
 /** What small models write when they know nothing. Where a field may be left out, that is what they mean. */
-const NOTHING = /^\W*(?:not (?:specified|provided|given|available|known|set)|none|n\/?a|unknown|tbd|to be (?:announced|confirmed|decided))\W*$/i;
+const NOTHING = /^\W*(?:not (?:specified|provided|given|available|known|set)|none|n\/?a|unknown|tbd|to be (?:announced|confirmed|decided)|(?:address |phone |email |hours? |details? )?(?:to|will) follow)\W*$/i;
 const FAKE = /lorem ipsum|\byour \w+(?: \w+)? here\b|\byour (?:company|business) name\b|\binsert (?:your|a|the) |\bplaceholder\b|\bexample\.com\b|\bTODO\b|\bjohn doe\b|\bacme\b|\[[A-Z][\w ]+\]|\bwill appear here\b|\bwill be (?:added|posted|updated|listed) here\b|\bcheck back(?: soon)? for (?:more|updates?|news|details?)\b|\bstay tuned\b|\bcoming soon\b/gi;
 
 export interface Known { images: readonly string[]; tables: Readonly<Record<string, readonly string[]>>; paths: readonly string[] | null; /** what the user said: words that stand there are real, even when they look like filler */ said?: string; /** every place a link can lead to, when that is known */ links?: readonly string[] }

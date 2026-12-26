@@ -20,13 +20,14 @@ export function wantsOnePage(notes: string): boolean {
 }
 
 const INTERNAL_SECTION = /\s*[-–—:|/]\s*(?:text|hero|features|steps|split|cta|banner|highlight|bento|links|checklist|compare|timeline|hours|menu|partners|message|records|form|faq|gallery|stats|pricing|team|testimonials)\s*$/i;
+const BARE_SECTION = new Set(["features", "text", "split", "hero", "cta", "banner", "highlight", "bento", "checklist", "links", "steps", "compare", "records", "form"]);
 const norm = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Reject mechanical titles that leak section names ("... - text") or "<brand> — <page>" labels. */
+/** Reject mechanical titles that leak section names ("... - text", "Features") or "<brand> — <page>" labels. */
 export function checkTitle(title: unknown, brand: string, page: PageSpec, s: { id: string; section: string }): void {
   if (typeof title !== "string" || title.trim() === "") return;
   const t = title.trim();
-  if (INTERNAL_SECTION.test(t) || new RegExp(`[-–—:|/]\\s*${s.section}\\s*$`, "i").test(t)) {
+  if (BARE_SECTION.has(norm(t)) || INTERNAL_SECTION.test(t) || new RegExp(`[-–—:|/]\\s*${s.section}\\s*$`, "i").test(t)) {
     throw new ScootError("title.mechanical", `${JSON.stringify(t)} includes the internal section name "${s.section}".`, "Write a natural heading for visitors, without the section kind.", { where: `${s.id}.title` });
   }
   const parts = t.split(/\s*[-–—:|/]\s*/);

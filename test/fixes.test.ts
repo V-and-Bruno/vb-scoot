@@ -133,7 +133,12 @@ test("mechanical section/page titles and stand-in placeholder sentences are refu
   const page = { name: "classes", path: "/classes", title: "Classes", description: "Pottery classes in Norfolk.", access: "guest" as const, menu: "Classes", brandOnly: false, sections: [] };
   assert.throws(() => checkTitle("Tidewater Clay classes - text", "Tidewater Clay", page, { id: "text", section: "text" }), (e: unknown) => (e as { problem?: { code: string } }).problem?.code === "title.mechanical");
   assert.throws(() => checkTitle("Tidewater Clay — classes", "Tidewater Clay", page, { id: "hero", section: "hero" }), (e: unknown) => (e as { problem?: { code: string } }).problem?.code === "title.mechanical");
+  assert.throws(() => checkTitle("Features", "Tidewater Clay", page, { id: "features", section: "features" }), (e: unknown) => (e as { problem?: { code: string } }).problem?.code === "title.mechanical");
   assert.doesNotThrow(() => checkTitle("Three ways to get your hands in clay", "Tidewater Clay", page, { id: "hero", section: "hero" }));
+  assert.doesNotThrow(() => checkTitle("Contact", "Tidewater Clay", page, { id: "contact", section: "contact" }));
+
+  const contact = checkShape({ title: "Contact", address: "address to follow" }, { title: { type: "text", max: 80 }, address: { type: "text", max: 160, optional: true } }, "contact", { images: [], tables: {}, paths: [] });
+  assert.equal(contact["address"], undefined, "optional 'address to follow' is stripped");
 
   const shape = { text: { type: "text" as const, max: 120 } };
   const known = { images: [], tables: {}, paths: [], said: "Tidewater Clay teaches pottery in Norfolk." };
