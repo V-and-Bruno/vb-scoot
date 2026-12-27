@@ -80,6 +80,7 @@ test("the app refuses what it cannot keep, and knows what of a visitor's form is
   assert.throws(() => checkRecord(customers, { nmae: "Lina" }, true), /no field "nmae"/);
   assert.deepEqual(checkRecord(customers, { id: 3, created_at: 1, name: "Lina" }), { name: "Lina" }, "a whole row can be sent back");
   assert.deepEqual(leftOut(notes, { title: "Hello", state: "done", customer_id: 1, colour: "red", website_url: "" }, { customers, notes }).sort(), ["colour", "customer_id", "state"]);
+  assert.equal(checkRecord({ ...customers, fields: [{ ...customers.fields[0]!, was: ["title"] }] }, { title: "Lina" })["name"], "Lina", "an open form still sends the old name");
   assert.deepEqual(leftOut(notes, { title: "Hello", state: "" }, { customers, notes }), []);
 });
 test("pictures: a folder names every file it leaves out, and a model can put one in its place", async () => {

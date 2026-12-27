@@ -20,7 +20,11 @@ import { missingPictures, putPicture } from "./pictures.ts";
 import { History } from "./history.ts";
 import { setting } from "./settings.ts";
 import type { Config } from "./spec.ts";
+import { pull } from "./pull.ts";
 import { rooms, toolbar, touches, tries } from "./toolbar.ts";
+import { desk } from "./publish-desk.ts";
+import { online } from "./publish.ts";
+import type { Cloud } from "./cloud.ts";
 import { hashPassword } from "../runtime/password.ts";
 
 /** Cloudflare's D1, played by the SQLite inside Node.js. The same code then runs on both. */
@@ -73,14 +77,15 @@ export async function seedAdmin(p: Project, sql: DatabaseSync): Promise<boolean>
 
 export type Handler = (request: Request) => Promise<Response>;
 /** The built app, running in this process. */
-export async function openApp(p: Project): Promise<{ handle: Handler; close(): void }> {
+export async function openApp(p: Project): Promise<{ handle: Handler; ask(query: string): Record<string, unknown>[]; close(): void }> {
   const { d1, sql } = localD1(p.path(".vbs/local.db"));
   applyMigrations(p, sql);
   if (p.config.stage === "development") await seedAdmin(p, sql);
   const file = p.path("dist/server/index.js");
   const app = ((await import(`${pathToFileURL(file).href}?v=${hash(readFileSync(file))}`)) as { default: { fetch(r: Request, env: unknown): Promise<Response> } }).default;
   const env = { ...readSecrets(p), DB: d1 };
-  return { handle: async (request) => app.fetch(request, env), close: () => sql.close() };
+  let closed = false;
+  return { handle: async (request) => app.fetch(request, env), ask: (query) => sql.prepare(query).all() as Record<string, unknown>[], close: () => { if (!closed) { closed = true; sql.close(); } } };
 }
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".ico": "image/x-icon", ".json": "application/json", ".pdf": "application/pdf" };
@@ -99,9 +104,10 @@ export function tryOut(p: Project, name: string, value: string): () => void {
 }
 
 /** Look at the site while working on it. Only this computer can reach it. */
-export async function dev(p: Project, port: number, say: (text: string) => void): Promise<{ server: Server; stop(): void }> {
+export async function dev(p: Project, port: number, say: (text: string) => void, cloud?: Cloud): Promise<{ server: Server; stop(): void }> {
   let app: Awaited<ReturnType<typeof openApp>> | null = null;
   let broken: string | null = null;
+  let busy: Promise<unknown> = Promise.resolve();
   const live = new Set<ServerResponse>();
   // Every build has a number, so a page knows when it is old. `seen` is what the last build was made from.
   let builds = 0, seen = "";
@@ -112,8 +118,10 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
       if (p.config.mode !== "blank") generate(p);
       seen = stampOf(p);
       const result = await buildSite(p, true);
+      // The new one first: whoever is working in the panel notices nothing.
+      const next = result.web ? await openApp(p) : null;
       app?.close();
-      app = result.web ? await openApp(p) : null;
+      app = next;
       broken = null;
       for (const problem of result.problems) say(tell(problem));
       return result;
@@ -126,7 +134,6 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
   stayWarm(true);
   await make();
   // One build after another, and none when nothing changed since the last one started.
-  let busy: Promise<unknown> = Promise.resolve();
   const again = (): void => { busy = busy.then(async () => { if (stampOf(p) !== seen) await make(); }).catch((e: unknown) => say(String(e))); };
   /** What was tried in the scooter menu, so that it can be taken back one by one. */
   const tried: { what: string; back: () => void }[] = [];
@@ -134,12 +141,15 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
   const refused = (e: unknown): string => JSON.stringify({ error: e instanceof ScootError ? `${e.problem.what} ${e.problem.fix}` : "This did not work." });
   /** The page asks for the script with the number of its build. */
   const numbered = (html: string): string => html.replace("/__vbs/toolbar.js", `/__vbs/toolbar.js?${builds}`);
+  // The real site is built in the same folder, so the preview waits for it and then puts its own build back.
+  const publishing = desk(p, (work) => { const done = busy.then(async () => { try { return await work(); } finally { await make(); } }); busy = done.catch(() => {}); return done; }, cloud);
   const answer = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
     // Only names of this computer: another website must not reach the preview through a made-up name.
     if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return send(res, 403, "text/plain", "Open the preview at http://localhost");
     if (url.pathname === "/__vbs/live") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(`data: ${builds}\n\n`); live.add(res); res.on("close", () => live.delete(res)); return; }
     if (url.pathname === "/__vbs/toolbar.js") return send(res, 200, TYPES[".js"]!, toolbar());
+    if (url.pathname.startsWith("/__vbs/publish")) return send(res, ...await publishing.answer(req, url, read));
     if (url.pathname === "/__vbs/legal.js") return send(res, 200, TYPES[".js"]!, legalDesk(p));
     if (url.pathname === "/__vbs/legal" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
@@ -151,7 +161,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
         return send(res, 200, TYPES[".json"]!, '{"ok":true}');
       } catch (e) { return send(res, 400, TYPES[".json"]!, refused(e)); }
     }
-    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), touches: touches(p), sections: rooms(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p), undo: tried.length > 0 }));
+    if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), touches: touches(p), sections: rooms(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p), undo: tried.length > 0, online: online(p) }));
     if (url.pathname === "/__vbs/set" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
       try {
@@ -200,6 +210,10 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(", ") : v);
     const body = req.method === "GET" || req.method === "HEAD" ? undefined : new Uint8Array(await read(req));
     const reply = await app.handle(new Request(url, { method: req.method ?? "GET", headers, ...(body === undefined ? {} : { body }) }));
+    // Tables that were changed in the panel go into the files at once, so both always tell the same.
+    if (req.method === "POST" && url.pathname === "/admin/api/tables/change" && reply.ok) {
+      try { for (const what of pull(p, app.ask)) { new History(p.root).save(`in the panel: ${what}`.slice(0, 80)); say(`Changed in the panel: ${what}`); } } catch (e) { say(e instanceof ScootError ? tell(e.problem) : String(e)); }
+    }
     res.statusCode = reply.status;
     reply.headers.forEach((v, k) => { if (k !== "set-cookie") res.setHeader(k, v); });
     const cookies = reply.headers.getSetCookie();
@@ -215,7 +229,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     clearTimeout(timer);
     timer = setTimeout(again, 150);
   }));
-  return { server, stop: () => { clearTimeout(timer); stayWarm(false); watchers.forEach((w) => w.close()); live.forEach((r) => r.end()); server.close(); server.closeAllConnections(); app?.close(); } };
+  return { server, stop: () => { clearTimeout(timer); stayWarm(false); publishing.stop(); watchers.forEach((w) => w.close()); live.forEach((r) => r.end()); server.close(); server.closeAllConnections(); app?.close(); } };
 }
 
 /** @returns what is wrong, or null when it is saved */

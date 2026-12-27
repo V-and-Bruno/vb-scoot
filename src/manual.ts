@@ -10,17 +10,18 @@ import { FIELD_TYPES, singular, snake, type TableSpec } from "./spec.ts";
 
 // Help, one thing at a time. A model reads 100 to 300 tokens instead of a book.
 
-/** From this computer to the internet. Shown by `vbs docs publish`, the scooter menu, the panel and the README. */
+/** From this computer to the internet. Shown by `vbs docs publish`, the panel and the README. */
 export const PUBLISH: [string, string][] = [
+  ["Easiest: open the preview, click the scooter at the bottom right, and press \"Put it online\". Only a person can publish, never a model.", "vbs dev"],
+  ["Or from your own terminal:", ""],
   ["1. Make a free account at https://dash.cloudflare.com/sign-up", ""],
   ["2. Let this computer use that account. A page opens; press Allow.", "npx wrangler login"],
   ["3. Say that this is the real site now.", "vbs set stage production"],
   ["4. See if anything is missing. Do what it says.", "vbs doctor"],
-  ["5. Put it online. At the end it shows the address of your site.", "vbs deploy"],
-  ["6. Tell the site its address, for search engines. Then do step 5 again.", "vbs set url https://my-site.pages.dev"],
+  ["5. Put it online. It saves the address and updates the site by itself.", "vbs deploy"],
   ["Only for sites with a panel: make your own sign-in.", "vbs admin me@my-site.com"],
   ["Your own domain: in Cloudflare open Workers & Pages, your site, then Custom domains.", ""],
-  ["Changed something later? Step 5 again is all it takes.", ""],
+  ["Changed something later? Press \"Update the live site\" or run step 5 again.", ""],
 ];
 const listed = (all: Record<string, string | { says: string }>): string => Object.entries(all).map(([k, v]) => `- ${k}: ${typeof v === "string" ? v : v.says}`).join("\n");
 
@@ -41,7 +42,7 @@ export const COMMANDS: Record<string, Record<string, string>> = {
     history: "the saved states", "undo [number]": "go back to one",
   },
   "Put it online": {
-    confirm: "the user confirms the privacy page and the terms, in their own terminal", deploy: "put the site on Cloudflare", "admin <email>": "make the first admin of the real site", "secret set|make|list": "keep keys and passwords; values are never shown",
+    confirm: "the user confirms the privacy page and the terms, in their own terminal", deploy: "put the site on Cloudflare", pull: "bring in the lists that were changed in the panel of the live site", "admin <email>": "make the first admin of the real site", "secret set|make|list": "keep keys and passwords; values are never shown",
   },
   "Write code of your own": {
     "make controller <name>": "a route of your own; see vbs docs routes", "make skeleton <name>": "a grey stand-in while something loads", "own <file>": "keep your own version of a file", "reset <file>": "take the framework's version back", "move <file> <new place>": "move a file; what uses it still finds it",
@@ -60,7 +61,7 @@ const TOPICS: Record<string, string> = {
   brand: "The name, a short tagline and a description. Used in the header, for search engines and in link previews.",
   contact: "How visitors order or ask: a WhatsApp number with its country code, a phone number or an email. Only the user can give it. Add it with: vbs go contact. Change it with: vbs correct '<old>' '<new>'",
   mode: "static: pages only, runs on Cloudflare Pages for free. web: also keeps records and lets people sign in, runs on Cloudflare Workers with a D1 database. Change later with: vbs set mode web",
-  tables: "One table for each kind of thing the site keeps, in plural: members, classes, enquiries. Not for people who sign in: the panel has those.",
+  tables: "One table for each kind of thing the site keeps, in plural: members, classes, enquiries. Not for people who sign in: the panel has those.\n\nWithout any questions: an admin opens /admin, then \"Add or change tables\". There a list can be pasted from Excel or Google Sheets, or made from an idea. It shows what will change before it happens, and nothing is ever lost: what is removed is only put away.\nChanges made on the live site come into this project with: vbs pull. In vbs dev that happens by itself. vbs deploy stops when the live site has changes this project does not know.",
   table: `A table has 1 to 12 fields. Types: ${FIELD_TYPES.join(", ")}.\n"belongsTo" says that each row belongs to one row of another table: a payment belongs to a member.\n"visitors": "nothing" (private), "read" (EVERYONE can see all of it), "add" (send in by a form, cannot see).\nFields can be added later. The kind of an existing field cannot change; give the new one another name.`,
   layers: "guest: everyone. employee: signs in and works with records. admin: can do everything. Choose owner for guest and admin only, team for all three.",
   auth: "better-auth keeps sessions in the database. jwt uses a signed token. Both hash passwords with scrypt, about 90 ms of computing for each sign-in. `vbs set hash argon2id` takes about 155 ms. Cloudflare documents 10 ms per request for its free plan; small sites are often fine, and the paid plan is recommended if sign-ins start to fail.",
@@ -139,7 +140,7 @@ A place without a picture shows artwork, so the site is fine without. Never inve
   seo: "Titles, descriptions, link pictures, sitemap, robots, llms.txt and structured data are made from your answers. Only the address is needed: vbs set url https://my-site.com",
   analytics: "vbs set gtm GTM-XXXXXXX. Every button and link reports a click under its own name. To choose a name: vbs dev, then the scooter at the bottom right, then \"Name a click\".",
   secrets: "The user types them: vbs secret set MAIL_KEY. Nobody sees the value again, and a model only ever sees the names.",
-  deploy: "vbs deploy. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. All steps from the start: vbs docs publish",
+  deploy: "Only a person can publish, never a model. Use \"Put it online\" in `vbs dev`, or run `vbs deploy` in your own terminal. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. All steps: vbs docs publish",
   files: "src/views/pages, sections, layouts and components/<group> hold .scoot files. src/data holds the words. context holds what was answered. Files marked \"Written by VB Scoot\" are written again on every change.",
   scoot: "A .scoot file starts with --- , then imports and values, then --- , then HTML with {values}. It runs on the server or at build time, never in the browser.",
   legal: `The privacy page and the terms. They are written from what the site does: what its forms ask, where that goes, and which cookies there are.

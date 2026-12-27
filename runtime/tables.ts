@@ -14,3 +14,5 @@ export const verification = sqliteTable("verification", { id: text("id").primary
 export const messages = sqliteTable("vbs_messages", { id: integer("id").primaryKey({ autoIncrement: true }), form: text("form").notNull(), page: text("page").notNull(), content: text("content").notNull(), at: when("at").notNull(), done: integer("done", { mode: "boolean" }).notNull().default(false) });
 export const settings = sqliteTable("vbs_settings", { key: text("key").primaryKey(), value: text("value").notNull() });
 export const hits = sqliteTable("vbs_hits", { key: text("key").notNull(), at: integer("at").notNull() }, (t) => [index("vbs_hits_key").on(t.key, t.at)]);
+/** what admins changed about the tables in the panel; before and after are the whole description */
+export const changes = sqliteTable("vbs_changes", { number: integer("number").primaryKey(), name: text("name").notNull().unique(), what: text("what").notNull(), sql: text("sql").notNull(), before: text("before").notNull(), after: text("after").notNull(), who: text("who").notNull(), at: when("at").notNull() });
