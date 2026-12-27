@@ -297,11 +297,18 @@ export class Guide {
       return [`${real.length} of ${open.length} answered. They are used on: ${[...new Set(real.map((x) => x.page))].join(", ") || "no page yet"}.`];
     } };
   }
+  /** The lists visitors may see on this page. A page about courses never shows the bikes. */
+  #fitting(page: PageSpec): TableSpec[] {
+    const open = this.p.tables.filter((t) => t.public === "read"), said = spokenOf(this.p, `${page.name} ${page.title} ${page.description}`), inbox = takenOn(this.p, page.name, page.description);
+    return page.name === "home" ? open : open.filter((t) => said.includes(t.name) || inbox?.belongsTo.some((b) => b.table === t.name));
+  }
   /** Sections that make a good page of this kind, from what the user really said. A model may take them as they are. */
-  #plan(page: PageSpec): string[] {
-    const p = this.p, can = Object.keys(this.#offered(page)), kind = kindOfPage(p, page);
+  #plan(page: PageSpec, can: string[]): string[] {
+    const p = this.p, kind = kindOfPage(p, page);
     if (kind === "team") return Array.from({ length: Math.max(1, Math.min(3, spokenOf(p, page.description).length)) }, () => "records");
-    const missing = missingOn(p, page), fits = missing.length === 0 ? undefined : placeFor(missing, can, []), told = answersFor(p.notes, page.name), list = spokenOf(p, `${page.name} ${page.description}`).some((n) => p.table(n)?.public === "read") ? ["records"] : [];
+    const missing = missingOn(p, page), fits = missing.length === 0 ? undefined : placeFor(missing, can, []), told = answersFor(p.notes, page.name), inbox = takenOn(p, page.name, page.description);
+    // Bikes help who asks for a rental; who brings one for repair does not need the list of bikes to rent.
+    const list = this.#fitting(page).some((t) => inbox === undefined || page.name.startsWith(singular(t.name).slice(0, 6)) || inbox.belongsTo.some((b) => b.table === t.name)) ? ["records"] : [];
     const steps = told.some(([q]) => q.startsWith("What happens after")) ? ["steps"] : [];
     const want = kind === "home" ? ["hero", "features", "pricing", "products", "testimonials", "hours", ...(wantsOnePage(p.notes) ? ["message", "contact"] : ["cta"])]
       : kind === "contact" ? [can.includes("message") ? "message" : "form", "contact", "hours"]
@@ -383,8 +390,8 @@ export class Guide {
     } };
   }
   #see(t: TableSpec): Step {
-    const all = label(t.name).toLowerCase();
-    return this.#choice(`see:${t.name}`, `Who can see the ${all}`, `May everyone on the internet see ALL ${all}? When in doubt, take the first.`, { no: "only people who sign in", yes: `everyone, for example as a list on a page` }, (x) => {
+    const all = label(t.name).toLowerCase(), wanted = !HAPPENS.test(t.name) && !PEOPLE.test(t.name) && this.p.notes.split(/(?<=[.!?])\s+|\n/).some((x) => /\bpublic pages?\b|\bvisitors (?:can |may )?see\b/i.test(x) && !/\bnever\b|\bnot\b/i.test(x) && new RegExp(`\\b${singular(t.name).replaceAll("_", " ").slice(0, -1)}`, "i").test(x));
+    return this.#choice(`see:${t.name}`, `Who can see the ${all}`, `May everyone on the internet see ALL ${all}? ${wanted ? `The user wants a public page about them, so yes (2) fits.` : "When in doubt, take the first."}`, { no: "only people who sign in", yes: `everyone, for example as a list on a page` }, (x) => {
       const now = this.p.table(t.name)!;
       this.p.save(`context/db/${t.name}.json`, { ...now, public: x === "yes" ? "read" : now.public === "add" ? "add" : "nothing" });
     });
@@ -496,10 +503,10 @@ export class Guide {
   }
   /** Sections that say the same thing twice belong on one page only: a page with that name gets it first. */
   #elsewhere(page: PageSpec): Map<string, string> {
-    const out = new Map<string, string>();
+    const out = new Map<string, string>(), pages = this.p.pages;
     for (const s of ["pricing", "team", "testimonials", "stats", "gallery", "faq", "contact", "message", "hours", "menu", "timeline", "partners", ...Object.keys(KINDS).filter((k) => k !== "tabs" && k !== "countdown")]) {
       if (page.name === s) continue;
-      const home = this.p.pages.find((x) => x.name === s) ?? this.p.pages.find((x) => x.name !== page.name && x.sections.some((y) => y.section === s));
+      const home = pages.find((x) => x.name === s) ?? pages.find((x) => x.name !== page.name && x.sections.some((y) => y.section === s));
       if (home !== undefined) out.set(s, home.path);
     }
     return out;
@@ -526,12 +533,12 @@ export class Guide {
     return new Set(all.sort((a, b) => (a.times === b.times ? 0 : b.times - a.times)).slice(0, MOST).map((x) => x.k));
   }
   #offered(page: PageSpec): Record<string, string> {
-    const elsewhere = this.#elsewhere(page);
+    const elsewhere = this.#elsewhere(page), notes = this.p.notes;
     const tables = this.p.tables.length > 0 && this.p.config.mode === "web", likely = this.#likely(page);
-    return Object.fromEntries(SECTION_NAMES.filter((s) => (s !== "records" || page.access !== "guest" || this.p.tables.some((t) => t.public === "read")) && (!Object.hasOwn(KINDS, s) || likely.has(s)) && (s !== "stats" || counts(this.p.notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(this.p.notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(this.p.notes)) && !elsewhere.has(s) && (s !== "message" || (inboxes(this.p).length === 0 && this.#canSend)) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(this.p.notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(this.p.notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
+    return Object.fromEntries(SECTION_NAMES.filter((s) => (s !== "records" || page.access !== "guest" || page.sections.some((x) => x.section === "records") || this.#fitting(page).length > 0) && (!Object.hasOwn(KINDS, s) || likely.has(s)) && (s !== "stats" || counts(notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(notes)) && !elsewhere.has(s) && (s !== "message" || (inboxes(this.p).length === 0 && this.#canSend)) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
   }
   #page(page: PageSpec): Step {
-    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => `${this.#facts(1500, /\bpages?\b|\bshow\b|\bsections?\b|top to bottom|\bwant\b/i)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => { const title = this.p.content(page.name, s.id)?.["title"]; return typeof title === "string" ? `${s.section} (${JSON.stringify(title.slice(0, 40))})` : s.section; }).join(", ")}.\n` : ""}Choose ${page.access === "guest" ? 2 : 1} to 7 sections, from top to bottom.\n\n${menu(this.#offered(page))}${this.#elsewhere(page).size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...this.#elsewhere(page)].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\n${((plan: string[]) => (plan.length === 0 ? "" : `A good plan for this page: ${plan.map((s) => Object.keys(this.#offered(page)).indexOf(s) + 1).join(", ")} (${plan.join(", ")}). Take it when in doubt.\n`))(this.#plan(page))}Answer with the numbers in order.`, take: (a) => {
+    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => { const offered = this.#offered(page), elsewhere = this.#elsewhere(page), names = Object.keys(offered), plan = this.#plan(page, names); return `${this.#facts(1500, /\bpages?\b|\bshow\b|\bsections?\b|top to bottom|\bwant\b/i)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => { const title = this.p.content(page.name, s.id)?.["title"]; return typeof title === "string" ? `${s.section} (${JSON.stringify(title.slice(0, 40))})` : s.section; }).join(", ")}.\n` : ""}Choose ${page.access === "guest" ? 2 : 1} to 7 sections, from top to bottom.\n\n${menu(offered)}${elsewhere.size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...elsewhere].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\n${plan.length === 0 ? "" : `A good plan for this page: ${plan.map((s) => names.indexOf(s) + 1).join(", ")} (${plan.join(", ")}). Take it when in doubt.\n`}Answer with the numbers in order.`; }, take: (a) => {
       // The user may want a page that says almost nothing. Then they, or their agent, say so.
       const brief = /^\W*short\b\W*/i.test(a);
       a = a.replace(/^\W*short\b\W*/i, "");
@@ -563,7 +570,7 @@ export class Guide {
       if (page.access === "guest" && parts.includes("form") && parts.includes("message")) { const out = inbox === undefined ? "form" : "message"; parts.splice(parts.indexOf(out), 1); notes.push(`One form is enough on a page, so "${out}" was left out.`); }
       const least = LEAST[kindOfPage(this.p, { ...page, sections: parts.map((s) => ({ id: s, section: s })) })];
       if (!brief && page.short !== true && (telling(parts) < least.sections || (page.name === "home" && parts.length < 3))) {
-        const more = this.#plan(page).filter((s) => telling([s]) === 1 && !parts.includes(s)), rest = more.length > 0 ? more : all.filter((s) => telling([s]) === 1 && !parts.includes(s)).slice(0, 4);
+        const more = this.#plan(page, all).filter((s) => telling([s]) === 1 && !parts.includes(s)), rest = more.length > 0 ? more : all.filter((s) => telling([s]) === 1 && !parts.includes(s)).slice(0, 4);
         throw new ScootError("page.thin", `This page would say almost nothing: ${parts.join(", ")}.`, `Add a section that tells visitors something, such as ${rest.map((s) => `${all.indexOf(s) + 1} (${s})`).join(" or ")}. Only if the user wants the page this short, answer: short ${parts.map((s) => all.indexOf(s) + 1).join(", ")}`);
       }
       const used = new Set<string>();
@@ -638,7 +645,7 @@ export class Guide {
     if (section === "records") {
       // Two lists on one page show two different things. What the page speaks of comes first.
       const shown = page.sections.filter((x) => x.section === "records" && x.id !== id).map((x) => this.p.content(page.name, x.id)?.["table"]);
-      const free = this.p.tables.filter((t) => !shown.includes(t.name) && (page.access !== "guest" || t.public === "read")), first = spokenOf(this.p, `${page.name} ${page.title} ${page.description}`);
+      const fit = page.access === "guest" ? this.#fitting(page) : [], free = (page.access !== "guest" ? this.p.tables : fit.length > 0 ? fit : this.p.tables.filter((t) => t.public === "read")).filter((t) => !shown.includes(t.name)), first = spokenOf(this.p, `${page.name} ${page.title} ${page.description}`);
       return free.length === 0 ? this.p.tables : [...first.flatMap((n) => free.filter((t) => t.name === n)), ...free.filter((t) => !first.includes(t.name))];
     }
     if (section !== "form" || page.access !== "guest") return this.p.tables;
@@ -659,7 +666,7 @@ export class Guide {
       const others = page.access !== "guest" || page.name === "home" || kindOfPage(p, page) === "contact" ? [] : p.pages.filter((x) => x.access === "guest" && x.name !== "home" && x.name !== page.name && kindOfPage(p, x) !== "contact").map((x) => label(x.name.replaceAll("-", "_")));
       // Small models like to take the big title once more.
       const titles = page.sections.filter((x) => x.id !== s.id).map((x) => p.content(page.name, x.id)?.["title"]).filter((x) => typeof x === "string" && x !== "");
-      return `${this.#facts((s.section === "menu" ? PLENTY : ENOUGH) - left.length, about(page.name, s.section))}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.${left === "" ? "" : `\n${s.section === "classes" || s.section === "events" ? "All of these belong into this list, each with its price, day and time" : "This page does not say these yet. Put what fits into this section, with its price, day and date"}:${left}`}\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${s.section === "form" && takenOn(p, page.name) !== undefined ? `\nThis form is for: ${takenOn(p, page.name)!.name}.` : ""}${uses.includes('"table"') ? `\nTables: ${this.#open(page, s.section, s.id).map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\n${titles.length === 0 ? "" : `Titles that are taken: ${titles.map((x) => JSON.stringify(x)).join(", ")}. Write a new one that says what THIS section is about.\n`}${others.length === 0 ? "" : `This page is only about: ${page.title}. ${others.join(", ")} ${others.length === 1 ? "has a page of its own" : "have pages of their own"}: do not write about ${others.length === 1 ? "it" : "them"} here.\n`}Write simply and warmly, for the people who use the site.${page.access === "guest" && p.tables.length > 0 ? " Say nothing about how the team works inside, such as its lists, its stock or the state of a request." : ""} Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
+      return `${this.#facts((s.section === "menu" ? PLENTY : ENOUGH) - left.length, about(page.name, s.section))}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.${left === "" ? "" : `\n${s.section === "classes" || s.section === "events" ? "All of these belong into this list, each with its price, day and time" : "This page does not say these yet. Put what fits into this section, with its price, day and date"}:${left}`}\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${s.section === "form" && takenOn(p, page.name) !== undefined ? `\nThis form is for: ${takenOn(p, page.name)!.name}.` : ""}${uses.includes('"table"') ? `\nTables: ${this.#open(page, s.section, s.id).map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\n${titles.length === 0 ? "" : `Titles that are taken: ${titles.map((x) => JSON.stringify(x)).join(", ")}. Write a new one that says what THIS section is about.\n`}${others.length === 0 ? "" : `This page is only about ${label(page.name.replaceAll("-", "_")).toLowerCase()}. ${others.join(", ")} ${others.length === 1 ? "has a page of its own" : "have pages of their own"}: do not write about ${others.length === 1 ? "it" : "them"} here.\n`}Write simply and warmly, for the people who use the site.${page.access === "guest" && p.tables.length > 0 ? " Say nothing about how the team works inside, such as its lists, its stock or the state of a request." : ""} Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
     }, take: (a) => {
       if (/^\W*drop\W*$/i.test(a)) {
         if (page.sections.length < 2) throw new ScootError("page.empty", "This is the only section of the page.", "Write its words, or choose other sections first.", { run: `vbs go page:${page.name}` });
@@ -675,6 +682,8 @@ export class Guide {
       if (s.section === "steps") for (const x of content["items"] as Json[]) x["title"] = String(x["title"]).replace(/^(?:step\s*)?\d+\s*[.:)–-]\s*(?=\S)/i, "");
       checkFacts(p.notes, s.section, content, s.id);
       together(p.notes, content, s.id);
+      // "Rent a bike - Oak Yard Ajman": the name of the business stands at the top of every page already.
+      if (typeof content["title"] === "string") { const cut = content["title"].replace(new RegExp(`\\s+[-–—|]\\s+${p.brand.name.replace(/[^\p{L}\p{N} ]/gu, ".")}(?:\\W+\\p{L}+)?\\s*$`, "iu"), ""); if (cut.trim().split(/\s+/).length >= 2) content["title"] = cut.trim(); }
       checkTitle(content["title"], p.brand.name, page, s, kind!.says);
       // The same class or dish twice is one too many.
       if (Array.isArray(content["items"]) && (content["items"] as unknown[]).every(isObject)) {
@@ -685,8 +694,8 @@ export class Guide {
       // What only the team works with is nothing visitors should read about: "Parts: we keep track of the stock".
       if (page.access === "guest" && s.section !== "form" && Array.isArray(content["items"]) && (content["items"] as unknown[]).every(isObject)) {
         const inside = p.tables.filter((t) => t.public === "nothing" && !takes(p).some((x) => x.name === t.name) && !p.pages.some((x) => x.access === "guest" && singular(x.name) === singular(t.name))).map((t) => singular(label(t.name).toLowerCase()));
-        const items = content["items"] as Json[], out = items.filter((x) => inside.some((n) => singular(String(x["title"] ?? "").toLowerCase().trim()) === n));
-        if (out.length > 0 && items.length - out.length >= 2) { content["items"] = items.filter((x) => !out.includes(x)); notes0.push(`Left out, because only your team works with it: ${out.map((x) => String(x["title"])).join(", ")}.`); }
+        const items = content["items"] as Json[], out = items.filter((x) => inside.some((n) => singular(String(x["title"] ?? "").toLowerCase().trim()) === n) || /\blowest number\b|\bwe want to have\b|\bwe keep track\b|\bstock levels?\b/i.test(JSON.stringify(x)));
+        if (out.length > 0 && items.length - out.length >= 2) { content["items"] = items.filter((x) => !out.includes(x)); notes0.push(`Left out, because only your team works with it: ${out.map((x) => String(x["title"] ?? x["question"])).join(", ")}.`); }
       }
       const plain = (x: unknown): string => String(x ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const twin = page.sections.find((x) => x.id !== s.id && plain(content["title"]) !== "" && plain(p.content(page.name, x.id)?.["title"]) === plain(content["title"]));

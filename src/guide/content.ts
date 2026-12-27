@@ -96,6 +96,8 @@ export function opens(p: Project, page: PageSpec, section: string, content: Json
   } else if (page.access === "guest" && t.public !== "read") throw new ScootError("records.closed", `Visitors may not read "${t.name}", so this list would stay empty for them.`, `Ask the user: may EVERYONE on the internet see all ${label(t.name).toLowerCase()}? If yes, allow it. If no, choose another table or answer: drop`, { where: "table", run: `vbs set public:${t.name} read` });
   // A list is easier to read when each entry begins with its name, and visitors want the price.
   if (section === "records" && t.fields.length > 0) {
+    // Which customer has the bike is nothing for visitors.
+    if (page.access === "guest") { const closed = t.belongsTo.filter((b) => p.table(b.table)?.public !== "read").map((b) => b.field), open = (content["columns"] as string[]).filter((c) => !closed.includes(c)); if (open.length > 0) content["columns"] = open; }
     const columns = content["columns"] as string[], first = nameColumn(t), price = page.access === "guest" ? t.fields.find((f) => /price|cost|fee/.test(f.name))?.name : undefined;
     const next = [...new Set([...(/^(?:full_)?name$|^title$/.test(first) ? [first] : []), ...columns, ...(price === undefined ? [] : [price])])];
     if (next.length <= 5) content["columns"] = next; else if (columns.includes(first)) content["columns"] = [first, ...columns.filter((c) => c !== first)];

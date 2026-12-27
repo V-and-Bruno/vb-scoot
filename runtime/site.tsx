@@ -122,8 +122,10 @@ export function createSite(site: Site) {
         const kind = spec.fields.find((f) => f.name === column)?.type;
         return names[column]?.[value as number] ?? (kind === "choice" ? label(String(value)) : (kind === "decimal" || kind === "integer") && MONEY.test(column) ? money(Number(value)) : kind === "boolean" ? (value ? "Yes" : "No") : kind === "date" ? new Date(`${String(value)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : String(value));
       };
+      // A column without a single word says nothing to visitors. The team sees it, to fill it in.
+      const guest = site.pages[page]?.spec.access === "guest", told = columns.filter((c, i) => i === 0 || !guest || rows.length === 0 || rows.some((r) => r[c] !== null && r[c] !== undefined && r[c] !== ""));
       // People at work read a table faster; visitors like cards.
-      return { ...out, style: item.content["style"] ?? (site.pages[page]?.spec.access === "guest" ? "cards" : "table"), prices: columns.filter((c) => MONEY.test(c) && spec.fields.some((f) => f.name === c && (f.type === "decimal" || f.type === "integer"))), labels: Object.fromEntries(columns.map((c) => [c, label(c)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
+      return { ...out, columns: told, style: item.content["style"] ?? (guest ? "cards" : "table"), prices: columns.filter((c) => MONEY.test(c) && spec.fields.some((f) => f.name === c && (f.type === "decimal" || f.type === "integer"))), labels: Object.fromEntries(columns.map((c) => [c, label(c)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
     }
     const inputs = (await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || offered(spec, tables[b.table]!.spec))).map(async (column) => {
       const f = spec.fields.find((x) => x.name === column);

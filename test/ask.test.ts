@@ -21,6 +21,7 @@ const SAID = "Oak Yard repairs bikes in Ajman. Visitors can send a repair reques
 function shop(t: TestContext): Guide {
   const g = new Guide(newProject(place(t), "web", false)); must(g, SAID);
   g.p.save("context/db/repairs.json", { name: "repairs", says: "A repair of a bike.", fields: [{ name: "name", type: "string", required: true }, { name: "email", type: "email", required: true }, { name: "problem", type: "text", required: true }], belongsTo: [], public: "nothing", employees: "edit" });
+  g.p.save("src/data/brand.json", { name: "Oak Yard", tagline: "Bikes that run", description: "A bike workshop in Ajman." });
   g.go("pages"); must(g, { pages: ["home", "contact", "repairs", "about"].map((name) => ({ name, title: `Oak Yard ${name}`, description: `The ${name} page of the bike workshop, for people who want their bike to run well again.` })) });
   return g;
 }
@@ -84,14 +85,16 @@ test("a page is about its own subject, and visitors hear nothing about the back 
   g.p.savePage({ ...g.p.page("about")!, name: "courses", path: "/courses", title: "Courses at Oak Yard", description: "Learn to fix your own bike with people who do it every day.", menu: "Courses", sections: [] });
   // Signups belong to a course, so people sign up on the page of the courses, also when nobody says "form".
   g.go("page:courses"); assert.match(must(g, "hero, features"), /A form was added, so visitors can send their signup/);
-  assert.match(g.go("section:courses/features"), /This page is only about: Courses at Oak Yard\. .*Repairs.* do not write about/);
+  assert.match(g.go("section:courses/features"), /This page is only about courses\. .*Repairs.* do not write about/);
   const item = (title: string): object => ({ icon: "tool", title, text: `${title} at Oak Yard.` });
   assert.match(must(g, { title: "What you learn", items: [item("Chains"), item("Gears"), item("Tyres"), item("Parts")] }), /only your team works with it: Parts/);
   assert.equal((g.p.content("courses", "features")!["items"] as object[]).length, 3);
   // A list visitors may not read is not offered to them at all.
   g.go("page:repairs"); assert.doesNotMatch(g.next(), /\brecords\b/);
-  add("bikes", ["name"], [], "read"); assert.match(g.go("page:repairs"), /\brecords\b/);
-  g.p.savePage({ ...g.p.page("repairs")!, sections: [{ id: "records", section: "records" }] });
-  assert.match(g.go("section:repairs/records"), /Tables: bikes \(name\)(?!;)/);
+  add("bikes", ["name"], [], "read"); assert.match(g.go("page:home"), /\d+\. records\b/); g.go("page:repairs"); assert.doesNotMatch(g.next(), /good plan[^\n]*records/, "a repair is not about the bikes to rent");
+  g.p.savePage({ ...g.p.page("home")!, sections: [{ id: "records", section: "records" }] });
+  assert.match(g.go("section:home/records"), /Tables: bikes \(name\)(?!;)/);
+  must(g, { title: "Bikes to rent - Oak Yard Ajman", table: "bikes", columns: ["name"] }); assert.equal(g.p.content("home", "records")!["title"], "Bikes to rent");
+  g.p.savePage({ ...g.p.page("courses")!, sections: [] }); assert.doesNotMatch(g.go("page:courses"), /\d+\. records\b/, "bikes have no place on the page of the courses");
   for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]) assert.notEqual(designFor("features", { title: "What we do", items: [item("A"), item("B"), item("C")] }, seed, { page: [], pictures: false, still: false }), "numbers", "nothing to count here");
 });
