@@ -4,6 +4,7 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 
 ## 0.6.3
 
+- The stars background twinkles all over, not only a few of its stars.
 - A scooter in colour drives through the terminal while `npm create vb-scoot` downloads. Small or plain terminals get plain lines.
 - Ctrl+C during the download leaves no half-made folder behind.
 - The little scooter never rolls back when an answer brings new questions, and "The kind of site" keeps its place in the count. `vbs back` reaches it again.
