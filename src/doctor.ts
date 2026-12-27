@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { BACKGROUNDS, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, fieldsOf, FOOTERS, HEADERS, LOOKS, MOTIONS, PALETTES, SECTIONS, colorsOf, heroOf, kindOf, sendingOf, type SectionName } from "../catalog/index.ts";
 import { SHOWS, missingPictures, pictureFields, roomFor } from "./pictures.ts";
 import { clashesOn, fitting, missingForForms } from "./settings.ts";
@@ -152,7 +152,7 @@ export function doctor(p: Project): Problem[] {
 
 /** A question for a stronger model, with everything it needs and nothing it may not see. */
 export function doctorPrompt(p: Project, problems: Problem[]): string {
-  const files = [...new Set(problems.map((x) => x.where?.split(/[ :]/)[0]).filter((f): f is string => f !== undefined && p.has(f) && !f.startsWith(".")))].slice(0, 8);
+  const files = [...new Set(problems.map((x) => x.where?.split(/[ :]/)[0]).filter((f): f is string => f !== undefined && p.has(f) && statSync(p.path(f)).isFile() && !f.startsWith(".")))].slice(0, 8);
   return `A website made with VB Scoot has problems that the usual commands did not solve. VB Scoot writes most of the code itself: people change settings with commands, not files. Files marked "Written by VB Scoot" must not be edited.
 
 Kind of site: ${p.config.mode}. Pages: ${p.pages.map((x) => `${x.name} (${x.path})`).join(", ") || "none"}. Tables: ${p.tables.map((t) => t.name).join(", ") || "none"}.

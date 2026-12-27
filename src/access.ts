@@ -59,7 +59,7 @@ export function accessProblems(html: string, page: string): Problem[] {
   const all = under(readHtml(html)), out = new Map<string, Problem>(), many = new Map<string, number>();
   const find = (make: typeof error, code: string, what: string, fix: string): void => {
     many.set(code, (many.get(code) ?? 0) + 1);
-    if (!out.has(code)) out.set(code, make(`access.${code}`, `On the page "${page}": ${what}`, fix, { where: `src/data/${page}`, run: "vbs docs access" }));
+    if (!out.has(code)) out.set(code, make(`access.${code}`, `On the page "${page}": ${what}`, fix, { where: `src/data/${page}/page.json`, run: "vbs docs access" }));
   };
   const ids = new Map<string, Tag>(), seen = all.filter((t) => !hidden(t)), said = (t: Tag): string => { const s = nameOf(t, ids) || t.at["id"] || t.at["name"] || t.at["class"] || t.name; return JSON.stringify(s.length > 50 ? `${s.slice(0, 50)}…` : s); };
   for (const t of all) if (t.at["id"] !== undefined) { if (ids.has(t.at["id"]) && !inside(t, "svg")) find(error, "twice", `two things have the id "${t.at["id"]}", so labels and links reach the wrong one.`, "Give each its own id."); else ids.set(t.at["id"], t); }
