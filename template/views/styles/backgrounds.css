@@ -50,7 +50,8 @@
     & [data-fx="shapes"] i:nth-child(even) { animation-duration: 12s; animation-direction: alternate-reverse; }
     & [data-fx="bubbles"]::before { animation: fx-float 14s ease-in-out infinite alternate; }
     & [data-fx="bubbles"]::after { animation: fx-float 9s ease-in-out infinite alternate-reverse; }
-    & [data-fx="stars"]::after { animation: fx-twinkle 4s ease-in-out infinite alternate; }
+    & [data-fx="stars"]::before { animation: fx-twinkle 2.6s ease-in-out infinite alternate; }
+    & [data-fx="stars"]::after { animation: fx-twinkle 3.7s ease-in-out -1.8s infinite alternate-reverse; }
     & [data-fx="halo"]::before { animation: fx-breathe 12s ease-in-out infinite alternate; }
     & [data-ticker] { animation: fx-tick 32s linear infinite; }
     & [data-ticker]:hover { animation-play-state: paused; }
