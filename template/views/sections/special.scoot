@@ -1,0 +1,12 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+import Pill from "@/views/components/base/Pill.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, price, old, until, points, image, action, seed, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div data-reveal class="grid overflow-hidden rounded-xl border bg-card shadow-lg md:grid-cols-2"><Photo image={image} seed={seed} class="min-h-64" sizes="(min-width: 768px) 50vw, 100vw" /><div class="grid min-w-0 content-center gap-6 p-6 md:p-16"><div><Pill tone="second">{until}</Pill></div><Title data-title class="text-h2">{title}</Title>{text && <p class="text-lead text-muted-foreground">{text}</p>}<p class="flex flex-wrap items-baseline gap-x-4">{price && <strong class="text-h1 tabular-nums">{price}</strong>}{old && <s class="text-h3 text-muted-foreground"><span class="sr-only">Before: </span>{old}</s>}</p><Points points={points} />{action && <div><Action link={action} /></div>}</div></div>
+</Band>

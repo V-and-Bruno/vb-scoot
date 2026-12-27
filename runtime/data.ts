@@ -4,6 +4,7 @@
 import { asc, count, desc, eq, inArray, like, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "./auth.ts";
 import { Refused } from "../src/refused.ts";
+import { askerOf, forTeam, offered, personOf, titleOf } from "../src/guide/tables.ts";
 import { columnName, columnsOf, nameColumn, nameOf, oneOf, type FieldType, type TableSpec } from "../src/spec.ts";
 import * as own from "./tables.ts";
 
@@ -41,17 +42,24 @@ const plain = (to: FieldType, v: unknown): unknown => {
   return v;
 };
 
+/** Only the team says that a booking is confirmed or paid. What a visitor sends for it does not count. */
+export function fromVisitor(spec: TableSpec, input: Record<string, unknown>): Record<string, unknown> {
+  const team = spec.fields.filter((f) => !f.required && f.type !== "string" && f.type !== "text" && forTeam(spec, f.name)).map((f) => f.name);
+  return Object.fromEntries(Object.entries(input).filter(([name]) => !team.includes(name)));
+}
+
 /** Check a record against its table. `partial` is for an edit: only the fields that were sent. */
 export function checkRecord(spec: TableSpec, input: Record<string, unknown>, partial = false, visitor = false, fresh: Set<string> = new Set()): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const wrong: Record<string, string> = {};
   input = renamed(spec, input);
-  for (const f of [...spec.fields, ...spec.belongsTo.map((b) => ({ name: b.field, type: "integer" as const, required: !visitor && b.optional !== true, values: undefined }))]) {
+  const asker = askerOf(spec), person = personOf(spec)?.field, known = asker.length > 0 && String(input["name"] ?? input["email"] ?? "").trim() !== "";
+  for (const f of [...spec.fields, ...spec.belongsTo.map((b) => ({ name: b.field, type: "integer" as const, required: !visitor && b.optional !== true && !(known && b.field === person), values: undefined }))]) {
     if (partial && !(f.name in input)) continue;
     const raw = typeof input[f.name] === "string" ? (input[f.name] as string).trim() : input[f.name];
     if (f.type === "boolean") { out[f.name] = raw === true || raw === "true" || raw === 1 || raw === "on"; continue; }
     if (raw === undefined || raw === null || raw === "") {
-      if (f.required && !(raw === undefined && fresh.has(f.name))) wrong[f.name] = `${columnName(spec, f.name, [])} is needed.`;
+      if ((f.required || (visitor && asker.includes(f.name))) && !(raw === undefined && fresh.has(f.name))) wrong[f.name] = `${columnName(spec, f.name, [])} is needed.`;
       else out[f.name] = null;
       continue;
     }
@@ -65,7 +73,7 @@ export function checkRecord(spec: TableSpec, input: Record<string, unknown>, par
     out[f.name] = text;
     if (f.type === "email" && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(text)) wrong[f.name] = "Write an email address, like sam@mail.com.";
     else if (f.type === "phone" && !/^\+?[\d ()-]{5,24}$/.test(text)) wrong[f.name] = "Write a phone number, like +971 50 123 4567.";
-    else if (f.type === "date" && (!/^\d{4}-\d\d-\d\d$/.test(text) || Number.isNaN(Date.parse(`${text}T00:00:00Z`)) || new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) !== text)) wrong[f.name] = "Write a date like 2026-12-31.";
+    else if (f.type === "date") { const d = /^\d{4}-\d\d-\d\d$/.test(text) ? new Date(`${text}T00:00:00Z`) : null; if (d === null || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== text) wrong[f.name] = "Write a date like 2026-12-31."; }
     else if (f.type === "choice" && !f.values!.includes(text)) wrong[f.name] = `Choose one of: ${f.values!.join(", ")}.`;
     else if (text.length > (f.type === "text" ? 10_000 : 300)) wrong[f.name] = "This is too long.";
   }
@@ -81,7 +89,7 @@ async function checkParents(db: Db, t: Table, values: Record<string, unknown>): 
     if (hit === undefined) throw new Refused(400, `There is no such ${oneOf(parent.spec).toLowerCase()}.`, { [b.field]: "Choose one from the list." });
   }
 }
-export interface Ask { q?: string | undefined; sort?: string | undefined; down?: boolean; page?: number; size?: number }
+export interface Ask { q?: string | undefined; sort?: string | undefined; down?: boolean; page?: number; size?: number; may?: ((t: TableSpec) => boolean) | undefined }
 
 /** The ready-made functions of one table. src/helpers/functions/server/ gives them names such as addMember. */
 export const crud = (built: Table) => {
@@ -117,15 +125,23 @@ export const crud = (built: Table) => {
         const ids = [...new Set(rows.map((row) => row[b.field] as number | null).filter((id) => id !== null))];
         const parent = t.all()[b.table]!;
         const found = ids.length === 0 ? [] : ((await db.select().from(parent.table).where(inArray(parent.table.id, ids))) as Row[]);
-        names[b.field] = Object.fromEntries(found.map((row) => [row.id, String(row[nameColumn(parent.spec)] ?? row.id)]));
+        // Names are only for those who may read that list. A bike everyone can see does not say whose it is.
+        if (ask.may !== undefined && !ask.may(parent.spec)) continue;
+        // A repair is easier to recognise by its customer, one step further.
+        const person = personOf(parent.spec), far: Record<string, Record<number, string>> = {};
+        if (person !== undefined && ask.may?.(t.all()[person.table]!.spec) === true) {
+          const people = t.all()[person.table]!, who = [...new Set(found.map((row) => row[person.field] as number | null).filter((id) => id !== null))];
+          far[person.field] = who.length === 0 ? {} : Object.fromEntries(((await db.select().from(people.table).where(inArray(people.table.id, who))) as Row[]).map((row) => [row.id, String(row[nameColumn(people.spec)] ?? row.id)]));
+        }
+        names[b.field] = Object.fromEntries(found.map((row) => [row.id, titleOf(parent.spec, row, far)]));
       }
       return { rows, total: total?.n ?? 0, names };
     }),
     get: (db: Db, id: number): Promise<Row> => on(db, (t) => get(db, id, t)),
     add: (db: Db, input: Record<string, unknown>, visitor = false): Promise<Row> => on(db, async (t, fresh) => {
-      const values = checkRecord(t.spec, input, false, visitor, fresh);
-      // A visitor may only point at records that everyone can read. The team fills in the rest.
-      if (visitor) for (const b of t.spec.belongsTo) if (t.all()[b.table]!.spec.public !== "read") values[b.field] = null;
+      const values = checkRecord(t.spec, visitor ? fromVisitor(t.spec, input) : input, false, visitor, fresh);
+      // A visitor may only point at records that the form offers. The team fills in the rest.
+      if (visitor) for (const b of t.spec.belongsTo) if (!offered(t.spec, t.all()[b.table]!.spec)) values[b.field] = null;
       await checkParents(db, t, values);
       return (await write(db, [db.insert(t.table).values(values).returning()]))[0][0] as Row;
     }),

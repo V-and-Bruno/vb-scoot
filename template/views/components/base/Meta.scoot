@@ -1,0 +1,7 @@
+---
+import Icon from "@/views/components/base/Icon.scoot";
+// Small facts in a row, each with its icon: [["clock", "45 minutes"], ["people", undefined]]. What is empty is left out.
+const { facts = [], class: extra = "" } = props;
+const all = facts.filter((f) => f[1]);
+---
+{all.length > 0 && <ul class={`flex flex-wrap gap-x-6 gap-y-2 text-small text-muted-foreground ${extra}`}>{all.map((f, i) => <li key={i} class="flex min-w-0 items-center gap-2"><Icon name={f[0]} /><span class="min-w-0 break-words">{f[1]}</span></li>)}</ul>}

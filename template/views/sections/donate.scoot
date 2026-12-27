@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, items, action, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ul class={`grid gap-4 sm:grid-cols-2 ${items.length === 2 || items.length === 4 ? "" : "lg:grid-cols-3"}`}>{items.map((item, i) => <li key={i} data-reveal data-card class="min-w-0 text-center rounded-xl border bg-card p-6 text-card-foreground md:p-8"><p class="text-h1 text-link break-words tabular-nums">{item.price}</p><p class="mt-3 text-lead">{item.text}</p></li>)}</ul><div class="mt-8 flex justify-center"><Action link={action} /></div>
+</Band>

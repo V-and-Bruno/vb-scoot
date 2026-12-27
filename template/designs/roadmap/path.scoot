@@ -1,0 +1,8 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Count from "@/views/components/base/Count.scoot";
+const { id, title, text, groups, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <ol class="grid gap-8">{groups.map((g, i) => <li key={i} data-reveal class="flex gap-6"><Count n={i + 1} tone={i === 0 ? "main" : "line"} /><div class="min-w-0 flex-1 border-b pb-8"><h3 class="text-h2 break-words">{g.name}</h3><ul class="mt-4 grid gap-2 text-lead text-muted-foreground">{g.items.map((x) => <li key={x} class="break-words">{x}</li>)}</ul></div></li>)}</ol>
+</Side>

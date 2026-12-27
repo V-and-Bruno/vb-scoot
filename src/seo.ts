@@ -6,7 +6,7 @@ import type { Json } from "./schema.ts";
 import { warning, type Problem } from "./errors.ts";
 
 /** Everything search engines and link previews need for one page. */
-export function seoOf(brand: Brand, page: PageSpec, contents: Record<string, Json>, url: string | null, home: string): { title: string; description: string; url: string | null; image: string | null; noindex: boolean; schema: unknown } {
+export function seoOf(brand: Brand, page: PageSpec, contents: Record<string, Json>, url: string | null, home: string, lang = "en"): { title: string; description: string; url: string | null; image: string | null; noindex: boolean; schema: unknown } {
   const base = url?.replace(/\/$/, "") ?? null;
   const at = (path: string): string => `${base ?? ""}${path}`;
   const title = page.path === "/" || page.title.includes(brand.name) ? page.title : `${page.title} | ${brand.name}`;
@@ -17,7 +17,7 @@ export function seoOf(brand: Brand, page: PageSpec, contents: Record<string, Jso
     schema: { "@context": "https://schema.org", "@graph": [
       business,
       { "@type": "WebSite", "@id": at("/#website"), url: at("/"), name: brand.name, publisher: { "@id": business["@id"] } },
-      { "@type": "WebPage", "@id": at(`${page.path}#page`), url: at(page.path), name: title, description: page.description, isPartOf: { "@id": at("/#website") }, about: { "@id": business["@id"] }, inLanguage: "en" },
+      { "@type": "WebPage", "@id": at(`${page.path}#page`), url: at(page.path), name: title, description: page.description, isPartOf: { "@id": at("/#website") }, about: { "@id": business["@id"] }, inLanguage: lang },
       ...(page.path === "/" ? [] : [{ "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: home, item: at("/") }, { "@type": "ListItem", position: 2, name: page.title, item: at(page.path) }] }]),
       ...(faqs.length === 0 ? [] : [{ "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })) }]),
     ] },

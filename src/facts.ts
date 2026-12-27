@@ -32,12 +32,29 @@ export function pieces(notes: string): Piece[] {
 
 const CONTACT = /\S@\S|\+?\d[\d ()-]{6,}\d|https?:|\bwww\.|#[\da-f]{6}\b|\b(?:phone|call us|e-?mail|address|street|road|avenue|building|whats\s?app|instagram)\b/i;
 const TERMS = /[$€£₹]|\b(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?|pounds?|prices?|costs?|fees?|free)\b|\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|\b\d{1,2}:\d\d\b|\bopen(?:ing)?\b|\bclosed\b|\bhours?\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b/i;
-/** The notes in at most `max` characters: how to reach the business first, then prices and hours, then what this question wants, then the rest. */
+export const WHATSAPP = /whats\s?app/i;
+/** The user wants to be called. */
+export const CALLS = /\b(?:calls?|phone|telephone|mobile|ring)\b/i;
+/** The address that opens a chat with the business, when the user gave a WhatsApp number. */
+export const chatOf = (notes: string, phone: string | null): string | null => (phone?.startsWith("+") && WHATSAPP.test(notes) ? `https://wa.me/${phone.replace(/\D/g, "")}` : null);
+/** The button for the whole site, when the chat is the way to reach the business. Someone who also wants calls keeps the number to call. */
+export function chatButton(notes: string, phone: string | null): { label: string; to: string } | null {
+  const to = chatOf(notes, phone);
+  return to === null || CALLS.test(notes) ? null : { label: /\border/i.test(notes) ? "Order on WhatsApp" : "Chat on WhatsApp", to };
+}
+/** The money the user speaks of: "AED" or "$". A price in a list is shown with it. */
+export function currencyOf(notes: string): string | null {
+  const found = /[$€£₹](?=\s?\d)|\b(?:AED|USD|EUR|GBP|SAR|INR)\b(?=\.?\s?\d)|(?<=\d\s?)(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR)\b)/.exec(notes)?.[0];
+  return found ?? (/\b(?:Dhs?|dirhams?)\b/i.test(notes) ? "AED" : null);
+}
+/** The notes in at most `max` characters: how to reach the business first, then what this question wants, then prices and hours, then the rest. */
 export function digest(notes: string, max: number, want?: RegExp): string {
   const text = notes.trim();
   if (text.length <= max) return text;
   const all = pieces(text), last = all.at(-1)!.block;
-  const rank = (x: Piece, i: number): number => (i === 0 || CONTACT.test(x.text) ? 0 : TERMS.test(x.text) ? 1 : want?.test(x.text) ? 2 : /\d/.test(x.text) || (x.block === last && last > 0) ? 3 : 4);
+  // What stands in the same line as the wanted words is about the same thing, when the line is a thought of its own.
+  const near = new Set(want === undefined ? [] : all.filter((x) => want.test(x.text)).map((x) => x.line).filter((line) => all.filter((x) => x.line === line).length <= 12));
+  const rank = (x: Piece, i: number): number => (i === 0 || CONTACT.test(x.text) ? 0 : want?.test(x.text) ? 1 : near.has(x.line) ? 1.5 : TERMS.test(x.text) ? 2 : /\d/.test(x.text) || (x.block === last && last > 0) ? 3 : 4);
   const kept = new Set<number>();
   let room = max - 4;
   for (const { i, size } of all.map((x, i) => ({ i, size: x.text.length + 3, by: rank(x, i) })).sort((a, b) => a.by - b.by || a.i - b.i)) if (size <= room) { kept.add(i); room -= size; }

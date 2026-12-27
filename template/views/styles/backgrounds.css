@@ -1,4 +1,4 @@
-/* Eleven backgrounds. All of them take their colours from the palette and stay faint enough for words on top. */
+/* Twenty-two backgrounds. All of them take their colours from the palette and stay faint enough for words on top. */
 [data-fx] { position: absolute; inset: 0; z-index: -10; overflow: hidden; pointer-events: none; }
 [data-fx]::before, [data-fx]::after { content: ""; position: absolute; }
 [data-fx="glow"]::before { width: 48rem; height: 48rem; top: -24rem; left: -12rem; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--primary) 34%, transparent), transparent); }
@@ -22,6 +22,22 @@
 [data-fx="shapes"] i:nth-child(5) { width: 1.5rem; height: 1.5rem; left: 46%; top: 8%; border-radius: 50%; background: var(--primary); }
 [data-fx="hills"]::before, [data-fx="hills"]::after { left: 0; right: 0; bottom: 0; height: 11rem; background: color-mix(in oklab, var(--second) 24%, transparent); clip-path: ellipse(75% 100% at 18% 100%); }
 [data-fx="hills"]::after { height: 8rem; background: color-mix(in oklab, var(--primary) 20%, transparent); clip-path: ellipse(70% 100% at 84% 100%); }
+[data-fx="stripes"]::before { inset: 0; background: repeating-linear-gradient(115deg, color-mix(in oklab, var(--primary) 11%, transparent) 0 40px, transparent 40px 96px); mask-image: linear-gradient(90deg, transparent 20%, #000); }
+[data-fx="checker"]::before { inset: 0; background: repeating-conic-gradient(color-mix(in oklab, var(--primary) 13%, transparent) 0 25%, transparent 0 50%) 0 0 / 64px 64px; mask-image: radial-gradient(90% 100% at 100% 0, #000, transparent 70%); }
+[data-fx="plus"]::before { inset: 0; background: color-mix(in oklab, var(--primary) 42%, transparent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 18v12M18 24h12' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") 0 0 / 48px 48px, radial-gradient(90% 90% at 80% 20%, #000, transparent 75%); mask-composite: intersect; }
+[data-fx="arcs"]::before { width: 44rem; height: 22rem; right: -6rem; bottom: 0; background: radial-gradient(circle at 50% 100%, transparent 0 7rem, color-mix(in oklab, var(--second) 34%, transparent) 7rem 10rem, transparent 10rem 11rem, color-mix(in oklab, var(--primary) 26%, transparent) 11rem 14rem, transparent 14rem 15rem, color-mix(in oklab, var(--second) 22%, transparent) 15rem 18rem, transparent 18rem); }
+[data-fx="bubbles"]::before, [data-fx="bubbles"]::after { inset: 0 0 -24rem; background: radial-gradient(circle at 12% 30%, color-mix(in oklab, var(--primary) 20%, transparent) 0 2.5rem, transparent 2.6rem), radial-gradient(circle at 82% 22%, color-mix(in oklab, var(--second) 26%, transparent) 0 4rem, transparent 4.1rem), radial-gradient(circle at 64% 78%, color-mix(in oklab, var(--primary) 16%, transparent) 0 3rem, transparent 3.1rem), radial-gradient(circle at 28% 84%, color-mix(in oklab, var(--second) 24%, transparent) 0 1.5rem, transparent 1.6rem); }
+[data-fx="bubbles"]::after { background: radial-gradient(circle at 92% 62%, color-mix(in oklab, var(--primary) 18%, transparent) 0 1.5rem, transparent 1.6rem), radial-gradient(circle at 44% 16%, color-mix(in oklab, var(--second) 22%, transparent) 0 1.25rem, transparent 1.35rem), radial-gradient(circle at 6% 66%, color-mix(in oklab, var(--second) 20%, transparent) 0 3rem, transparent 3.1rem); }
+[data-fx="stars"]::before, [data-fx="stars"]::after { inset: 0; background: radial-gradient(circle, color-mix(in oklab, var(--primary) 80%, transparent) 1px, transparent 1.8px) 0 0 / 97px 89px, radial-gradient(circle, color-mix(in oklab, var(--second) 80%, transparent) 1.5px, transparent 2.4px) 31px 47px / 143px 131px; }
+[data-fx="stars"]::after { background: radial-gradient(circle, color-mix(in oklab, var(--primary) 90%, transparent) 1.5px, transparent 2.4px) 61px 19px / 173px 157px; }
+[data-fx="blocks"]::before { inset: 0 0 0 55%; background: color-mix(in oklab, var(--primary) 14%, transparent); transform: skewX(-14deg); }
+[data-fx="blocks"]::after { inset: 0 -10% 0 82%; background: color-mix(in oklab, var(--second) 24%, transparent); transform: skewX(-14deg); }
+[data-fx="ribbon"]::before { width: 140%; height: 9rem; left: -20%; top: 55%; rotate: -9deg; border-radius: 50%; border-top: 3rem solid color-mix(in oklab, var(--primary) 17%, transparent); }
+[data-fx="ribbon"]::after { width: 140%; height: 9rem; left: -20%; top: 42%; rotate: -6deg; border-radius: 50%; border-bottom: 1.5rem solid color-mix(in oklab, var(--second) 24%, transparent); }
+[data-fx="corners"]::before { width: 28rem; height: 28rem; top: -14rem; right: -14rem; border-radius: 50%; background: color-mix(in oklab, var(--primary) 16%, transparent); box-shadow: 0 0 0 4rem color-mix(in oklab, var(--primary) 8%, transparent); }
+[data-fx="corners"]::after { width: 20rem; height: 20rem; bottom: -10rem; left: -10rem; border-radius: 50%; background: color-mix(in oklab, var(--second) 24%, transparent); box-shadow: 0 0 0 3rem color-mix(in oklab, var(--second) 12%, transparent); }
+[data-fx="zigzag"]::before { inset: 0; background: color-mix(in oklab, var(--primary) 30%, transparent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'%3E%3Cpath d='M0 15L10 5L20 15L30 5L40 15' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") 0 0 / 40px 20px, linear-gradient(200deg, #000, transparent 60%); mask-composite: intersect; }
+[data-fx="halo"]::before { width: 44rem; height: 44rem; left: calc(50% - 22rem); top: calc(50% - 22rem); border-radius: 50%; background: radial-gradient(closest-side, transparent 62%, color-mix(in oklab, var(--primary) 34%, transparent) 78%, color-mix(in oklab, var(--second) 20%, transparent) 86%, transparent); }
 [data-ticker] { display: flex; width: max-content; }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion="none"]) {
@@ -32,10 +48,15 @@
     & [data-fx="waves"]::after { animation: fx-flow 36s linear infinite reverse; }
     & [data-fx="shapes"] i { animation: fx-float 9s ease-in-out infinite alternate; }
     & [data-fx="shapes"] i:nth-child(even) { animation-duration: 12s; animation-direction: alternate-reverse; }
+    & [data-fx="bubbles"]::before { animation: fx-float 14s ease-in-out infinite alternate; }
+    & [data-fx="bubbles"]::after { animation: fx-float 9s ease-in-out infinite alternate-reverse; }
+    & [data-fx="stars"]::after { animation: fx-twinkle 4s ease-in-out infinite alternate; }
+    & [data-fx="halo"]::before { animation: fx-breathe 12s ease-in-out infinite alternate; }
     & [data-ticker] { animation: fx-tick 32s linear infinite; }
     & [data-ticker]:hover { animation-play-state: paused; }
   }
 }
+@keyframes fx-twinkle { from { opacity: 0.15; } }
 @keyframes fx-breathe { to { transform: scale(1.15) translate(3%, 3%); } }
 @keyframes fx-turn { to { transform: rotate(14deg) scale(1.1); } }
 @keyframes fx-flow { to { transform: translateX(-50%); } }

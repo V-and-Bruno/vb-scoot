@@ -1,0 +1,10 @@
+---
+import Head from "../Head.scoot";
+import Words from "../Words.scoot";
+const { title, intro, updated, items, site } = props;
+// A part with a table or switches needs the whole width.
+const wide = (x) => /^cookies?$/i.test(x.title.trim()) || x.text.length > 420;
+---
+<div class="wrap"><Head title={title} intro={intro} updated={updated} />
+  <div class="mt-12 grid grid-flow-dense gap-4 md:mt-16 md:grid-cols-2">{items.map((x, i) => <section key={i} id={`part-${i + 1}`} class={`min-w-0 rounded-xl border bg-card p-6 text-card-foreground md:p-8 ${wide(x) ? "md:col-span-2" : ""}`}><h2 class="mb-3 text-h3">{x.title}</h2><Words item={x} site={site} /></section>)}</div>
+</div>

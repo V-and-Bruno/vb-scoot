@@ -8,6 +8,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import type { LegalName } from "../catalog/index.ts";
+import { legalDesk, sameName } from "./legal-desk.ts";
+import { markRead } from "./legal.ts";
 import { buildSite, generate, stampOf, stayWarm, type Result } from "./build.ts";
 import { ScootError, tell } from "./errors.ts";
 import { hash, type Project } from "./project.ts";
@@ -114,7 +117,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void,
       seen = stampOf(p);
       if (p.config.mode !== "blank") generate(p);
       seen = stampOf(p);
-      const result = await buildSite(p);
+      const result = await buildSite(p, true);
       // The new one first: whoever is working in the panel notices nothing.
       const next = result.web ? await openApp(p) : null;
       app?.close();
@@ -147,6 +150,17 @@ export async function dev(p: Project, port: number, say: (text: string) => void,
     if (url.pathname === "/__vbs/live") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(`data: ${builds}\n\n`); live.add(res); res.on("close", () => live.delete(res)); return; }
     if (url.pathname === "/__vbs/toolbar.js") return send(res, 200, TYPES[".js"]!, toolbar());
     if (url.pathname.startsWith("/__vbs/publish")) return send(res, ...await publishing.answer(req, url, read));
+    if (url.pathname === "/__vbs/legal.js") return send(res, 200, TYPES[".js"]!, legalDesk(p));
+    if (url.pathname === "/__vbs/legal" && req.method === "POST") {
+      if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
+      try {
+        const sent = JSON.parse((await read(req)).toString()) as Record<string, unknown>;
+        sameName(p, String(sent["signed"]));
+        markRead(p, String(sent["name"]) as LegalName, "preview", String(sent["stamp"]));
+        new History(p.root).save(`${String(sent["name"])} was read`);
+        return send(res, 200, TYPES[".json"]!, '{"ok":true}');
+      } catch (e) { return send(res, 400, TYPES[".json"]!, refused(e)); }
+    }
     if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), touches: touches(p), sections: rooms(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p), undo: tried.length > 0, online: online(p) }));
     if (url.pathname === "/__vbs/set" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
@@ -173,7 +187,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void,
       const temp = join(tmpdir(), `vbs-${randomUUID()}${/\.[a-z]{3,4}$/i.exec(file)?.[0] ?? ".jpg"}`);
       try {
         writeFileSync(temp, await read(req, 30e6));
-        putPicture(p, at, await addImage(p, temp, alt, alt));
+        putPicture(p, at, await addImage(p, temp, alt));
         return send(res, 200, TYPES[".json"]!, '{"ok":true}');
       } catch (e) { return send(res, 400, TYPES[".json"]!, JSON.stringify({ error: e instanceof ScootError ? `${e.problem.what} ${e.problem.fix}` : "This picture did not work. It can be at most 30 MB." })); } finally { rmSync(temp, { force: true }); }
     }

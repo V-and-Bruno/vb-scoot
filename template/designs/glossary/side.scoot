@@ -1,0 +1,7 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <dl class="grid gap-8">{items.map((item, i) => <div key={i} data-reveal class="grid grid-cols-[4rem_1fr] gap-6"><span class="text-h1 leading-none text-primary/40" aria-hidden="true">{[...item.word][0]}</span><div class="min-w-0"><dt class="text-h3 break-words">{item.word}</dt><dd class="mt-1 text-muted-foreground">{item.text}</dd></div></div>)}</dl>
+</Side>

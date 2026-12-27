@@ -38,6 +38,7 @@ export function readAnswer(text: string): unknown {
 
 /** What small models write when they know nothing. Where a field may be left out, that is what they mean. */
 const NOTHING = /^\W*(?:not (?:specified|provided|given|available|known|set)|none|n\/?a|unknown|tbd|to be (?:announced|confirmed|decided)|(?:address |phone |email |hours? |details? )?(?:to|will) follow)\W*$/i;
+const LEFT_OUT = /^\W*(?:left (?:out|blank|empty)|leave (?:it )?(?:out|blank|empty)|(?:may be )?left out|omitted|skipped)\W*$/i;
 const FAKE = /lorem ipsum|\byour \w+(?: \w+)? here\b|\byour (?:company|business) name\b|\binsert (?:your|a|the) |\bplaceholder\b|\bexample\.com\b|\bTODO\b|\bjohn doe\b|\bacme\b|\[[A-Z][\w ]+\]|\bwill appear here\b|\bwill be (?:added|posted|updated|listed) here\b|\bcheck back(?: soon)? for (?:more|updates?|news|details?)\b|\bstay tuned\b|\bcoming soon\b/gi;
 
 export interface Known { images: readonly string[]; tables: Readonly<Record<string, readonly string[]>>; paths: readonly string[] | null; /** what the user said: words that stand there are real, even when they look like filler */ said?: string; /** every place a link can lead to, when that is known */ links?: readonly string[] }
@@ -54,7 +55,7 @@ export function checkShape(value: unknown, shape: Shape, where: string, known: K
   for (const [name, field] of Object.entries(shape)) {
     const at = `${where}.${name}`;
     const v = value[name];
-    if (v === undefined || v === null || v === "" || (field.optional && typeof v === "string" && NOTHING.test(v)) || (Array.isArray(v) && v.length === 0 && field.optional)) {
+    if (v === undefined || v === null || v === "" || (field.optional && typeof v === "string" && (NOTHING.test(v) || LEFT_OUT.test(v))) || (Array.isArray(v) && v.length === 0 && field.optional)) {
       if (field.optional) continue;
       throw new ScootError("content.missing", `"${name}" is missing.`, `Add "${name}": ${says(field)}.`, { where: at });
     }
@@ -112,6 +113,21 @@ function checkField(v: unknown, f: Field, at: string, known: Known): unknown {
   if ((text.match(FAKE) ?? []).some((x) => !(known.said ?? "").toLowerCase().includes(x.toLowerCase())) || NOTHING.test(text)) throw new ScootError("content.fake", `${JSON.stringify(text.slice(0, 60))} is filler text.`, "Write the real text, or ask the user for it.", { where: at });
   if (/<[a-z/!]/i.test(text)) throw new ScootError("content.html", "HTML does not belong in the text.", "Write plain words. The framework does the layout.", { where: at });
   return text;
+}
+
+/** A model that may write 140 characters is stopped at the 140th, also in the middle of a word. Such a text ends with its last whole sentence, or is written again. */
+export function wholeTexts(shape: Record<string, Field>, content: Json, at: string): Json {
+  const whole = (v: unknown, f: Field, where: string): unknown => {
+    if (f.type === "list" && Array.isArray(v)) return v.map((x, i) => (isObject(x) ? wholeTexts(f.of, x, `${where}.${i + 1}`) : x));
+    if ((f.type !== "text" && f.type !== "long") || typeof v !== "string" || f.max < 80 || v.length < f.max - 1 || /[.!?…)"”]$/.test(v)) return v;
+    const end = Math.max(...[...v.matchAll(/[.!?](?=\s)/g)].map((m) => m.index + 1), 0);
+    // One long sentence with commas can end at a comma.
+    const comma = v.lastIndexOf(", ");
+    if (end < f.max / 3 && comma >= f.max / 2) return `${v.slice(0, comma)}.`;
+    if (end < f.max / 3) throw new ScootError("content.cut", `This text stops in the middle: ${JSON.stringify(v.slice(-40))}.`, `Write one or two short sentences, at most ${Math.round(f.max * 0.8)} characters.`, { where });
+    return v.slice(0, end);
+  };
+  return Object.fromEntries(Object.entries(content).map(([k, v]) => [k, shape[k] === undefined ? v : whole(v, shape[k], `${at}.${k}`)]));
 }
 
 /** @returns a field in words */

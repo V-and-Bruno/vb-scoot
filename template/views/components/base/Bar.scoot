@@ -1,0 +1,5 @@
+---
+// How far something has come, from 0 to 100.
+const { share = 0, tone = "main" } = props;
+---
+<div class="h-4 overflow-hidden rounded-full bg-primary/15" aria-hidden="true"><div class={`h-full rounded-full ${tone === "second" ? "bg-second" : "bg-primary"}`} style={{ width: `${Math.max(2, Math.min(100, share))}%` }}></div></div>

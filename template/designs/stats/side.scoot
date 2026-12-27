@@ -1,0 +1,7 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+const { id, title, items, top, turn } = props;
+---
+<Side id={id} title={title} top={top} turn={turn}>
+  <dl class="border-b">{items.map((item, i) => <div key={i} data-reveal class="flex flex-wrap items-baseline justify-between gap-x-6 border-t py-6"><dt class="text-lead text-muted-foreground">{item.label}</dt><dd class="text-h1 text-link" data-number-up>{item.value}</dd></div>)}</dl>
+</Side>

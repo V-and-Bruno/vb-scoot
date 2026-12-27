@@ -7,11 +7,13 @@ import { drizzle } from "drizzle-orm/d1";
 import { desc, eq, inArray } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { csrf } from "hono/csrf";
-import { EFFECT_KINDS, SECTIONS, SECTION_NAMES, anchorsOf, kindOf, mayGoTo, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
+import { EFFECT_KINDS, fieldsOf, sizeOfChoices, SECTIONS, SECTION_NAMES, anchorsOf, kindOf, mayGoTo, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
 import { checkShape, isObject, type Json, type Known } from "../src/schema.ts";
 import { ScootError } from "../src/errors.ts";
-import { LAYERS, columnName, columnsOf, fieldName, label, nameColumn, nameOf, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
+import { directionOf } from "../src/access.ts";
+import { LAYERS, columnName, columnsOf, fieldName, label, nameOf, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
 import { addPerson, address, checkPassword, otherAdmins, setPassword, signIn, signOut, tooMany, whoIs, type Db, type Person } from "./auth.ts";
+import { askerOf, mayRead as mayReadAs, offered, titleOf } from "../src/guide/tables.ts";
 import { Refused, viewOf, type Table } from "./data.ts";
 import { live, type Live } from "./live.ts";
 import { tableRoutes, totals } from "./change.ts";
@@ -23,10 +25,16 @@ export interface Image { src: string; srcset: string; width: number; height: num
 export interface Seo { title: string; description: string; url: string | null; image: string | null; noindex: boolean; schema: unknown }
 export interface Site {
   config: Config; brand: Brand;
+  /** the button that opens a chat, when that is how to reach the business */
+  chat?: { label: string; to: string } | null;
+  /** how a price in a list is written: "AED" or "$" */
+  currency?: string | null;
   pages: Record<string, { spec: PageSpec; contents: Record<string, Json>; view: ComponentType<any>; seo: Seo }>;
   sections: Record<string, ComponentType<any>>;
   /** "features/stack": designs other than the first of a section */
   designs?: Record<string, ComponentType<any>>;
+  /** the pages about privacy and terms, and the question about cookies: see src/legal.ts */
+  legal?: Json;
   images: Record<string, Image>; logo: Image | null;
   /** names the user gave to clicks: "home/hero/Join now" -> "join_now" */
   events: Record<string, string>;
@@ -42,8 +50,14 @@ export interface Rules { maintenance: boolean; message: string; redirects: { fro
 const NO_RULES: Rules = { maintenance: false, message: "We are making some changes. Please come back soon.", redirects: [], blocked: [] };
 interface Placed { id: string; section: string; design?: string; content: Json }
 
+/** The privacy page and the terms are changed in their files and read by the owner again, not in the panel. */
+const isLegal = (spec: PageSpec): boolean => spec.sections.some((s) => s.section === "privacy" || s.section === "terms");
+
 const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
 export const eventKey = (page: string, section: string, name: string): string => `${page}/${section}/${name}`;
+
+/** One address, or several with a slash between them, each with its map. */
+const spots = (address: unknown): { label: string; to: string }[] => (typeof address === "string" ? address.split(" / ") : []).map((label) => ({ label, to: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}` }));
 
 export function createSite(site: Site) {
   const { config } = site;
@@ -57,16 +71,30 @@ export function createSite(site: Site) {
     return t === undefined || !Array.isArray(columns) ? item : { ...item, content: { ...item.content, columns: fitColumns(t, columns.map(String), item.section === "form", visitor) } };
   });
 
-  const phoneLink = site.brand.phone === null ? null : { label: site.brand.phone, to: `tel:${site.brand.phone.replace(/[^+\d]/g, "")}` };
+  const phoneLink = site.brand.phone === null ? null : { label: site.brand.phone, to: site.chat?.to ?? `tel:${site.brand.phone.replace(/[^+\d]/g, "")}` };
   const ways = (): Json[] => [
-    ...(phoneLink === null ? [] : [{ icon: "phone", ...phoneLink }]),
+    ...(phoneLink === null ? [] : [{ icon: site.chat ? "chat" : "phone", ...phoneLink }]),
     ...(site.brand.email === null ? [] : [{ icon: "mail", label: site.brand.email, to: `mailto:${site.brand.email}` }]),
-    ...(site.brand.address === null ? [] : [{ icon: "map", label: site.brand.address, to: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.brand.address)}` }]),
+    ...spots(site.brand.address).map(({ label, to }) => ({ icon: "map", label, to })),
   ];
-  /** The one button of the header and the footer: the best place to get in touch. */
+  /** What a contact section shows: [name, words, link, icon]. Where the chat is the way to order, the number opens it. */
+  const reach = (c: Json): [string, unknown, string | null, string][] => [
+    ...(c["email"] === undefined ? [] : [["Email", c["email"], `mailto:${String(c["email"])}`, "mail"] as [string, unknown, string, string]]),
+    ...(c["phone"] === undefined ? [] : [[site.chat ? "WhatsApp" : "Phone", c["phone"], site.chat?.to ?? `tel:${String(c["phone"]).replace(/[^+\d]/g, "")}`, site.chat ? "chat" : "phone"] as [string, unknown, string, string]]),
+    ...spots(c["address"]).map(({ label, to }): [string, unknown, string, string] => ["Address", label, to, "map"]),
+    ...(c["hours"] === undefined ? [] : [["Hours", c["hours"], null, "clock"] as [string, unknown, null, string]]),
+  ];
+  /** A number that is money, written the way the user writes it. */
+  const MONEY = /price|cost|fee|rate|deposit|total|amount/;
+  const money = (n: number): string => { const text = n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }); return !site.currency ? text : /^[A-Z]/.test(site.currency) ? `${site.currency} ${text}` : `${site.currency}${text}`; };
+  /** The one button of the header and the footer: what the home page asks people to do when that is a form, else the best place to get in touch. */
   const contact = ((): Json | null => {
     const pages = Object.values(site.pages).filter((p) => p.spec.access === "guest");
+    const first = Object.values(site.pages["home"]?.contents ?? {}).map((c) => c["action"] as Json | undefined).find((a) => typeof a?.["to"] === "string" && typeof a["label"] === "string" && String(a["label"]).length <= 22 && pages.some((p) => p.spec.name !== "home" && p.spec.path === String(a["to"]).split("#")[0] && p.spec.sections.some((s) => s.section === "form")));
+    if (first !== undefined) return { label: first["label"], to: first["to"], event: "click_contact" };
     for (const kinds of [["message", "form"], ["contact"]]) {
+      // A chat is one step; a section with the number in it is two.
+      if (kinds[0] === "contact" && site.chat) return { ...site.chat, event: "click_contact" };
       const found = pages.flatMap((p) => p.spec.sections.filter((s) => kinds.includes(s.section)).map((s) => ({ page: p.spec, id: s.id }))).sort((a, b) => Number(b.page.name === "contact") - Number(a.page.name === "contact"))[0];
       if (found !== undefined) return { label: found.page.path === "/" || found.page.name === "contact" ? "Contact us" : found.page.menu ?? "Contact us", to: found.page.path === "/" ? `/#${found.id}` : found.page.path, event: "click_contact" };
     }
@@ -87,7 +115,7 @@ export function createSite(site: Site) {
     const ready = (kind: string): Json => {
       const f = formOf(kind);
       const send = sendingOf(config, site.brand, label(kind));
-      return { form: { kind, title: label(kind), button: f.button, fields: f.fields.map((x) => ({ ...x, options: x.options?.map((o) => ({ value: o, label: o })) })) }, send: { ...send, action: send.to === "database" ? `/api/form/${page}/${item.id}` : send.action } };
+      return { privacy: site.legal?.["privacy"] ?? null, form: { kind, title: label(kind), button: f.button, fields: f.fields.map((x) => ({ ...x, size: sizeOfChoices((x.options ?? []).map((o) => ({ label: o }))), options: x.options?.map((o) => ({ value: o, label: o })) })) }, send: { ...send, action: send.to === "database" ? `/api/form/${page}/${item.id}` : send.action } };
     };
     if (item.section === "hero") {
       const free = HERO_NAMES.filter((n) => !("photo" in HEROES[n]) && !("extra" in HEROES[n]));
@@ -95,6 +123,8 @@ export function createSite(site: Site) {
       return { ...out, design, ...(design.extra === "form" ? ready("callback") : {}) };
     }
     if (item.section === "message") return { ...out, ...ready(String(item.content["form"])), ways: ways() };
+    if (item.section === "contact") return { ...out, ways: reach(item.content) };
+    if (item.section === "menu") return { ...out, order: site.chat ? { ...site.chat, event: "click_order" } : null };
     const name = item.content["table"];
     if (typeof name !== "string") return out;
     const { tables, cruds, specs } = at(db);
@@ -103,23 +133,34 @@ export function createSite(site: Site) {
     const columns = out["columns"] as string[];
     if (item.section === "records") {
       if (!mayRead(spec, person)) return { ...out, rows: [], empty: "Sign in to see this." };
-      const { rows, names } = await cruds[name]!.list(db, { size: 100 });
+      const { rows, names } = await cruds[name]!.list(db, { size: 100, may: (t) => mayRead(t, person) });
       const show = (column: string, value: unknown): string => {
         if (value === null || value === undefined) return "–";
         const kind = spec.fields.find((f) => f.name === column)?.type;
-        return names[column]?.[value as number] ?? (kind === "boolean" ? (value ? "Yes" : "No") : kind === "date" ? new Date(`${String(value)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : String(value));
+        return names[column]?.[value as number] ?? (kind === "choice" ? label(String(value)) : (kind === "decimal" || kind === "integer") && MONEY.test(column) ? money(Number(value)) : kind === "boolean" ? (value ? "Yes" : "No") : kind === "date" ? new Date(`${String(value)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : String(value));
       };
-      return { ...out, labels: Object.fromEntries(columns.map((c) => [c, columnName(spec, c, specs)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
+      // A column without a single word says nothing to visitors. The team sees it, to fill it in.
+      const guest = site.pages[page]?.spec.access === "guest", told = columns.filter((c, i) => i === 0 || !guest || rows.length === 0 || rows.some((r) => r[c] !== null && r[c] !== undefined && r[c] !== ""));
+      // People at work read a table faster; visitors like cards.
+      return { ...out, columns: told, style: item.content["style"] ?? (guest ? "cards" : "table"), prices: columns.filter((c) => MONEY.test(c) && spec.fields.some((f) => f.name === c && (f.type === "decimal" || f.type === "integer"))), labels: Object.fromEntries(columns.map((c) => [c, columnName(spec, c, specs)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
     }
-    const inputs = await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || tables[b.table]!.spec.public === "read")).map(async (column) => {
+    /** "Monday 19:30, AED 50": what helps to choose, only from a list everyone may read. */
+    const about = (t: TableSpec, row: Record<string, unknown>): string | undefined => {
+      if (t.public !== "read") return undefined;
+      const of = (name: RegExp, types: string[]): unknown => { const f = t.fields.find((x) => name.test(x.name) && types.includes(x.type)); return f === undefined || row[f.name] === null || row[f.name] === "" ? undefined : row[f.name]; };
+      const day = of(/^(?:week)?day$|^date$|_day$/, ["choice", "string"]), time = of(/time|^starts?$/, ["string", "choice"]), price = of(MONEY, ["decimal", "integer"]);
+      const unit = /_per_([a-z_]+)$/.exec(t.fields.find((x) => MONEY.test(x.name) && (x.type === "decimal" || x.type === "integer"))?.name ?? "")?.[1], per = unit === undefined ? "" : ` per ${unit.replaceAll("_", " ")}`;
+      return [[day === undefined ? "" : label(String(day)), time ?? ""].filter((x) => x !== "").join(" "), price === undefined ? "" : `${money(Number(price))}${per}`].filter((x) => x !== "").join(", ") || undefined;
+    };
+    const inputs = (await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || offered(spec, tables[b.table]!.spec))).map(async (column) => {
       const f = spec.fields.find((x) => x.name === column);
-      if (f !== undefined) return { name: f.name, label: fieldName(f), type: f.type, required: f.required, options: f.values?.map((v) => ({ value: v, label: label(v) })) };
+      if (f !== undefined) return { name: f.name, label: fieldName(f), type: f.type, required: f.required || (person === null && askerOf(spec).includes(f.name)), options: f.values?.map((v) => ({ value: v, label: label(v) })) };
       const { table: parent, optional } = spec.belongsTo.find((b) => b.field === column)!;
-      // Names of other records are only offered to people who may read them.
-      const options = mayRead(tables[parent]!.spec, person) ? (await cruds[parent]!.list(db, { size: 100 })).rows : [];
-      return { name: column, label: columnName(spec, column, specs), type: "choice", required: person !== null && optional !== true, options: options.map((row) => ({ value: String(row.id), label: String(row[nameColumn(tables[parent]!.spec)]) })) };
-    }));
-    return { ...out, inputs };
+      // Names of other records are only offered to people who may read them, or when the form is for choosing one.
+      const options = mayRead(tables[parent]!.spec, person) || offered(spec, tables[parent]!.spec) ? await cruds[parent]!.list(db, { size: 100, may: (t) => mayRead(t, person) }) : { rows: [], names: {} };
+      return { name: column, label: columnName(spec, column, specs), type: "choice", required: (person !== null || tables[parent]!.spec.public !== "read") && optional !== true, options: [...options.rows].sort((a, b) => Number(a.id) - Number(b.id)).map((row) => ({ value: String(row.id), label: titleOf(tables[parent]!.spec, row, options.names), detail: about(tables[parent]!.spec, row) })) };
+    }))).map((x) => ({ ...x, size: sizeOfChoices([...(x.options ?? []), ...(x.required ? [] : [{ label: "Not sure" }])]) })).filter((x) => person !== null || x.type !== "choice" || (x.options ?? []).length > 0);
+    return { ...out, inputs, privacy: person === null ? site.legal?.["privacy"] ?? null : null, ways: site.pages[page]?.spec.access === "guest" ? ways() : [] };
   }
 
   async function show(name: string, placed: Placed[] | null, db: Db | null, person: Person | null, preview = false): Promise<string> {
@@ -132,12 +173,12 @@ export function createSite(site: Site) {
     // A site with one page has a menu too: the parts of that page.
     const parts = open.length !== 1 ? [] : anchorsOf(open[0]!.spec.path, open[0] === page ? items : open[0]!.spec.sections.map((s) => ({ ...s, content: open[0]!.contents[s.id] ?? {} })));
     const menu = parts.length > 0 ? parts : open.map((p) => ({ label: p.spec.menu!, to: p.spec.path }));
-    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]])), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
+    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { lang: config.lang ?? "en", dir: directionOf(config.lang ?? "en"), name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, legal: site.legal?.["links"] ?? [], cookies: site.legal?.["cookies"] ?? [], consent: preview || page.spec.access !== "guest" ? null : site.legal?.["consent"] ?? null, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]]).concat(Object.entries(fieldsOf(config)).map(([k, v]) => [`data-${k}`, v]))), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
     return `<!doctype html>${renderToStaticMarkup(createElement(page.view, props))}`;
   }
 
   const allowed = (layer: Layer, person: Person | null): boolean => LAYERS.indexOf(person?.role ?? "guest") >= LAYERS.indexOf(layer);
-  const mayRead = (t: TableSpec, p: Person | null): boolean => t.public === "read" || p?.role === "admin" || (p?.role === "employee" && t.employees !== "nothing");
+  const mayRead = (t: TableSpec, p: Person | null): boolean => mayReadAs(t, p?.role);
   const mayEdit = (t: TableSpec, p: Person | null): boolean => p?.role === "admin" || (p?.role === "employee" && t.employees === "edit");
 
   const outside = mayGoTo(sendingOf(config, site.brand));
@@ -152,7 +193,7 @@ export function createSite(site: Site) {
     };
 
     /** A page with one thing to say and one way on. */
-    const sign = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500, title: string, back: string, text = "") => c.html(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>${escape(title)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">${escape(title)}</h1>${text === "" ? "" : `<p class="text-lead">${escape(text)}</p>`}<a class="underline" href="/">${escape(back)}</a></main></html>`, status);
+    const sign = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500, title: string, back: string, text = "") => c.html(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escape(title)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">${escape(title)}</h1>${text === "" ? "" : `<p class="text-lead">${escape(text)}</p>`}<a class="underline" href="/">${escape(back)}</a></main></html>`, status);
     app.onError((error, c) => {
       // A person who opens a page gets a page; a program gets JSON.
       if (c.req.method === "GET" && c.req.header("accept")?.includes("text/html") && !/^\/(admin\/)?api\//.test(new URL(c.req.url).pathname) && !("getResponse" in error)) {
@@ -182,7 +223,7 @@ export function createSite(site: Site) {
       if (own !== undefined) return own;
       const person = await whoIs(c, db, config);
       c.set("person", person);
-      if (rules.maintenance && !inside && person?.role !== "admin") return c.html(`<!doctype html><meta name="viewport" content="width=device-width"><title>${escape(site.brand.name)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh items-center justify-center p-8 text-center text-lead">${escape(rules.message)}</main>`, 503, { "retry-after": "3600" });
+      if (rules.maintenance && !inside && person?.role !== "admin") return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escape(site.brand.name)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh items-center justify-center p-8 text-center text-lead">${escape(rules.message)}</main>`, 503, { "retry-after": "3600" });
       await next();
       const gtm = !inside && config.gtm !== null;
       // A tag manager adds scripts of its own, so pages with one are more open. The admin panel never is.
@@ -211,7 +252,9 @@ export function createSite(site: Site) {
     api.get("/me", (c) => c.json({ person: c.get("person"), site: site.brand.name, stage: config.stage, messages: sendingOf(config, site.brand).to === "database" && Object.values(site.pages).some((p) => p.spec.sections.some((s) => s.section === "message" || s.section === "hero")), layers: config.layers, logo: site.logo }));
     api.post("/login", async (c) => {
       const body = await bodyOf(c);
-      const problem = await signIn(c, c.get("db"), config, String(body["email"] ?? ""), String(body["password"] ?? ""));
+      const email = String(body["email"] ?? ""), pass = String(body["password"] ?? "");
+      if (email.length > 254 || pass.length > 200) return c.json({ error: "The email or the password is not right." }, 401);
+      const problem = await signIn(c, c.get("db"), config, email, pass);
       return problem === null ? c.json({ ok: true }) : c.json({ error: problem }, 401);
     });
     api.post("/logout", async (c) => { await signOut(c, c.get("db"), config); return c.json({ ok: true }); });
@@ -221,7 +264,8 @@ export function createSite(site: Site) {
       const body = await bodyOf(c);
       const db = c.get("db");
       if (await tooMany(db, `password:${person.id}`, 8, 15)) throw new Refused(429, "Too many tries. Wait 15 minutes.");
-      if (!(await checkPassword(db, person.id, String(body["old"] ?? "")))) throw new Refused(400, "The current password is not right.", { old: "Not right." });
+      const old = String(body["old"] ?? "");
+      if (old.length > 200 || !(await checkPassword(db, person.id, old))) throw new Refused(400, "The current password is not right.", { old: "Not right." });
       const password = goodPassword(body["password"]);
       if (password === body["old"]) throw new Refused(400, "Choose a different password.");
       await setPassword(c, db, config, person.id, password, false);
@@ -233,7 +277,7 @@ export function createSite(site: Site) {
       const db = c.get("db");
       const seen = at(db).specs.filter((t) => mayRead(t, person));
       const counts = await totals(c.env["DB"], seen.map((t) => t.name));
-      return c.json({ tables: seen.map((t) => ({ ...t, total: counts[t.name] ?? 0, edit: mayEdit(t, person) })), pages: Object.values(site.pages).map(({ spec }) => ({ name: spec.name, title: spec.title, path: spec.path, access: spec.access })) });
+      return c.json({ tables: seen.map((t) => ({ ...t, total: counts[t.name] ?? 0, edit: mayEdit(t, person) })), pages: Object.values(site.pages).filter((x) => !isLegal(x.spec)).map(({ spec }) => ({ name: spec.name, title: spec.title, path: spec.path, access: spec.access })) });
     });
     api.get("/docs", (c) => { need(c, "employee"); return c.json({ text: site.docs }); });
 
@@ -276,8 +320,8 @@ export function createSite(site: Site) {
     });
 
     // ---- pages: the content editor ----
-    const placedOf = (db: Db, value: unknown): Placed[] => {
-      if (!Array.isArray(value) || value.length === 0 || value.length > 20) throw new Refused(400, "A page needs 1 to 20 sections.");
+    const placedOf = (db: Db, value: unknown, max = 20): Placed[] => {
+      if (!Array.isArray(value) || value.length === 0 || value.length > max) throw new Refused(400, `A page needs 1 to ${max} sections.`);
       const ids = new Set<string>();
       return value.map((item) => {
         if (!isObject(item)) throw new Refused(400, "A section is missing.");
@@ -290,7 +334,7 @@ export function createSite(site: Site) {
       });
     };
     const current = async (db: Db, name: string): Promise<Placed[] | null> => (await settingsOf(db, [`page:${name}`])).get(`page:${name}`) ?? null;
-    const pageName = (c: Context): string => { const name = c.req.param("name") ?? ""; if (!Object.hasOwn(site.pages, name)) throw new Refused(404, "This page does not exist."); return name; };
+    const pageName = (c: Context): string => { const name = c.req.param("name") ?? ""; if (!Object.hasOwn(site.pages, name) || isLegal(site.pages[name]!.spec)) throw new Refused(404, "This page does not exist."); return name; };
     api.get("/pages/:name", async (c) => {
       need(c, "admin");
       const name = pageName(c);
@@ -306,7 +350,7 @@ export function createSite(site: Site) {
       const list = (await bodyOf(c))["snippets"];
       if (!Array.isArray(list) || list.length > 50) throw new Refused(400, "At most 50 snippets.");
       const names = list.map((s) => String(s?.name ?? "").trim().slice(0, 60));
-      const checked = placedOf(c.get("db"), list.map((s, i) => ({ ...s, id: `s-${i}` })).concat(list.length === 0 ? [{ id: "x", section: "text", content: { title: "x", body: "x" } }] : []));
+      const checked = placedOf(c.get("db"), list.map((s, i) => ({ ...s, id: `s-${i}` })).concat(list.length === 0 ? [{ id: "x", section: "text", content: { title: "x", body: "x" } }] : []), 50);
       await keep(c.get("db"), "snippets", list.map((_, i) => ({ name: names[i] || "Snippet", section: checked[i]!.section, content: checked[i]!.content })));
       return c.json({ ok: true });
     });
@@ -332,8 +376,9 @@ export function createSite(site: Site) {
     });
     // ---- what visitors sent with the ready-made forms ----
     api.get("/messages", async (c) => { need(c, "employee"); return c.json((await c.get("db").select().from(own.messages).orderBy(desc(own.messages.at)).limit(200)).map((m) => ({ ...m, content: JSON.parse(m.content) }))); });
-    api.put("/messages/:id", async (c) => { need(c, "employee"); await c.get("db").update(own.messages).set({ done: (await bodyOf(c))["done"] === true }).where(eq(own.messages.id, Number(c.req.param("id")))); return c.json({ ok: true }); });
-    api.delete("/messages/:id", async (c) => { need(c, "admin"); await c.get("db").delete(own.messages).where(eq(own.messages.id, Number(c.req.param("id")))); return c.json({ ok: true }); });
+    const idParam = (c: Context): number => { const raw = c.req.param("id") ?? ""; const n = /^\d+$/.test(raw) ? Number(raw) : NaN; if (!Number.isSafeInteger(n) || n <= 0) throw new Refused(400, "That number is not valid."); return n; };
+    api.put("/messages/:id", async (c) => { need(c, "employee"); await c.get("db").update(own.messages).set({ done: (await bodyOf(c))["done"] === true }).where(eq(own.messages.id, idParam(c))); return c.json({ ok: true }); });
+    api.delete("/messages/:id", async (c) => { need(c, "admin"); await c.get("db").delete(own.messages).where(eq(own.messages.id, idParam(c))); return c.json({ ok: true }); });
     // ---- the tables themselves ----
     const addresses = new Set((site.router?.routes ?? []).filter((r) => !site.tables.some((t) => r.path === `/api/${t.name}` || r.path === `/api/${t.name}/:id`)).map((r) => /^\/api\/([^/]+)/.exec(r.path)?.[1]?.replaceAll("-", "_")));
     tableRoutes(api, { need, bodyOf, look: now.look, mayRead, team: config.layers === 3, busy: (name) => addresses.has(name), shown: async (db, table) => {
@@ -368,7 +413,7 @@ export function createSite(site: Site) {
     });
 
     // ---- everything in routes.ts ----
-    async function answer(c: Context, layer: Layer, isPage: boolean, run: (ctx: Ctx) => unknown): Promise<Response> {
+    async function answer(c: Context, layer: Layer, isPage: boolean, run: (ctx: Ctx) => unknown, created = false): Promise<Response> {
       const person = c.get("person") as Person | null;
       const db = c.get("db") as Db;
       if (!allowed(layer, person)) {
@@ -390,7 +435,7 @@ export function createSite(site: Site) {
       if (said instanceof Response) return said;
       if (adding && !c.req.header("content-type")?.includes("json")) return c.redirect(`${new URL(c.req.header("referer") ?? "/", c.req.url).pathname}?sent=1`, 303);
       // Visitors who add something learn that it worked, not what is stored.
-      return adding ? c.json({ ok: true }, 201) : c.json((said ?? { ok: true }) as any);
+      return adding ? c.json({ ok: true }, 201) : c.json((said ?? { ok: true }) as any, created ? 201 : 200);
     }
     /** Who may do what with the records of a table. The same rules as in the routes that are written for the project. */
     const layerOf = (t: TableSpec, method: string): Layer => (method === "GET" ? (t.public === "read" ? "guest" : t.employees === "nothing" ? "admin" : "employee") : method === "POST" && t.public === "add" ? "guest" : t.employees === "edit" ? "employee" : "admin");
@@ -401,7 +446,7 @@ export function createSite(site: Site) {
       app.on(route.method, route.path, async (c) => {
         const t = follows ? at(c.get("db")).tables[built.name]?.spec : undefined;
         if (built !== undefined && at(c.get("db")).tables[built.name] === undefined) throw new Refused(404, "This list was put away.");
-        return answer(c, t === undefined ? route.layer : layerOf(t, route.method), route.method === "GET" && !route.path.startsWith("/api/"), route.run);
+        return answer(c, t === undefined ? route.layer : layerOf(t, route.method), route.method === "GET" && !route.path.startsWith("/api/"), route.run, route.method === "POST" && site.tables.some((x) => route.path === `/api/${x.name}`));
       });
     }
     // Tables that were made in the panel after the site was built.

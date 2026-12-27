@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="border-b">{items.map((item, i) => <li key={i} data-reveal class="grid gap-2 border-t py-6 md:grid-cols-[1fr_3fr] md:gap-16"><h3 class="text-h2 break-words">{item.when}</h3><p class="min-w-0 text-h3 text-link break-words">{item.names.join(", ")}</p></li>)}</ul>
+</Band>

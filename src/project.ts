@@ -14,7 +14,7 @@ export const HOME = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const VERSION = (JSON.parse(readFileSync(join(HOME, "package.json"), "utf8")) as { version: string }).version;
 export const hash = (data: string | Uint8Array, length = 10): string => createHash("sha256").update(data).digest("hex").slice(0, length);
 
-export const CONFIG: Config = { mode: "static", stage: "development", url: null, look: "clean", palette: "ocean", header: "button", footer: "columns", background: "glow", titles: "none", cards: "lift", buttons: "arrow", photos: "none", extras: "none", motion: "light", accent: null, forms: null, gtm: null, layers: 2, auth: "better-auth", hash: "scrypt" };
+export const CONFIG: Config = { mode: "static", stage: "development", url: null, lang: "en", consent: "none", uses: ["stats"], banner: null, privacy: null, terms: null, look: "clean", palette: "ocean", header: "button", footer: "columns", background: "glow", titles: "none", cards: "lift", buttons: "arrow", photos: "none", extras: "none", dropdowns: null, choices: null, checks: null, motion: "light", accent: null, forms: null, gtm: null, layers: 2, auth: "better-auth", hash: "scrypt" };
 
 export class Project {
   readonly root: string;
@@ -67,7 +67,7 @@ export class Project {
   get kept(): Kept { const { tables } = this; return { tables, away: this.json<TableSpec[]>("context/db/_away.json", []).filter((t) => !tables.some((x) => x.name === t.name)) }; }
   table(name: string): TableSpec | undefined { return this.tables.find((t) => t.name === name); }
   get pages(): PageSpec[] {
-    return this.files("src/data").filter((f) => /^src\/data\/[^/]+\/page\.json$/.test(f)).map((f) => this.json<PageSpec>(f, null as never)).sort((a, b) => (a.path === "/" ? -1 : b.path === "/" ? 1 : a.name.localeCompare(b.name)));
+    return this.files("src/data").filter((f) => /^src\/data\/[^/]+\/page\.json$/.test(f)).map((f) => this.json<PageSpec>(f, null as never)).sort((a, b) => (a.path === "/" ? -1 : b.path === "/" ? 1 : (a.order ?? 50) - (b.order ?? 50) || a.name.localeCompare(b.name)));
   }
   page(name: string): PageSpec | undefined { return this.pages.find((p) => p.name === name); }
   savePage(page: PageSpec): void { this.save(`src/data/${page.name}/page.json`, page); }

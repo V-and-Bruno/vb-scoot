@@ -6,7 +6,7 @@ import { isObject, readAnswer, type Json } from "../schema.ts";
 
 // Small helpers that read an answer and build the shapes of questions.
 
-export const listSchema = (key: string, properties: Json, max: number, required = Object.keys(properties)): Json => ({ type: "object", properties: { [key]: { type: "array", minItems: 1, maxItems: max, items: { type: "object", properties, required, additionalProperties: false } } }, required: [key], additionalProperties: false });
+export const listSchema = (key: string, properties: Json, max: number, none = false): Json => ({ type: "object", properties: { [key]: { type: "array", minItems: none ? 0 : 1, maxItems: max, items: { type: "object", properties, required: Object.keys(properties), additionalProperties: false } } }, required: [key], additionalProperties: false });
 export const short = (maxLength: number, minLength = 1): Json => ({ type: "string", minLength, maxLength });
 
 const readJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return readAnswer(text); } };

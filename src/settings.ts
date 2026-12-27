@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, EFFECTS, EFFECT_KINDS, DESIGNS, clash, clashes, designFor, suits, designsOf, fitOf, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Clash, type EffectKind, type Fit, type Stands, type Mood, type Send } from "../catalog/index.ts";
+import { directionOf } from "./access.ts";
+import { BANNERS, CONSENTS, LEGAL, LEGAL_NAMES, USES, bannerOf, legalDesign, type Consent, type Use, BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, fieldsOf, DESIGNS, clash, clashes, designFor, suits, designsOf, fitOf, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Clash, type EffectKind, type FieldKind, type Fit, type Stands, type Mood, type Send } from "../catalog/index.ts";
 import { accentFor, hex, rgb } from "./color.ts";
+import { RESPONSIBLE } from "./legal.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
 import type { Project } from "./project.ts";
@@ -28,7 +30,20 @@ export const SETTINGS: Record<string, Setting> = {
   background: from("background", "what moves softly behind the big words", BACKGROUNDS),
   motion: from("motion", "how things appear", MOTIONS),
   ...Object.fromEntries(EFFECT_KINDS.map((k) => [k, from(k, EFFECTS[k].says, EFFECTS[k].all)])),
+  ...Object.fromEntries(FIELD_KINDS.map((k: FieldKind): [string, Setting] => [k, { says: FIELDS[k].says, now: (c) => fieldsOf(c)[k], options: () => ({ ...FIELDS[k].all, auto: "what goes with the look" }), set: (p, v) => { const next = choose(v, [...Object.keys(FIELDS[k].all), "auto"], `choice for ${k}`); p.setConfig({ [k]: next === "auto" ? null : next }); } }])),
   forms: { says: "where ready-made forms are sent", now: (c) => c.forms === null ? "decided by itself" : c.forms.to, options: () => SENDS, example: "email, whatsapp +971501234567, web3forms <key>, other https://formspree.io/f/abc, database", set: (p, v) => setForms(p, v) },
+  lang: { says: "the language of the words on the pages, so they are read aloud with the right sounds", now: (c) => c.lang, example: "en, fr, ar, pt-BR", set: (p, v) => {
+    let known: string | undefined;
+    try { known = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of(v.trim()); } catch { /* not even written like a language */ }
+    if (known === undefined) throw new ScootError("lang.form", `${JSON.stringify(v)} is not the short name of a language.`, "Use its two letters, such as en, fr, ar or hi.");
+    p.setConfig({ lang: Intl.getCanonicalLocales(v.trim())[0]! });
+    return directionOf(v.trim()) === "rtl" ? `${known} is read from right to left, and the pages say so. Look at every page once: some designs are drawn for left to right.` : undefined;
+  } },
+  legal: { says: "the privacy page, the terms and the cookie banner, all at once", now: (c) => (c.privacy === null && c.terms === null ? "none" : c.consent === "none" ? "pages" : c.consent), options: () => LEGAL_CHOICES, set: (p, v) => setLegal(p, v) },
+  consent: { says: "how visitors are asked about cookies", now: (c) => c.consent, options: () => CONSENTS, set: (p, v) => { const consent = choose(v, Object.keys(CONSENTS) as Consent[], "way to ask"); p.setConfig({ consent, ...(consent !== "none" && p.config.privacy === null ? { privacy: "auto" } : {}) }); } },
+  uses: { says: "what visitors are asked for, besides what the site needs", now: (c) => c.uses.join(" "), example: `${Object.keys(USES).join(" ")} (one or more: ${Object.entries(USES).map(([k, x]) => `${k} is ${x}`).join("; ")})`, set: (p, v) => p.setConfig({ uses: (Object.keys(USES) as Use[]).filter((u) => v.split(/[\s,]+/).filter((x) => x !== "").map((x) => choose(x, Object.keys(USES), "use")).includes(u)) }) },
+  banner: { says: "the design of the cookie banner", now: (c) => bannerOf(c), options: () => ({ ...Object.fromEntries(Object.entries(BANNERS).map(([k, x]) => [k, x.says])), auto: "what goes with the look" }), set: (p, v) => { const next = choose(v, [...Object.keys(BANNERS), "auto"], "banner"); p.setConfig({ banner: next === "auto" ? null : next }); return p.config.consent === "none" ? "Saved. There is no banner yet: vbs set legal eu, or global." : undefined; } },
+  ...Object.fromEntries(LEGAL_NAMES.map((n): [string, Setting] => [n, { says: n === "privacy" ? "the page about privacy" : "the page with the terms", now: (c) => (c[n] === null ? "none" : legalDesign(n, c[n], c.look)), options: () => ({ ...LEGAL[n], auto: "what goes with the look", none: "no such page" }), set: (p, v) => { const next = choose(v, [...Object.keys(LEGAL[n]), "auto", "none"], "design"); p.setConfig({ [n]: next === "none" ? null : next }); } }])),
   url: { says: "the address of the real site", now: (c) => c.url ?? "none yet", example: "https://my-site.com", set: (p, v) => { if (!/^https:\/\/[\w-]+(\.[\w-]+)+\/?$/.test(v)) throw new ScootError("url.form", `${JSON.stringify(v)} is not the address of a site.`, "Write it like https://my-site.com"); p.setConfig({ url: v.replace(/\/$/, "") }); } },
   stage: { says: "development while you work, production for the real site", now: (c) => c.stage, options: () => ({ development: "for working on it", production: "for the real site" }), set: (p, v) => p.setConfig({ stage: choose(v, ["development", "production"] as const, "stage") }) },
   gtm: { says: "Google Tag Manager, to count visits and clicks", now: (c) => c.gtm ?? "none", example: "GTM-ABC1234, or none", set: (p, v) => { if (v !== "none" && !/^GTM-[A-Z0-9]{4,12}$/.test(v)) throw new ScootError("gtm.form", `${JSON.stringify(v)} is not a Google Tag Manager ID.`, "It looks like GTM-ABC1234. Find it at the top right in Tag Manager."); p.setConfig({ gtm: v === "none" ? null : v }); } },
@@ -37,6 +52,19 @@ export const SETTINGS: Record<string, Setting> = {
   auth: { says: "how signing in works", now: (c) => c.auth, options: () => ({ "better-auth": "sessions in the database", jwt: "a signed token" }), set: (p, v) => p.setConfig({ auth: choose(v, ["better-auth", "jwt"] as const, "way to sign in") }) },
   hash: { says: "how passwords are stored", now: (c) => c.hash, options: () => ({ scrypt: "about 90 ms for each sign-in", argon2id: "about 155 ms for each sign-in" }), set: (p, v) => { p.setConfig({ hash: choose(v, ["scrypt", "argon2id"] as const, "way to hash") }); return "Saved. Old passwords keep working."; } },
 };
+
+/** The answers to one question: who visits the site, and what has to be there for them. */
+export const LEGAL_CHOICES: Record<string, string> = {
+  pages: "a privacy page and terms, no banner: for a site that does not count visits and shows no ads",
+  eu: "the pages, and a banner for visitors from Europe: accept all, reject all, or choose",
+  global: "the pages, and a banner with accept and reject",
+  none: "neither: the user has pages of their own",
+};
+export function setLegal(p: Project, value: string): string {
+  const to = choose(value, Object.keys(LEGAL_CHOICES), "choice");
+  p.setConfig(to === "none" ? { consent: "none", privacy: null, terms: null } : { consent: to === "pages" ? "none" : (to as Consent), privacy: p.config.privacy ?? "auto", terms: p.config.terms ?? "auto" });
+  return to === "none" ? "Saved." : `Saved. ${RESPONSIBLE} The owner of the site has to read and confirm both pages before the real site can be made: with the button at the end of each page in "vbs dev".`;
+}
 
 const EMAIL = /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/;
 function setForms(p: Project, given: string): string {
@@ -71,13 +99,20 @@ export function setting(p: Project, given: string, value: string): string {
     p.save(`context/db/${table}.json`, { ...spec, [who]: choose(value, who === "public" ? ["nothing", "read", "add"] : ["nothing", "read", "edit"], "choice") });
     return who === "public" && value === "read" ? `Everyone on the internet can now read all of "${table}".` : "Saved.";
   }
+  if (name.startsWith("short:")) {
+    const page = p.page(name.slice(6));
+    if (page === undefined) throw new ScootError("page.none", `There is no page "${name.slice(6)}".`, `Use one of: ${p.pages.map((x) => x.name).join(", ")}.`);
+    const { short: _, ...rest } = page, yes = choose(value, ["yes", "no"], "choice") === "yes";
+    p.savePage(yes ? { ...rest, short: true } : rest);
+    return yes ? `The page "${page.name}" may say little. Nothing is asked or missed there any more.` : "Saved.";
+  }
   if (name.startsWith("hero:")) return setDesign(p, `${name.slice(5)}/${heroOn(p, name.slice(5)).id}`, value);
   if (name === "design" || name === "hero") {
     // "vbs set design home/features stack": the place came as a word of its own.
     const [at = "", ...rest] = value.trim().split(/\s+/);
     if (name === "design" && at.includes("/")) return rest.length === 0 ? settingHelp(p, at) : setDesign(p, at, rest.join(" "));
     const first = placesOf(p).find((x) => (name === "design" ? namesOf(x.section).includes(at) : x.section === "hero"));
-    throw new ScootError("design.which", name === "hero" ? "Every page has its own top, so the page is missing." : "Every section has its own design, so the section is missing.", name === "hero" ? "Write the page after hero, with a colon." : "Write the page and the section after design. See them all: vbs set design", { run: first === undefined ? "vbs set design" : name === "hero" ? `vbs set hero:${first.page} ${at}` : `vbs set design:${first.at} ${at}` });
+    throw new ScootError("design.which", name === "hero" ? "Every page has its own top, so the page is missing." : "Every section has its own design, so the section is missing.", name === "hero" ? "Write the page after hero, with a colon." : "Write the page and the section after design. See them all: vbs set design", { run: first === undefined ? "vbs set design" : name === "hero" ? (rest.length > 0 ? `vbs set hero:${at} ${rest.join(" ")}` : `vbs set hero:${first.page} ${at}`) : `vbs set design:${first.at} ${at}` });
   }
   if (name.startsWith("design:")) return setDesign(p, name.slice(7), value);
   return SETTINGS[choose(name, Object.keys(SETTINGS), "setting")]!.set(p, value) ?? "Saved.";
@@ -158,7 +193,7 @@ const row = (name: string, now: string, says: string): string => `  ${pad(name, 
 /** `vbs set` alone: every setting, what it is now, and how to change it. */
 export function settingsHelp(p: Project): string {
   const some = (names: string[]): string => names.map((k) => row(k, SETTINGS[k]!.now(p.config), SETTINGS[k]!.says)).join("\n");
-  const looks = ["palette", "accent", "look", "header", "footer", "background", "motion"], touches: string[] = [...EFFECT_KINDS];
+  const looks = ["palette", "accent", "look", "header", "footer", "background", "motion"], touches: string[] = [...EFFECT_KINDS], fields: string[] = [...FIELD_KINDS];
   const places = placesOf(p), hero = places.find((x) => x.section === "hero");
   return `SETTINGS
 
@@ -174,8 +209,11 @@ ${row("hero", hero === undefined ? "none yet" : `${hero.page}: ${hero.now}`, "th
 Small touches
 ${some(touches)}
 
+The fields of forms
+${some(fields)}
+
 How it works
-${some(Object.keys(SETTINGS).filter((k) => !looks.includes(k) && !touches.includes(k)))}
+${some(Object.keys(SETTINGS).filter((k) => !looks.includes(k) && !touches.includes(k) && !fields.includes(k)))}
 
 See what one can be:     vbs set palette
 Change it:               vbs set palette ocean

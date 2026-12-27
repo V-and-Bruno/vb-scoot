@@ -1,0 +1,10 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Bar from "@/views/components/base/Bar.scoot";
+const { id, title, text, items, top, turn } = props;
+const n = (x) => Number(String(x).replace(/,/g, "").match(/\d+(?:\.\d+)?/)?.[0] ?? 0);
+const share = (item) => (n(item.goal) > 0 ? Math.min(100, Math.round((n(item.now) / n(item.goal)) * 100)) : 0);
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid gap-8 md:gap-16">{items.map((item, i) => <li key={i} data-reveal class="min-w-0"><p class="text-mega text-link tabular-nums">{share(item)}%</p><h3 class="mt-3 mb-4 text-h3 break-words">{item.title}</h3><Bar share={share(item)} tone="second" /><p class="mt-3 text-muted-foreground">{item.now} of {item.goal}{item.text ? `. ${item.text}` : ""}</p></li>)}</ul>
+</Side>

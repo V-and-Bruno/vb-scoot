@@ -8,6 +8,7 @@ import { clean, COUNT_PEOPLE, PANEL_CHANGES, trouble, type Ask, type Button, typ
 import { doctor } from "./doctor.ts";
 import { ScootError, tell, type Problem } from "./errors.ts";
 import { History } from "./history.ts";
+import { mustBeRead } from "./legal.ts";
 import { Project } from "./project.ts";
 import { missing } from "./pull.ts";
 import { canFix, fix } from "./repair.ts";
@@ -126,6 +127,7 @@ export async function* publish(project: Project, answers: Answers, tools: Tools)
 async function* run(project: Project, answers: Answers, { cloud, signal, alone = (work) => work() }: Tools): AsyncGenerator<Event, void> {
   // The real site is always built as "production": without the well-known first password, the hints and this menu. The project itself stays as it is, so the preview goes on.
   const p = new Project(project.root, { stage: "production" });
+  mustBeRead(p);
   const web = p.config.mode === "web";
   let account: string | null = p.json<{ account?: string }>(LOCAL, {}).account ?? null;
   const ask = (args: readonly string[], more: Ask = {}): Promise<Reply> => cloud(args, { cwd: p.root, signal, account, ...more });

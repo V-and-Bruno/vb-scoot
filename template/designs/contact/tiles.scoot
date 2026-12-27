@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, ways: rows, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <dl class="grid gap-4 md:grid-cols-2">{rows.map(([name, value, to, icon], i) => <div key={value} data-reveal class={`relative flex min-h-32 min-w-0 flex-col justify-between gap-6 rounded-xl p-6 md:p-8 ${i === 0 ? "on-main" : "border bg-card"} ${rows.length % 2 === 1 && i === 0 ? "md:col-span-2" : ""}`}><dt class="flex items-center gap-3"><Icon name={icon} />{name}</dt><dd class="text-h3 break-words">{to ? <a class="underline underline-offset-4 after:absolute after:inset-0" href={to} data-event={`click_${name.toLowerCase()}`}>{value}</a> : value}</dd></div>)}</dl>
+</Band>

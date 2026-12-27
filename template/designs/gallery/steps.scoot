@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+const { id, title, items, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn}>
+  <ul class="grid grid-cols-2 gap-4 md:gap-8">{items.map((item, i) => <li key={i} data-reveal class={i % 2 === 1 ? "translate-y-8" : ""}><Picture image={item.image} class="aspect-[4/5] rounded-xl" sizes="50vw" /></li>)}</ul><div class="h-8" aria-hidden="true"></div>
+</Band>

@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, left, leftPoints, right, rightPoints, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div class="grid gap-4 md:grid-cols-2">{[[left, leftPoints, "gift"], [right, rightPoints, "check"]].map(([name, points, icon], i) => <div key={i} data-reveal class="min-w-0 rounded-xl border bg-card p-6 text-card-foreground md:p-8"><h3 class="mb-6 text-h3 break-words">{name}</h3><Points points={points} icon={icon} /></div>)}</div>
+</Band>

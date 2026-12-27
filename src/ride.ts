@@ -49,6 +49,9 @@ export async function rideAlong(guide: Guide, ride: Ride, tries: number, tellSte
     if (step.id === "about" && guide.p.notes.trim().length >= 40) { guide.answer("done"); continue; }
     if (step.id === "about") throw new ScootError("ride.about", "First say what the site is for.", "Answer the first question yourself.", { run: "vbs next" });
     if (step.id === "pictures") { guide.answer("done"); continue; }
+    // Only the user knows this. The doctor tells them that it is missing.
+    if (step.id === "contact") { guide.answer("none"); continue; }
+    if (step.id === "details") { guide.answer("none"); continue; }
     if (step.id === "logo") { guide.answer("none"); continue; }
     const question: Message[] = [{ role: "system", content: SYSTEM }, { role: "user", content: guide.next().replace(/\n\nSend it with: vbs answer[\s\S]*$/, "") }];
     let messages = question;
@@ -58,7 +61,8 @@ export async function rideAlong(guide: Guide, ride: Ride, tries: number, tellSte
       const result = guide.answer(answer);
       done = result.ok;
       tellStep(step.title, turn, done, answer, result.text);
-      if (!done) { retries += 1; messages = [...question, { role: "assistant", content: answer }, { role: "user", content: `${result.text}\n\nSend the whole corrected answer.` }]; }
+      if (!done) { retries += 1; // Seeing its own words again, a model writes them again.
+        messages = /section\.repeat/.test(result.text) ? [...question.slice(0, -1), { role: "user", content: `${question.at(-1)!.content}\n\n${result.text.match(/^What:.*$/m)?.[0] ?? ""}\n${result.text.match(/^Next:.*$/m)?.[0] ?? ""}` }] : /text\.alphabet/.test(result.text) ? [...question.slice(0, -1), { role: "user", content: `${question.at(-1)!.content}\n\nUse only the letters of the user's own language.` }] : [...question, { role: "assistant", content: answer }, { role: "user", content: `${result.text}\n\nSend the whole corrected answer.` }]; }
     }
     if (!done) {
       // A section that will not work is left out: a smaller site is better than none.

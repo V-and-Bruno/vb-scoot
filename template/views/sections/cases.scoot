@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+import Pill from "@/views/components/base/Pill.scoot";
+const { id, title, text, items, seed, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid gap-8 md:gap-16">{items.map((item, i) => <li key={i} data-reveal class="grid items-center gap-6 md:grid-cols-2 md:gap-16"><Photo image={item.image} seed={seed + i} at={`items.${i}.image`} class={`aspect-[4/3] rounded-xl ${i % 2 === 1 ? "md:order-last" : ""}`} /><div class="min-w-0"><Pill>{item.name}</Pill><h3 class="mt-4 text-h2 break-words">{item.title}</h3><p class="mt-4 text-muted-foreground">{item.before}</p><p class="mt-4 border-l-4 border-primary pl-4 text-lead">{item.after}</p></div></li>)}</ul>
+</Band>

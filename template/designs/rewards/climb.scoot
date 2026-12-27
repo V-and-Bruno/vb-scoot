@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ol class="flex flex-col gap-4 md:flex-row md:items-end">{items.map((item, i) => <li key={i} data-reveal class={`min-w-0 flex-1 rounded-xl border-b-8 border-primary bg-card p-6 shadow-lg ${["", "md:pt-16", "md:pt-24", "md:pt-32"][i]}`}><h3 class="text-h3 break-words">{item.name}</h3><p class="mt-1 mb-4 text-small text-link">{item.need}</p><Points points={item.points} /></li>)}</ol>
+</Band>

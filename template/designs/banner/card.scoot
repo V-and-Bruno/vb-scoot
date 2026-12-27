@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+import More from "@/views/components/base/More.scoot";
+const { id, text, action, top, turn } = props;
+const Title = top ? "h1" : "h2";
+const Text = top ? "h1" : "p";
+---
+<Band id={id} turn={turn}>
+  <div data-reveal class="flex flex-wrap items-center justify-between gap-4 min-w-0 rounded-xl border bg-card p-6 text-card-foreground"><Text class="flex min-w-0 gap-3 text-h3"><span class="mt-1 text-link"><Icon name="spark" /></span><span class="min-w-0 break-words">{text}</span></Text><More link={action} /></div>
+</Band>

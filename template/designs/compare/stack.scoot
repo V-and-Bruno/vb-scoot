@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, left, leftPoints, right, rightPoints, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn} center>
+  <div class="mx-auto grid max-w-3xl justify-items-center gap-4"><div data-reveal class="w-full rounded-xl border-2 border-dashed p-6 md:p-8"><h3 class="mb-4 text-h3 break-words">{left}</h3><ul class="grid gap-2 text-muted-foreground sm:grid-cols-2">{leftPoints.map((p, i) => <li key={i} class="break-words">{p}</li>)}</ul></div><span class="text-h1 text-link" aria-hidden="true">↓</span><div data-reveal class="w-full rounded-xl border-2 border-primary bg-card p-6 shadow-lg md:p-8"><h3 class="mb-4 text-h2 break-words">{right}</h3><Points points={rightPoints} class="grid gap-3 sm:grid-cols-2" /></div></div>
+</Band>

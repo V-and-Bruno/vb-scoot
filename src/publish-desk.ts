@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { cloud as wrangler, type Cloud } from "./cloud.ts";
+import { unread } from "./legal.ts";
 import { HOME, type Project } from "./project.ts";
 import { isLast, online, publish, type Answers, type Event, type Tools } from "./publish.ts";
 import { isObject } from "./schema.ts";
@@ -52,7 +53,7 @@ export function desk(p: Project, alone: NonNullable<Tools["alone"]>, cloud: Clou
     for (const [old, until] of words) if (words.size > 40 || until < Date.now()) words.delete(old);
     return w;
   };
-  const now = (): Answer => [200, JSON_TYPE, JSON.stringify({ state, busy: run !== null, online: online(p), word: word() })];
+  const now = (): Answer => [200, JSON_TYPE, JSON.stringify({ state, busy: run !== null, online: online(p), unread: unread(p), word: word() })];
   const start = (answers: Answers): void => {
     const mine = (run = new AbortController());
     // The password is used once and not kept.

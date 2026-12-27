@@ -1,0 +1,5 @@
+---
+// A quiet link with an arrow, for places where a button would be too loud.
+const { link } = props;
+---
+{link && <a class="inline-flex min-h-11 items-center gap-2 font-semibold text-link underline-offset-4 hover:underline" href={link.to} data-event={link.event}>{link.label}<span aria-hidden="true">→</span></a>}

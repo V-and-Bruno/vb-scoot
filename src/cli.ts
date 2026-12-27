@@ -21,6 +21,8 @@ import { setting, settingHelp, settingsHelp } from "./settings.ts";
 import { pull, type AskDb } from "./pull.ts";
 import { Project, VERSION } from "./project.ts";
 import { localBase, rideAlong } from "./ride.ts";
+import { sameName } from "./legal-desk.ts";
+import { RESPONSIBLE, gaps, legalOf, markRead, readWords, stampOfLegal, unread, wordsFile } from "./legal.ts";
 import { missingPictures, putPicture } from "./pictures.ts";
 import { makeSecret, secretNames, setSecret } from "./secrets.ts";
 import { clean, cloud, trouble } from "./cloud.ts";
@@ -199,8 +201,25 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     const what = choose(words[0] ?? "", ["skeleton", "controller"] as const, "thing to make");
     const p = here();
     if (what === "skeleton") { skeleton(p, need(words[1], "The name", "vbs make skeleton PriceList")); return say("Made."); }
-    const { file, address } = controller(p, need(words[1], "The name", "vbs make controller hours"));
-    say(`Made ${file}, and gave it a route: ${address}\nWrite what it should answer in that file.`);
+    const { file, address, layer } = controller(p, need(words[1], "The name", "vbs make controller hours"));
+    say(`Made ${file}, and gave it a route: ${address}\nWrite what it should answer in that file.\nOnly people who sign in may open it (${layer}). To open it for everyone, write .access("guest") in src/routes.custom.ts.`);
+  },
+  /** Only for the owner of the site. There is no way around the question: a model has no terminal of its own. */
+  async confirm() {
+    const p = here(), open = unread(p), all = legalOf(p);
+    if (all.length === 0) return say("This site has no privacy page or terms made by VB Scoot, so there is nothing to confirm.");
+    const name = words[0] === undefined ? open[0] : choose(words[0], all, "page");
+    if (name === undefined) return say("You have confirmed everything. When the words change, you are asked again.");
+    if (process.stdin.isTTY !== true) throw new ScootError("confirm.person", "Only the owner of the site can confirm this, in their own terminal.", "Ask them to open the page in the preview, read it, and use the button at its end. Or they run this command themselves.", { why: RESPONSIBLE, run: `vbs confirm ${name}` });
+    const w = readWords(p, name), stamp = stampOfLegal(p, name), lack = gaps(p, name);
+    say(`${w.title.toUpperCase()}\n\n${w.intro}`);
+    for (const x of w.items) { say(`\n${x.title}\n${x.text}`); await ask("\n(Enter to read on) "); }
+    say(`\n${RESPONSIBLE}${lack.length === 0 ? "" : `\n\nWhat VB Scoot cannot know. Add it where it applies to you:\n${lack.map((x) => `- ${x}`).join("\n")}`}\n\nThe words are in ${wordsFile(name)}`);
+    sameName(p, await ask(`\nIf all of this is right, type the name of your business (${p.brand.name}): `));
+    markRead(p, name, "terminal", stamp);
+    save(p, `${name} was read`);
+    const next = unread(p);
+    say(next.length === 0 ? "Thank you. The real site can be made now." : `Thank you. Next: vbs confirm ${next[0]}`);
   },
   history() { const list = new History(here().root).list(Number(flags.get("last") ?? 20)); list.forEach((s, i) => say(`${String(i + 1).padStart(3)}  ${s.when.padEnd(16)} ${s.what}`)); say("\nGo back to one: vbs undo <number>. You can always come back."); },
   undo() { const p = here(); const s = new History(p.root).back(words[0] === undefined ? null : Number(words[0])); say(`Back at "${s.what}" (${s.when}). To return: vbs undo`); },

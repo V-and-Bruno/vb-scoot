@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, names, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn} center>
+  <ul class="flex flex-wrap justify-center gap-x-8 gap-y-3 text-center">{names.map((n, i) => <li key={i} data-reveal class={`max-w-full text-h2 break-words ${i % 2 === 0 ? "" : "text-link"}`}>{n}</li>)}</ul>
+</Band>

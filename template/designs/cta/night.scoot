@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Background from "@/views/components/base/Background.scoot";
+const { id, title, text, action, background, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn} tone="deep">
+  <Background kind={background} /><div data-reveal class="mx-auto max-w-3xl text-center"><Title data-title class="text-h1">{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}<div class="mt-8"><Action link={action} /></div></div>
+</Band>

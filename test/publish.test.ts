@@ -13,6 +13,7 @@ import { dev } from "../src/dev.ts";
 import { doctor } from "../src/doctor.ts";
 import { ScootError } from "../src/errors.ts";
 import { Guide } from "../src/guide.ts";
+import { draftFile, markRead, stampOfLegal, unread, wordsFile } from "../src/legal.ts";
 import { help, PUBLISH } from "../src/manual.ts";
 import { toolList, use } from "../src/mcp.ts";
 import { newProject } from "../src/new.ts";
@@ -755,4 +756,44 @@ test("model isolation: models have no way to publish via MCP or vbs next, and do
   assert.equal(isLast({ step: "waiting", link: null }), false);
   assert.equal(isLast({ step: "working", steps: ["a"], now: 0 }), false);
   assert.equal(isLast({ step: "online", address: "https://a.pages.dev", at: "2026-01-01T00:00:00Z", panel: null, web: false, first: true }), true);
+});
+
+test("publish: unread legal pages stop before any Cloudflare call and proceed once both are confirmed", async (t) => {
+  const p = staticSite(place(t), "Quiet Cedar");
+  p.setConfig({ privacy: "clean", terms: "clean" });
+  p.write(wordsFile("privacy"), draftFile(p, "privacy"));
+  p.write(wordsFile("terms"), draftFile(p, "terms"));
+  assert.deepEqual(unread(p), ["privacy", "terms"]);
+
+  let cloudCalls = 0;
+  const fake: Cloud = async (args) => {
+    cloudCalls += 1;
+    if (args[0] === "whoami") return ok(JSON.stringify({ loggedIn: true, accounts: [{ id: ACCT_A, name: "Cedar" }] }));
+    if (args[0] === "pages" && args[1] === "project" && args[2] === "list") return ok("[]");
+    if (args[0] === "pages" && args[1] === "project" && args[2] === "create") return ok(`https://${args[3]}.pages.dev`);
+    if (args[0] === "pages" && args[1] === "deploy") return ok(`https://1a2b3c4d.${args[args.indexOf("--project-name") + 1]}.pages.dev`);
+    return fail(`Unexpected: ${args.join(" ")}`);
+  };
+
+  // Both unread: stops immediately with zero Cloudflare calls.
+  let events = await collect(p, { name: "quiet-cedar", yes: true }, fake);
+  assert.equal(cloudCalls, 0, "no Cloudflare call before legal pages are confirmed");
+  assert.equal(events.at(-1)?.step, "repair");
+  assert.match((events.at(-1) as Extract<Event, { step: "repair" }>).hurdles[0]!.says, /privacy and the terms/i);
+
+  // Confirming only privacy still stops with zero Cloudflare calls.
+  markRead(p, "privacy", "terminal", stampOfLegal(p, "privacy"));
+  assert.deepEqual(unread(p), ["terms"]);
+  events = await collect(p, { name: "quiet-cedar", yes: true }, fake);
+  assert.equal(cloudCalls, 0, "still no Cloudflare call while terms is unread");
+  assert.equal(events.at(-1)?.step, "repair");
+  assert.match((events.at(-1) as Extract<Event, { step: "repair" }>).hurdles[0]!.says, /terms/i);
+
+  // Confirming terms as well lets publish proceed cleanly.
+  markRead(p, "terms", "preview", stampOfLegal(p, "terms"));
+  assert.deepEqual(unread(p), []);
+  events = await collect(p, { name: "quiet-cedar", yes: true }, fake);
+  assert.ok(cloudCalls > 0);
+  assert.equal(events.at(-1)?.step, "online");
+  assert.equal((events.at(-1) as Extract<Event, { step: "online" }>).address, "https://quiet-cedar.pages.dev");
 });

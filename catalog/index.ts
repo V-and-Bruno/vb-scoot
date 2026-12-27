@@ -12,6 +12,8 @@ export * from "./forms.ts";
 export * from "./heroes.ts";
 export * from "./designs/index.ts";
 export * from "./effects.ts";
+export * from "./consent.ts";
+export * from "./fields.ts";
 export * from "./anchors.ts";
 
 // Every section a page can have. `facts` marks sections whose numbers and names must come from the user, never from a model.
@@ -20,7 +22,7 @@ export interface SectionKind { says: string; shape: Shape; facts?: true; web?: t
 
 const title = { type: "text", max: 80 } as const;
 const intro = { type: "text", max: 220, optional: true } as const;
-export const ICONS = ["star", "heart", "shield", "clock", "map", "phone", "people", "tool", "leaf", "spark", "check", "chart", "mail", "home", "calendar", "gift", "truck", "coffee", "food", "book", "camera", "music", "bolt", "sun", "key", "money", "chat", "globe", "award", "target"] as const;
+export const ICONS = ["star", "heart", "shield", "clock", "map", "phone", "people", "tool", "leaf", "spark", "check", "chart", "mail", "home", "calendar", "gift", "truck", "coffee", "food", "book", "camera", "music", "bolt", "sun", "key", "money", "chat", "globe", "award", "target", "wine", "cake", "car", "bike", "plane", "ship", "bus", "bed", "bath", "scissors", "brush", "palette", "pen", "school", "baby", "paw", "flower", "tree", "sea", "mountain", "fire", "snow", "moon", "lock", "laptop", "code", "box", "shop", "building", "health"] as const;
 const icon = { type: "choice", of: ICONS } as const;
 const action = { type: "link", optional: true } as const;
 
@@ -46,7 +48,7 @@ export const SECTIONS = {
   compare: { says: "two lists side by side, such as before and after", shape: { title, left: { type: "text", max: 40, hint: "name of the first list" }, leftPoints: { type: "words", min: 2, max: 6, each: 80 }, right: { type: "text", max: 40, hint: "name of the second list, the better one" }, rightPoints: { type: "words", min: 2, max: 6, each: 80 } } },
   timeline: { says: "a story in steps with dates", facts: true, shape: { title, text: intro, items: { type: "list", min: 2, max: 7, of: { when: { type: "text", max: 24 }, title: { type: "text", max: 50 }, text: { type: "text", max: 160 } } } } },
   hours: { says: "opening hours, day by day", facts: true, shape: { title, text: intro, items: { type: "list", min: 1, max: 7, of: { day: { type: "text", max: 24 }, time: { type: "text", max: 30, hint: "such as 9:00 to 18:00, or Closed" } } }, action } },
-  menu: { says: "a long list with prices, such as dishes or treatments", facts: true, shape: { title, text: intro, groups: { type: "list", min: 1, max: 4, of: { name: { type: "text", max: 40 }, items: { type: "list", min: 1, max: 12, of: { name: { type: "text", max: 50 }, price: { type: "text", max: 20, optional: true }, text: { type: "text", max: 100, optional: true } } } } } } },
+  menu: { says: "a long list with prices, such as dishes or treatments", facts: true, shape: { title, text: intro, groups: { type: "list", min: 1, max: 8, of: { name: { type: "text", max: 40 }, items: { type: "list", min: 1, max: 12, of: { name: { type: "text", max: 50 }, price: { type: "text", max: 20, optional: true }, text: { type: "text", max: 100, optional: true } } } } } } },
   partners: { says: "names of partners, brands or clients", facts: true, shape: { title: { ...title, optional: true }, names: { type: "words", min: 2, max: 10, each: 30 } } },
   message: { says: "a ready-made form, so visitors can write to you", shape: { title, text: intro, form: { type: "choice", of: Object.keys(FORMS), hint: Object.entries(FORMS).map(([k, f]) => `${k} (${f.says})`).join("; ") }, style: { type: "choice", of: ["side", "card", "wide", "dark"], optional: true, hint: "side shows your phone and address beside it" }, thanks: { type: "text", max: 160 } } },
   records: { says: "a list of records from a table", web: true, shape: { title, text: intro, table: { type: "table" }, columns: { type: "columns", max: 5 }, style: { type: "choice", of: ["cards", "table"], optional: true }, empty: { type: "text", max: 120, optional: true, hint: "shown when there are none" } } },
@@ -76,7 +78,6 @@ export const LOOKS = {
 export type LookName = keyof typeof LOOKS;
 
 export const MOTIONS = {
-  none: "nothing moves",
   light: "things fade in softly; hardly noticed, always safe",
   quick: "short and snappy; feels fast",
   premium: "slow and smooth, rising a little; feels expensive",
@@ -87,6 +88,7 @@ export const MOTIONS = {
   zoom: "grows from slightly smaller; draws attention",
   drift: "comes in from the side; good for steps and stories",
   focus: "goes from blurred to clear; for photography and products",
+  none: "nothing moves",
 } as const;
 export type MotionName = keyof typeof MOTIONS;
 
@@ -97,6 +99,12 @@ export const HEADERS = {
   center: "logo in the middle, menu below it",
   floating: "a rounded bar that floats over the page",
   dark: "a dark bar with light words",
+  main: "a bar in the main colour",
+  pill: "logo on the left, the menu in a rounded label in the middle",
+  strip: "a thin line with phone and address above logo and menu",
+  tall: "a large logo above, the menu in its own line below",
+  split: "the menu on the left, the logo in the middle, a button on the right",
+  edge: "a thick line in the main colour above logo and menu",
   simple: "only the logo and a menu button, also on large screens",
 } as const;
 export type HeaderName = keyof typeof HEADERS;
@@ -105,6 +113,11 @@ export const FOOTERS = {
   dark: "the same columns on a dark ground",
   big: "a last invitation and the name in very large letters",
   center: "everything in the middle, quiet",
+  main: "the same columns on the main colour",
+  cards: "pages and contact details in cards side by side",
+  split: "contact details large on the left, pages on the right",
+  tower: "the name in very large letters on top, everything else below",
+  bar: "a row with the logo, the pages and a button",
   line: "one thin line, for very small sites",
 } as const;
 export type FooterName = keyof typeof FOOTERS;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
+import type { Consent, Use } from "../catalog/consent.ts";
 import type { FormsTo } from "../catalog/forms.ts";
 
 // What a table, a page and the settings look like. Shared by the command line and the running app.
@@ -42,14 +43,21 @@ export interface TableSpec {
 }
 /** Every table there is: the ones in use, and the ones that were put away. */
 export interface Kept { tables: TableSpec[]; away: TableSpec[] }
-export interface PageSpec { name: string; path: string; title: string; description: string; access: Layer; menu: string | null; brandOnly: boolean; sections: { id: string; section: string; /** the design of a hero */ design?: string }[] }
+export interface PageSpec { name: string; path: string; title: string; description: string; access: Layer; menu: string | null; /** its place in the menu, as the user named the pages */ order?: number; /** the user wants this page to say little */ short?: boolean; brandOnly: boolean; sections: { id: string; section: string; /** the design of a hero */ design?: string }[] }
 export interface Config {
   mode: "blank" | "static" | "web";
   stage: "development" | "production";
   url: string | null;
+  /** cookies: how visitors are asked, for what, with which banner (null: what goes with the look). See catalog/consent.ts */
+  consent: Consent; uses: Use[]; banner: string | null;
+  /** the design of the privacy page and of the terms; null: the site has none. See src/legal.ts */
+  privacy: string | null; terms: string | null;
+  /** the language of the words, such as "en" or "ar" */ lang: string;
   look: string; palette: string; header: string; footer: string; background: string; motion: string;
   /** small animated touches, see catalog/effects.ts */
   titles: string; cards: string; buttons: string; photos: string; extras: string;
+  /** how the fields of forms look, see catalog/fields.ts. null: what goes with the look */
+  dropdowns: string | null; choices: string | null; checks: string | null;
   /** the exact colour of the brand, when there is one; else the palette decides */
   accent: string | null;
   forms: FormsTo | null;

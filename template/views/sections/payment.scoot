@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, names, small, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div data-reveal class="grid items-center gap-8 rounded-xl border bg-card p-6 text-card-foreground md:grid-cols-2 md:gap-16 md:p-16"><div class="min-w-0"><Title data-title class="text-h2">{title}</Title>{text && <p class="mt-4 text-lead text-muted-foreground">{text}</p>}</div><div class="min-w-0"><ul class="flex flex-wrap gap-3">{names.map((n) => <li key={n} class="flex items-center gap-2 rounded-lg border px-4 py-3 font-semibold"><span class="text-link"><Icon name="money" /></span>{n}</li>)}</ul>{small && <p class="mt-6 text-small text-muted-foreground">{small}</p>}</div></div>
+</Band>

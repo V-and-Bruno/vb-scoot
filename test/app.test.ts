@@ -47,7 +47,7 @@ for (const auth of [1, 2] as const) test(`a web app from the first question to t
     assert.equal((await visitor("/api/questions", "POST", "email=c%40d.ae&question=Hi", { "content-type": "application/x-www-form-urlencoded", origin: "https://evil.example" })).status, 403);
     assert.equal((await visitor("/api/books", "POST", { title: "x", state: "in" })).status, 401);
     assert.equal((await visitor("/nothing")).status, 404);
-    assert.equal((await visitor("/api/opening-hours")).json().hello, "opening_hours");
+    assert.equal((await visitor("/api/opening-hours")).status, 401, "a route of your own starts closed");
   });
   await t.test("the first sign-in asks for a new password", async () => {
     assert.equal((await admin("/admin/api/login", "POST", { ...FIRST, password: "wrong" })).status, 401);
@@ -65,7 +65,8 @@ for (const auth of [1, 2] as const) test(`a web app from the first question to t
     assert.equal((await admin("/api/books", "POST", { title: "x", pages: 1.5, state: "lost" })).json().fields.state, "Choose one of: in, out.");
     assert.equal((await admin("/api/loans", "POST", { reader: "Sam", due_on: "2027-02-30", book_id: 1 })).status, 400, "a day that does not exist");
     assert.equal((await admin("/api/loans", "POST", { reader: "Sam", due_on: "2027-02-20", book_id: 9 })).status, 400, "a book that does not exist");
-    assert.equal((await admin("/api/loans", "POST", { reader: "Sam", due_on: "2027-02-20", book_id: 1 })).status, 200);
+    assert.equal((await admin("/api/loans", "POST", { reader: "Sam", due_on: "2027-02-20", book_id: 1 })).status, 201);
+    assert.equal((await admin("/api/opening-hours")).json().hello, "opening_hours");
     assert.deepEqual((await admin("/api/loans?q=sa")).json().names, { book_id: { 1: "Dune & sand" } });
     assert.equal((await admin("/api/books/1", "DELETE")).status, 409, "a loan still belongs to it");
     assert.equal((await admin("/api/books/1", "PUT", { state: "out" })).json().title, "Dune & sand");
@@ -84,7 +85,7 @@ for (const auth of [1, 2] as const) test(`a web app from the first question to t
     assert.equal((await staff("/api/loans")).status, 200);
     assert.equal((await staff("/api/loans/1", "PUT", { reader: "Max" })).status, 403);
     assert.equal((await staff("/api/questions")).status, 403);
-    assert.equal((await staff("/api/books", "POST", { title: "New", state: "in" })).status, 200);
+    assert.equal((await staff("/api/books", "POST", { title: "New", state: "in" })).status, 201);
     for (const path of ["/admin/api/people", "/admin/api/rules", "/admin/api/pages/home"]) assert.equal((await staff(path)).status, 403, path);
     assert.deepEqual((await staff("/admin/api/overview")).json().tables.map((x: any) => x.name), ["books", "loans"]);
     const people = (await admin("/admin/api/people")).json();

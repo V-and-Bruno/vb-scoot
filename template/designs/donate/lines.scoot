@@ -1,0 +1,8 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Action from "@/views/components/base/Action.scoot";
+const { id, title, text, items, action, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="border-b">{items.map((item, i) => <li key={i} data-reveal class="grid gap-2 border-t py-6 sm:grid-cols-[1fr_2fr] sm:items-baseline sm:gap-8"><p class="text-h2 text-link break-words tabular-nums">{item.price}</p><p class="min-w-0 text-lead">{item.text}</p></li>)}</ul><div class="mt-8"><Action link={action} /></div>
+</Side>

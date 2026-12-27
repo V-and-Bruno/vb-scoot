@@ -1,0 +1,5 @@
+---
+// A row to swipe or step through. The children are list items; each needs a width.
+const { children } = props;
+---
+<div data-move="swipe"><ul data-track class="gap-4">{children}</ul></div>

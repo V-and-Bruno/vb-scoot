@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, phone, when, points, top, turn } = props;
+const Title = top ? "h1" : "h2";
+const to = `tel:${phone.replace(/[^+\d]/g, "")}`;
+---
+<Band id={id} turn={turn}>
+  <div data-reveal class="grid items-center gap-8 rounded-xl p-6 on-main md:grid-cols-2 md:gap-16 md:p-16"><div class="min-w-0"><Title data-title class="text-h2">{title}</Title>{text && <p class="mt-4 text-lead">{text}</p>}<Points points={points} class="mt-6 grid gap-3" /></div><p class="min-w-0"><a class="flex items-center gap-4 text-h2 break-words underline underline-offset-8" href={to} data-event="click_urgent"><Icon name="phone" />{phone}</a>{when && <span class="mt-4 block text-lead">{when}</span>}</p></div>
+</Band>

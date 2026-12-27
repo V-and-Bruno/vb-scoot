@@ -111,6 +111,10 @@ export function paletteFromNotes(notes: string): PaletteName | null {
   const text = clauses.join(" ").toLowerCase();
   const words = new Set((text.match(COLOUR_WORDS) ?? []).map((w) => w.toLowerCase()));
   if (words.size === 0) return null;
+  // Several palettes can hold the same word. The nearest to the exact colour wins, or else the one that names it first:
+  // "green" is not "clear blue with sea green".
+  const exact = /#[0-9a-f]{6}\b/i.exec(text)?.[0];
+  const far = (p: Seed): number => (exact !== undefined ? rgbDist(p.main, exact) : Math.min(...[...words].map((w) => p.says.toLowerCase().search(new RegExp(`\\b${w}\\b`))).filter((i) => i >= 0), 99));
   let best: PaletteName | null = null, bestScore = 0;
   for (const name of PALETTE_NAMES) {
     const p = PALETTES[name];
@@ -126,7 +130,7 @@ export function paletteFromNotes(notes: string): PaletteName | null {
       else if (w === "turquoise" && /\b(?:turquoise|teal|aqua)\b/.test(says)) score += 2;
     }
     if (score > 0 && new RegExp(`\\b${p.mood}\\b`).test(text)) score += 1;
-    if (score > bestScore) { bestScore = score; best = name; }
+    if (score > bestScore || (best !== null && score === bestScore && far(p) < far(PALETTES[best]))) { bestScore = score; best = name; }
   }
   return bestScore >= 3 ? best : null;
 }

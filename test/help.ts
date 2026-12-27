@@ -45,11 +45,13 @@ export function make(dir: string, auth: 1 | 2): void {
   must(g, { fields: [{ name: "email", type: "email", required: true }, { name: "question", type: "text", required: true }], employees: "nothing" });
   must(g, "done");
   must(g, { pages: [{ name: "home", title: "Blue Shelf library", description: "A small library in Ajman where everyone can borrow a book and ask us anything.", access: "guest" }, { name: "team", title: "For our staff", description: "The list of loans, only for people who work in the library, with all the dates.", access: "employee" }] });
+  // What the user did not say is asked once, for all pages together.
+  if (g.current?.id === "details") must(g, "none");
   must(g, "hero, records, form"); must(g, "center");
   must(g, { title: "Borrow a book today", text: "Come in, look around and take a story home.", action: { label: "Ask us", to: "/#form" } });
   must(g, { title: "Our books", table: "books", columns: ["title", "state"] });
   must(g, { title: "Ask us", table: "questions", columns: ["email", "loan_id"], button: "Send", thanks: "Thank you. We will answer soon." });
   must(g, "records");
   must(g, { title: "Loans", table: "loans", columns: ["reader", "book_id", "due_on"], style: "table" });
-  must(g, "none");
+  must(g, "none"); must(g, "none");
 }

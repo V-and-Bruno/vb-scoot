@@ -36,6 +36,8 @@ npx vbs ride --model http://localhost:8080
 
 That is any model server on this computer that speaks the OpenAI format, such as llama.cpp. See the result with `npx vbs dev`.
 
+**Which model?** We recommend a 9B model, or a mixture-of-experts (MoE) model of about 15B. A 4B model can finish a site too, but the result changes more from run to run, so check every page.
+
 > **Prefer clicking to typing?** Use [VB Harness](https://github.com/V-and-Bruno/vb-harness-for-agentic-building), our free app for local models. We recommend it for VB Scoot.
 
 ## Why a framework
@@ -52,7 +54,7 @@ They do help. But the model still writes the code, so every run is still a roll 
 
 So VB Scoot takes the dice away. The model picks a number or writes a sentence. The framework checks it, then writes the code, and **the same answers always give the same code**. The words can still differ from run to run. The site around them holds.
 
-That is why a 4B model on a laptop is enough. An answer either fits and you move on, or it is refused and nothing changes.
+That is why even a 4B model on a laptop can finish a site. An answer either fits and you move on, or it is refused and nothing changes.
 
 **Scoot forward or Scoot away.**
 
@@ -62,7 +64,7 @@ Small models write broken code, forget what you said, and make things up. So her
 
 | A small model… | VB Scoot… |
 |---|---|
-| forgets | asks one small question at a time, each under 1,600 tokens |
+| forgets | asks one small question at a time, each about 1,600 tokens or less, a long price list a little more |
 | writes broken code | takes a number or a few words, and writes the code itself |
 | makes up facts | refuses phone numbers, prices, names and quotes you never gave |
 | breaks things | changes nothing until an answer passes every check |
@@ -85,10 +87,12 @@ VB Scoot is made by V and Bruno, an engineering and design company. We build too
 
 ## What you get
 
-- **A website that looks designed:** 36 page tops, 42 kinds of sections, 64 colour palettes, 8 font styles, 10 moving backgrounds, 6 headers with a phone menu, 5 footers. The words stay readable on every palette, and a test checks that.
-- **Many designs for the same words:** 129 of them. Cards can stand side by side, pile up while you scroll, or become a row to swipe. Your words never change, so you can swap a design at any time.
+- **A website that looks designed:** 72 page tops, 84 kinds of sections, 64 colour palettes, 8 font styles, 21 backgrounds, 12 headers with a phone menu, 10 footers, 60 icons. The words stay readable on every palette, and a test checks that.
+- **Many designs for the same words:** 259 of them. Cards can stand side by side, pile up while you scroll, or become a row to swipe. Your words never change, so you can swap a design at any time.
 - **Small touches:** 63 effects for titles, cards, buttons and pictures. Each is one choice for the whole site, so it never gets too much. People who ask their device for less movement get a still site.
+- **Fields of forms:** 13 drop-downs, 8 ways to pick one of a few and 7 checkboxes. Each look brings its own.
 - **Ready-made forms:** ten of them, from one field to six. Messages go to your email, to WhatsApp, to Web3Forms, to a form service you already use, or into your own database in a web app.
+- **Privacy, terms and cookies:** both pages are drafted from what your site really does, in five designs each. 24 cookie banners, for Europe or for the rest of the world. Nothing counts visitors before they say yes. You are responsible for the words, so you read and confirm both pages before the site goes online.
 - **A preview you can click:** press the scooter in the corner to try other colours, give a section another design, see the name of each section, name a click for your visitor reports, or add a picture right where one is missing.
 - **A web app, if you need one:** sign-in, records that belong to each other, forms, and up to three levels of access.
 - **A panel for your team** at `/admin`: records, people, a page editor with a live preview, redirects and maintenance mode. No code.
@@ -109,7 +113,7 @@ You don't have to think about it: VB Scoot only picks what fits. If you pick som
 
 <img src="docs/media/file.svg" alt="" width="56" align="left"> Pages are `.scoot` files: imports and values between two `---` lines, then HTML with `{values}` in it. VB Scoot writes them for you. Open one if you are curious; you never have to.
 
-**Not locked into the 42 built-in sections:** for a one-off part of your own, you can write a small `.scoot` section by hand. See [Adding your own section (escape hatch)](docs/designs.md#adding-your-own-section-escape-hatch).
+**Not locked into the 84 built-in sections:** for a one-off part of your own, you can write a small `.scoot` section by hand. See [Adding your own section (escape hatch)](docs/designs.md#adding-your-own-section-escape-hatch).
 
 <br clear="left">
 
@@ -161,7 +165,7 @@ It is not made for bookings, shops or payments. It is at its best with company s
 Not there yet:
 
 - one component library (shadcn/ui) and one database (Cloudflare D1)
-- your own kinds of sections as built-in, guide-managed choices, beyond the 42 (a hand-written [escape hatch](docs/designs.md#adding-your-own-section-escape-hatch) is there)
+- your own kinds of sections as built-in, guide-managed choices, beyond the 84 (a hand-written [escape hatch](docs/designs.md#adding-your-own-section-escape-hatch) is there)
 - a real deploy has not been tested from every system; the output does run in Cloudflare's local runtime
 
 ## Batteries included, and thank you

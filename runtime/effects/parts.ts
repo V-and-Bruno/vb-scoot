@@ -8,10 +8,8 @@ import type { Part } from "./index.ts";
 //   swipe    [data-track] with items: a row to swipe, with arrows.
 //   cover    [data-track] with items of one width: like swipe, the middle one in front and the others turned away.
 //   pile     the cards themselves: each stays in place while the next one comes over it.
-//   tabs     parts with data-tab="Name": one is shown, the names become tabs. Give each part a heading for pages without a script.
 //   fade     [data-track] with items: one at a time. data-self: they change by themselves, with a button to stop.
 //   flip     [data-front] and [data-back]: a card that turns over with a button in its lower right corner. Leave room for it.
-//   wipe     two pictures in boxes of one shape: drag the line between them, such as before and after.
 // Without a script all of them show everything. The CSS is in template/effects/parts.css.
 
 const ICONS = { back: "M15 18l-6-6 6-6", on: "M9 6l6 6-6 6", up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", pause: "M8 5v14M16 5v14", play: "M7 5l12 7-12 7z", turn: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5", close: "M6 6l12 12M18 6L6 18" };
@@ -37,7 +35,6 @@ const trackOf = (el: HTMLElement): [HTMLElement, HTMLElement[]] | null => { cons
 /** A button at the end of a row stays reachable, or the keyboard would lose its place. */
 const off = (b: HTMLElement, is: boolean): void => { if (is) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); };
 const nameOf = (el: HTMLElement): string => el.closest("[data-section]")?.querySelector("h1, h2")?.textContent ?? "Items";
-let made = 0;
 
 const swipe: Part = (el, calm) => {
   const found = trackOf(el);
@@ -122,39 +119,6 @@ export const PARTS: Record<string, Part> = {
       scrollTo({ top: el.getBoundingClientRect().top + scrollY + before - parseFloat(getComputedStyle(cards[i]!).top || "0"), behavior: calm ? "auto" : "smooth" });
     });
   },
-  tabs(el) {
-    const parts = [...el.querySelectorAll<HTMLElement>(":scope > [data-tab]")];
-    if (parts.length < 2) return;
-    const list = document.createElement("div"), id = `tabs-${(made += 1)}`;
-    set(list, { role: "tablist", "aria-label": nameOf(el) });
-    const show = (n: number, focus = false): void => tabs.forEach((t, i) => {
-      const on = i === n;
-      t.setAttribute("aria-selected", String(on));
-      t.tabIndex = on ? 0 : -1;
-      parts[i]!.inert = !on;
-      parts[i]!.toggleAttribute("data-shown", on);
-      if (on && focus) t.focus();
-    });
-    const tabs = parts.map((p, i) => {
-      const t = document.createElement("button");
-      t.type = "button"; t.id = `${id}-${i}`; t.textContent = p.dataset["tab"]!;
-      p.id ||= `${id}-${i}-part`;
-      set(t, { role: "tab", "aria-controls": p.id });
-      set(p, { role: "tabpanel", "aria-labelledby": t.id, tabindex: "0" });
-      t.addEventListener("click", () => show(i));
-      return t;
-    });
-    list.append(...tabs);
-    list.addEventListener("keydown", (e) => {
-      const now = tabs.indexOf(document.activeElement as HTMLButtonElement), to = ({ ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: tabs.length - 1 } as Record<string, number>)[e.key];
-      if (now < 0 || to === undefined) return;
-      e.preventDefault();
-      show((to + tabs.length) % tabs.length, true);
-    });
-    el.prepend(list);
-    el.dataset["on"] = "";
-    show(0);
-  },
   fade(el, calm) {
     const found = trackOf(el);
     if (found === null || found[1].length < 2) return;
@@ -183,14 +147,5 @@ export const PARTS: Record<string, Part> = {
     el.append(b);
     el.dataset["on"] = "";
     show();
-  },
-  wipe(el) {
-    if (el.children.length !== 2) return;
-    const line = document.createElement("input"), move = (): void => el.style.setProperty("--at", `${line.value}%`);
-    set(line, { type: "range", "aria-label": "Move the line between the two pictures" });
-    line.addEventListener("input", move);
-    el.append(line);
-    el.dataset["on"] = "";
-    move();
   },
 };

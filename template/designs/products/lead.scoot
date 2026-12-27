@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import More from "@/views/components/base/More.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+import Price from "@/views/components/base/Price.scoot";
+const { id, title, text, items, seed, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{items.map((item, i) => <li key={i} data-reveal class={`min-w-0 overflow-hidden rounded-xl border bg-card ${i === 0 ? "sm:col-span-2 md:grid md:grid-cols-2 lg:col-span-4" : ""}`}><Photo image={item.image} seed={seed + i} at={`items.${i}.image`} class={i === 0 ? "aspect-[4/3]" : "aspect-square"} sizes={i === 0 ? "(min-width: 768px) 50vw, 100vw" : undefined} /><div class={`p-6 ${i === 0 ? "self-center md:p-8" : ""}`}><h3 class={`break-words ${i === 0 ? "text-h2" : "text-h3"}`}>{item.name}</h3><Price price={item.price} class="mt-1" />{item.text && <p class="mt-2 text-muted-foreground">{item.text}</p>}{i === 0 ? item.action && <div class="mt-6"><Action link={item.action} /></div> : <More link={item.action} />}</div></li>)}</ul>
+</Band>

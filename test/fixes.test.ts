@@ -2,14 +2,20 @@
 // Copyright 2026 V and Bruno LLC
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join as joinPath } from "node:path";
 import { test } from "node:test";
 import { anchorsOf, colorsOf, paletteFromNotes, sendingOf } from "../catalog/index.ts";
+import { checkRecord, Refused } from "../runtime/data.ts";
 import { doctor } from "../src/doctor.ts";
 import { digest, join, replaceFact } from "../src/facts.ts";
 import { checkFacts, Guide } from "../src/guide.ts";
 import { checkTitle, wantsOnePage } from "../src/guide/content.ts";
+import { help } from "../src/manual.ts";
 import { newProject } from "../src/new.ts";
+import { HOME } from "../src/project.ts";
 import { checkShape } from "../src/schema.ts";
+import { setting } from "../src/settings.ts";
 import { must, place } from "./help.ts";
 
 test("notes keep earlier facts when paraphrased, digest keeps contact and prices, and facts can be corrected", (t) => {
@@ -70,12 +76,13 @@ test("removing a section keeps its words so choosing it again brings them back",
   must(g, { name: "Tidewater Clay", tagline: "Mugs", description: "A small studio making mugs." });
   for (const a of ["1", "1", "1", "1", "1", "1", "1", "done"]) must(g, a);
   must(g, { pages: [{ name: "home", title: "Tidewater Clay", description: "A small studio making mugs for people who enjoy handmade pottery." }] });
+  if (g.current?.id === "details") must(g, "none");
   must(g, "hero, features, contact");
   g.go("section:home/features");
   const words = { title: "What we make", items: [{ icon: "star", title: "Mugs", text: "Simple everyday mugs." }, { icon: "heart", title: "Bowls", text: "Warm serving bowls." }, { icon: "sun", title: "Plates", text: "Flat dinner plates." }] };
   must(g, words);
   g.go("page:home");
-  const removed = must(g, "hero, contact");
+  const removed = must(g, "short: hero, contact");
   assert.match(removed, /No longer on the page: features/);
   assert.match(removed, /vbs undo/);
   g.go("page:home");
@@ -158,4 +165,38 @@ test("number words like three and six count as the same fact as digits 3 and 6",
   const notes = "Tidewater Clay offers our three classes, including a six-week wheel course and twenty-four kiln shelves.";
   assert.doesNotThrow(() => checkFacts(notes, "features", { title: "3 classes", text: "Try our 6-week wheel course with 24 shelves." }, "features"));
   assert.throws(() => checkFacts(notes, "features", { title: "5 classes", text: "Join 50 students." }, "features"), (e: unknown) => (e as { problem?: { code: string } }).problem?.code === "fact.unknown");
+});
+
+test("PR 1 P0 fixes: invalid dates return 400, dates are not saved as phone numbers, docs keep hero/contact topics, hero recovery command is right, and wipe/tabs CSS is not duplicated", (t) => {
+  // Invalid calendar date throws Refused(400), not RangeError(500)
+  const spec = { name: "events", says: "Events", fields: [{ name: "on", type: "date" as const, required: true }], belongsTo: [], public: "nothing" as const, employees: "edit" as const };
+  assert.throws(() => checkRecord(spec, { on: "2026-99-99" }), (e: unknown) => e instanceof Refused && e.status === 400);
+  assert.equal(checkRecord(spec, { on: "2026-12-31" })["on"], "2026-12-31");
+
+  // Dates and year ranges in notes are never captured as brand.phone
+  const g = new Guide(newProject(place(t), "static", false));
+  must(g, "Tidewater Clay is a small pottery studio in Cornwall open from 2024-2026, next kiln opening on 2026-12-27.");
+  must(g, { name: "Tidewater Clay", tagline: "Pottery by hand", description: "A small pottery studio in Cornwall making stoneware in small batches." });
+  assert.equal(g.p.brand.phone, null, "date in notes must not become brand.phone");
+  assert.ok(g.steps.some((s) => s.id === "contact"), "contact step is still asked when only dates appeared");
+  assert.throws(() => must(g, "We open on 2026-12-27"), /no phone number and no email/i);
+
+  // vbs docs hero and vbs docs contact keep both guide topic text and section shape
+  const heroDoc = help("hero");
+  assert.ok(heroDoc.includes("vbs set hero:home cinema"), "hero doc keeps guide topic");
+  assert.ok(heroDoc.includes('Section "hero"'), "hero doc keeps section shape");
+  const contactDoc = help("contact");
+  assert.ok(contactDoc.includes("vbs go contact"), "contact doc keeps guide topic");
+  assert.ok(contactDoc.includes('Section "contact"'), "contact doc keeps section shape");
+
+  // vbs set hero <page> <design> suggests hero:<page> <design>
+  const p = newProject(place(t), "static", false);
+  p.savePage({ name: "home", path: "/", title: "Home", description: "A small pottery studio in Cornwall where visitors can take classes.", access: "guest", menu: "Home", brandOnly: false, sections: [{ id: "hero", section: "hero" }] });
+  p.save("src/data/home/hero.json", { title: "Tidewater Clay", text: "A small pottery studio in Cornwall.", action: { label: "Ask us", to: "/#hero" } });
+  assert.throws(() => setting(p, "hero", "home cinema"), (e: unknown) => (e as { problem?: { run?: string } }).problem?.run === "vbs set hero:home cinema");
+
+  // parts.css no longer duplicates wipe/tabs selectors owned by more.css
+  const partsCss = readFileSync(joinPath(HOME, "template/effects/parts.css"), "utf8");
+  assert.ok(!partsCss.includes('[data-move="wipe"]'), "parts.css must not duplicate wipe slider handle CSS");
+  assert.ok(!partsCss.includes('[data-move="tabs"]'), "parts.css must not duplicate tabs CSS");
 });
