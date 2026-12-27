@@ -12,6 +12,7 @@ import { checkShape, isObject, type Json, type Known } from "../src/schema.ts";
 import { ScootError } from "../src/errors.ts";
 import { LAYERS, columnsOf, label, nameColumn, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
 import { addPerson, address, checkPassword, otherAdmins, setPassword, signIn, signOut, tooMany, whoIs, type Db, type Person } from "./auth.ts";
+import { offered } from "../src/guide/tables.ts";
 import { Refused, crud, type Crud, type Table } from "./data.ts";
 import type { Ctx, Router } from "./http.ts";
 import * as own from "./tables.ts";
@@ -116,14 +117,14 @@ export function createSite(site: Site) {
       };
       return { ...out, labels: Object.fromEntries(columns.map((c) => [c, label(c)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
     }
-    const inputs = await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || tables[b.table]!.spec.public === "read")).map(async (column) => {
+    const inputs = (await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || offered(spec, tables[b.table]!.spec))).map(async (column) => {
       const f = spec.fields.find((x) => x.name === column);
       if (f !== undefined) return { name: f.name, label: label(f.name), type: f.type, required: f.required, options: f.values?.map((v) => ({ value: v, label: label(v) })) };
       const parent = spec.belongsTo.find((b) => b.field === column)!.table;
-      // Names of other records are only offered to people who may read them.
-      const options = mayRead(tables[parent]!.spec, person) ? (await cruds[parent]!.list(db, { size: 100 })).rows : [];
-      return { name: column, label: label(column), type: "choice", required: person !== null, options: options.map((row) => ({ value: String(row.id), label: String(row[nameColumn(tables[parent]!.spec)]) })) };
-    }));
+      // Names of other records are only offered to people who may read them, or when the form is for choosing one.
+      const options = mayRead(tables[parent]!.spec, person) || offered(spec, tables[parent]!.spec) ? (await cruds[parent]!.list(db, { size: 100 })).rows : [];
+      return { name: column, label: label(column), type: "choice", required: person !== null || tables[parent]!.spec.public !== "read", options: options.map((row) => ({ value: String(row.id), label: String(row[nameColumn(tables[parent]!.spec)]) })) };
+    }))).filter((x) => person !== null || x.type !== "choice" || (x.options ?? []).length > 0);
     return { ...out, inputs };
   }
 

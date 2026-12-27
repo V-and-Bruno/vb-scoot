@@ -18,6 +18,9 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 - **A visitor can no longer confirm or pay their own booking.** What only your team decides is ignored when a visitor sends it. Before, someone who knew how could send it along with the form.
 - A form can only fill a list that visitors send to, never your list of machines. When a list comes after its page, the page still gets the form, with a name and an email address so your team can answer.
 - What you say later is asked for alone: pages and lists that are there already stay as they are.
+- **Prices, dates and class times find their page.** The guide knows which page each of them belongs to and tells the model what that page does not say yet. When there is no place for it, the page gets a timetable, a list of dates, or questions and answers. A timetable is only right with every class in it, and an event needs a date you gave. `vbs doctor` now also names lost prices in web apps.
+- **People choose the class they sign up for.** A form can offer the names of a list that stays closed to visitors, when what you said asks for it ("which class"). Names of people are never offered.
+- "AED 180, plus the AED 60 day pass" is not taken when these are two offers of their own.
 - A text that was stopped at its limit ends with a whole sentence.
 - A menu with very many pages stays behind the menu button, also on a computer. It used to run off the screen.
 - **A way to order.** When nobody gave a phone, WhatsApp or email, the guide asks how visitors should reach the business. The WhatsApp link can now be used on every section, and `vbs doctor` warns when a site has no way to get in touch. A model that rides alone is never asked for the number.

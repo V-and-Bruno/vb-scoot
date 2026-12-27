@@ -16,6 +16,7 @@ import { apart, checkFacts, counts, datesIn, ownPrices, oneAlphabet, plainLetter
 import { repeats, unsaid } from "./repeats.ts";
 import { an, listOf, listSchema, menu, pick, short } from "./guide/schema.ts";
 import { ALIAS, FIRST_CONTACT, HAPPENS, PEOPLE, RESERVED, forTeam, inboxes, isPrivate, plural, takenOn, takes } from "./guide/tables.ts";
+import { SAYS, missingOn, placeFor, toSay } from "./guide/missing.ts";
 import { NO_FORM, anchors, checkTitle, fits, opens, wantsOnePage } from "./guide/content.ts";
 
 export { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
@@ -23,7 +24,7 @@ export { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
 // The whole conversation with a model. One small question at a time; every answer is checked before anything is written.
 // There is one piece of state: which step is open, and which are done. Everything else is read from the project.
 
-interface State { at: string | null; done: string[]; /** what the user said last, after the first description */ last?: string }
+interface State { at: string | null; done: string[]; /** what the user said last, after the first description */ last?: string; /** sections that were added for a missing fact, once each */ placed?: string[] }
 export interface Step { id: string; title: string; ask: () => string; take: (answer: string) => string[]; /** the only shape an answer can have, for model servers that can enforce it */ schema?: () => Json }
 export interface Turn { ok: boolean; text: string }
 
@@ -49,7 +50,7 @@ export class Guide {
   readonly p: Project;
   constructor(p: Project) { this.p = p; }
   get state(): State { return this.p.json("context/guide.json", { at: null, done: [] }); }
-  #keep(state: State): void { const last = state.last ?? this.state.last; this.p.save("context/guide.json", { ...state, ...(last === undefined ? {} : { last }) }); }
+  #keep(state: State): void { const now = this.state, last = state.last ?? now.last, placed = state.placed ?? now.placed; this.p.save("context/guide.json", { ...state, ...(last === undefined ? {} : { last }), ...(placed === undefined ? {} : { placed }) }); }
   /** A wish that came later stands alone: at the end of a long description, a small model overlooks it. */
   #wish(kind: string, there: string[]): string {
     const { last } = this.state;
@@ -571,24 +572,35 @@ export class Guide {
       const mine = this.#pictureNames(s.section), pictures = Object.entries(p.images).filter(([n]) => mine.includes(n));
       const uses = JSON.stringify(kind.shape);
       const now = p.content(page.name, s.id);
-      return `${this.#facts(s.section === "menu" ? PLENTY : ENOUGH, about(page.name, s.section))}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${s.section === "form" && takenOn(p, page.name) !== undefined ? `\nThis form is for: ${takenOn(p, page.name)!.name}.` : ""}${uses.includes('"table"') ? `\nTables: ${this.#open(page, s.section).map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\nWrite simply and warmly, for the people who use the site. Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
+      let left = "";
+      if (SAYS.has(s.section) && page.access === "guest") for (const x of toSay(p, page, s)) if (left.length + x.length < 700) left += `\n- ${x}`;
+      return `${this.#facts((s.section === "menu" ? PLENTY : ENOUGH) - left.length, about(page.name, s.section))}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.${left === "" ? "" : `\n${s.section === "classes" || s.section === "events" ? "All of these belong into this list, each with its price, day and time" : "This page does not say these yet. Put what fits into this section, with its price, day and date"}:${left}`}\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${s.section === "form" && takenOn(p, page.name) !== undefined ? `\nThis form is for: ${takenOn(p, page.name)!.name}.` : ""}${uses.includes('"table"') ? `\nTables: ${this.#open(page, s.section).map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\nWrite simply and warmly, for the people who use the site. Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
     }, take: (a) => {
       if (/^\W*drop\W*$/i.test(a)) {
         if (page.sections.length < 2) throw new ScootError("page.empty", "This is the only section of the page.", "Write its words, or choose other sections first.", { run: `vbs go page:${page.name}` });
         p.remove(`src/data/${page.name}/${s.id}.json`);
         p.savePage({ ...page, sections: page.sections.filter((x) => x.id !== s.id) });
-        return [`The section "${s.id}" was removed.`];
+        const said = [`The section "${s.id}" was removed.`];
+        this.#place(page.name, s, said);
+        return said;
       }
+      const notes0: string[] = [];
       const content = wholeTexts(kind!.shape, checkShape(readAnswer(a), kind!.shape, s.id, p.known), s.id);
       // The page numbers the steps already.
       if (s.section === "steps") for (const x of content["items"] as Json[]) x["title"] = String(x["title"]).replace(/^(?:step\s*)?\d+\s*[.:)–-]\s*(?=\S)/i, "");
       checkFacts(p.notes, s.section, content, s.id);
       together(p.notes, content, s.id);
       checkTitle(content["title"], p.brand.name, page, s, kind!.says);
+      // The same class or dish twice is one too many.
+      if (Array.isArray(content["items"]) && (content["items"] as unknown[]).every(isObject)) {
+        const seen = new Set<string>(), key = (x: Json): string => JSON.stringify(["title", "name", "day", "time", "when"].map((k) => x[k] ?? "")).toLowerCase();
+        const items = (content["items"] as Json[]).filter((x) => { const k = key(x), fresh = !/[a-z]/.test(k) || !seen.has(k); seen.add(k); return fresh; });
+        if (items.length < (content["items"] as Json[]).length) { content["items"] = items; checkShape(content, kind!.shape, s.id, p.known); notes0.push("What stood there twice was taken out."); }
+      }
       const plain = (x: unknown): string => String(x ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const twin = page.sections.find((x) => x.id !== s.id && plain(content["title"]) !== "" && plain(p.content(page.name, x.id)?.["title"]) === plain(content["title"]));
       if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write a different visitor-facing heading about the business (not a section description).`, { where: `${s.id}.title` });
-      const notes = [...anchors(p, page, content), ...this.#orders(content)];
+      const notes = [...notes0, ...anchors(p, page, content), ...this.#orders(content)];
       // A contact section without the number or the address the user gave helps nobody.
       if (s.section === "contact") for (const way of ["phone", "email"] as const) if (content[way] === undefined && p.brand[way] !== null) { content[way] = p.brand[way]; notes.push(`The ${way} was added: ${p.brand[way]}.`); }
       if (typeof content["address"] === "string") content["address"] = apart(p.notes, content["address"]);
@@ -604,13 +616,27 @@ export class Guide {
       const open = this.#open(page, s.section).map((t) => t.name);
       if (s.section === "form" && !open.includes(String(content["table"])) && String(content["table"]) !== p.content(page.name, s.id)?.["table"]) throw new ScootError("form.table", `This form cannot fill "${String(content["table"])}".`, `Use ${open.map((x) => `"${x}" (${columnsOf(p.table(x)!).join(", ")})`).join(" or ")}. If none of them fits, answer: drop`, { where: `${s.id}.table` });
       if (s.section === "form" || s.section === "records") notes.push(...opens(p, page, s.section, content));
-      const again = repeats(p, page, { id: s.id, content }).find((x) => x.id === s.id || x.of === s.id);
+      let again = repeats(p, page, { id: s.id, content }).find((x) => x.id === s.id || x.of === s.id);
+      // A section with a price or a date that stands nowhere else is worth having, whatever else it repeats.
+      if (again !== undefined && missingOn(p, page, s.id, content).length < missingOn(p, page, s.id).length) again = undefined;
       if (again !== undefined) { const left = unsaid(p, page, content); throw new ScootError("section.repeat", `This says the same as "${again.id === s.id ? again.of : again.id}" on this page.`, left.length === 0 ? "There is nothing new to say here. Answer: drop" : `Write about something this page does not say yet, or answer: drop. For example: ${left.join(" ")}`, { where: s.id }); }
       const before = p.content(page.name, s.id)?.["style"];
       const style = s.design ?? (designsOf(s.section).length === 0 ? undefined : typeof before === "string" ? before : decideDesign(p, page, s.id, content));
       p.save(`src/data/${page.name}/${s.id}.json`, style === undefined || style === null ? content : { ...content, style });
+      this.#place(page.name, s, notes);
       return notes;
     } };
+  }
+  /** When the words of a page are written and a price or a date is still missing, the page gets one more section for it. */
+  #place(name: string, s: { id: string; section: string }, notes: string[]): void {
+    const p = this.p, page = p.page(name)!;
+    if (page.access !== "guest" || name === "home" || !SAYS.has(s.section) || page.sections.length > 8 || page.sections.some((x) => SAYS.has(x.section) && p.content(name, x.id) === null)) return;
+    const missing = missingOn(p, page), section = missing.length === 0 ? undefined : placeFor(missing, Object.keys(this.#offered(page)), [...page.sections.map((x) => x.section), ...(this.state.placed ?? []).filter((x) => x.startsWith(`${name}/`)).map((x) => x.split("/")[1]!), s.section]);
+    if (section === undefined) return;
+    this.#keep({ ...this.state, placed: [...(this.state.placed ?? []), `${name}/${section}`] });
+    const own = page.sections.findIndex((x) => x.id === s.id), at = own < 0 ? Math.min(2, page.sections.length) : own + 1;
+    p.savePage({ ...page, sections: [...page.sections.slice(0, at), { id: section, section }, ...page.sections.slice(at)] });
+    notes.push(`The section "${section}" was added to "${name}", because the page does not say yet: ${missing[0]!}`);
   }
   #logo(): Step {
     return { id: "logo", title: "The logo", ask: () => `Ask the user: "Do you have a logo? Any picture file works: PNG, JPG, SVG or WebP. A square one is best for the small icon."\n\nIf yes, run: vbs logo <file>\nIf they have none, answer: none`, take: () => (this.p.has("src/assets/brand/logo.png") ? [] : ["The first letter of the name is the icon for now."]) };

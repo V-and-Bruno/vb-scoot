@@ -15,7 +15,7 @@ export function wordsIn(v: unknown, field = ""): string {
 }
 const facts = (text: string): Set<string> => new Set([...(text.match(/\d[\d.,]*\d|\d{2,}/g) ?? []), ...(text.toLowerCase().match(/\p{L}{5,}/gu) ?? []).map((w) => w.slice(0, 6))]);
 /** Sections that exist to say it again, or to do something. */
-const MAY = new Set(["hero", "cta", "banner", "contact", "message", "form", "records", "menu", "gallery", "video", "logos", "highlight"]);
+const MAY = new Set(["hero", "cta", "banner", "contact", "message", "form", "records", "menu", "gallery", "video", "logos", "highlight", "classes", "events", "agenda"]);
 export interface Repeat { id: string; of: string }
 /** Sections whose words nearly all stand in one other section of the page. The later and shorter one is named. */
 /** `next` is an answer that is not saved yet. */
@@ -37,7 +37,7 @@ export function unsaid(p: Project, page: PageSpec, next: unknown): string[] {
     .map((x, i) => ({ x, by: x.toLowerCase().includes(about) ? i : i + 1000 })).sort((a, b) => a.by - b.by).slice(0, 3).map(({ x }) => x);
 }
 
-const PRICE = /(?:[$€£₹]|\b(?:AED|USD|EUR|GBP|SAR|INR|Dhs?)\.?)\s?(\d[\d.,]*\d|\d)|(?<![\d.])(\d[\d.,]*\d|\d)\s?(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?)\b)/gi;
+export const PRICE = /(?:[$€£₹]|\b(?:AED|USD|EUR|GBP|SAR|INR|Dhs?)\.?)\s?(\d[\d.,]*\d|\d)|(?<![\d.])(\d[\d.,]*\d|\d)\s?(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?)\b)/gi;
 /** Sentences of the user with a price that stands nowhere on the site. */
 export function lostPrices(p: Project): string[] {
   const bare = (x: string): string => x.replace(/,(?=\d{3})/g, "");

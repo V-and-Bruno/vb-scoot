@@ -121,6 +121,9 @@ export function wholeTexts(shape: Record<string, Field>, content: Json, at: stri
     if (f.type === "list" && Array.isArray(v)) return v.map((x, i) => (isObject(x) ? wholeTexts(f.of, x, `${where}.${i + 1}`) : x));
     if ((f.type !== "text" && f.type !== "long") || typeof v !== "string" || f.max < 80 || v.length < f.max - 1 || /[.!?…)"”]$/.test(v)) return v;
     const end = Math.max(...[...v.matchAll(/[.!?](?=\s)/g)].map((m) => m.index + 1), 0);
+    // One long sentence with commas can end at a comma.
+    const comma = v.lastIndexOf(", ");
+    if (end < f.max / 3 && comma >= f.max / 2) return `${v.slice(0, comma)}.`;
     if (end < f.max / 3) throw new ScootError("content.cut", `This text stops in the middle: ${JSON.stringify(v.slice(-40))}.`, `Write one or two short sentences, at most ${Math.round(f.max * 0.8)} characters.`, { where });
     return v.slice(0, end);
   };

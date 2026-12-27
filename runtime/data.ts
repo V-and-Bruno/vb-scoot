@@ -3,7 +3,7 @@
 
 import { and, asc, count, desc, eq, inArray, like, or, type SQL } from "drizzle-orm";
 import type { Db } from "./auth.ts";
-import { forTeam } from "../src/guide/tables.ts";
+import { forTeam, offered } from "../src/guide/tables.ts";
 import { columnsOf, label, nameColumn, singular, type TableSpec } from "../src/spec.ts";
 
 /** A mistake the person can fix: it says which field and what to do. */
@@ -94,8 +94,8 @@ export const crud = (t: Table) => {
     get,
     async add(db: Db, input: Record<string, unknown>, visitor = false): Promise<Row> {
       const values = checkRecord(spec, visitor ? fromVisitor(spec, input) : input, false, visitor);
-      // A visitor may only point at records that everyone can read. The team fills in the rest.
-      if (visitor) for (const b of spec.belongsTo) if (t.all()[b.table]!.spec.public !== "read") values[b.field] = null;
+      // A visitor may only point at records that the form offers. The team fills in the rest.
+      if (visitor) for (const b of spec.belongsTo) if (!offered(spec, t.all()[b.table]!.spec)) values[b.field] = null;
       await checkParents(db, t, values);
       return ((await db.insert(table).values(values).returning()) as Row[])[0]!;
     },
