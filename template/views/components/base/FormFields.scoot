@@ -5,12 +5,12 @@ import { Textarea } from "@/views/components/ui/textarea";
 const { id, inputs } = props;
 const kind = { integer: "number", number: "number", decimal: "number", date: "date", email: "email", phone: "tel" };
 // A few short answers are all shown at once; more go in a drop-down.
-const few = (f) => f.options && f.options.length >= 2 && f.options.length <= 5 && f.options.every((o) => o.label.length <= 34);
+const few = (f) => f.options && f.options.length >= 2 && f.options.length <= 5 && f.options.every((o) => o.label.length <= 44);
 const known = { name: "name", email: "email", phone: "tel" };
 ---
 <div class="grid gap-6 sm:grid-cols-2">{inputs.map((f) => (
   <div key={f.name} class={`grid content-start gap-2 ${f.half ? "" : "sm:col-span-2"}`}>{few(f) ? <fieldset class="grid min-w-0 content-start gap-2" data-field={f.name}><legend class="mb-2 text-sm font-medium leading-none">{f.label}{!f.required && <span class="font-normal text-muted-foreground"> (optional)</span>}</legend>
-      <div data-choice>{(f.required ? f.options : [...f.options, { value: "", label: "Not sure" }]).map((o, i) => <label key={o.value}><input type="radio" id={`${id}-${f.name}-${i}`} name={f.name} value={o.value} required={f.required} /><span>{o.label}</span></label>)}</div></fieldset>
+      <div data-choice-room><div data-choice data-size={f.size} data-count={f.options.length + (f.required ? 0 : 1)}>{(f.required ? f.options : [...f.options, { value: "", label: "Not sure" }]).map((o, i) => <label key={o.value}><input type="radio" id={`${id}-${f.name}-${i}`} name={f.name} value={o.value} required={f.required} /><span>{o.label}</span>{o.detail && <span data-detail>{o.detail}</span>}</label>)}</div></div></fieldset>
     : f.type === "boolean" ? <label data-check><input id={`${id}-${f.name}`} name={f.name} type="checkbox" value="true" /><span>{f.label}</span></label> : <><Label htmlFor={`${id}-${f.name}`}><span>{f.label}{!f.required && <span class="font-normal text-muted-foreground"> (optional)</span>}</span></Label>
     {f.type === "text" ? <Textarea id={`${id}-${f.name}`} name={f.name} required={f.required} rows={4} maxLength={2000} />
       : f.options ? <span data-dropdown><select id={`${id}-${f.name}`} name={f.name} required={f.required}><option value="">Choose</option>{f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></span>

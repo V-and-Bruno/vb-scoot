@@ -49,9 +49,7 @@
   [data-choice] input:checked::after { scale: 1; }
   [data-choices="dots"] [data-choice] { display: grid; gap: 0; }
   [data-choices="rings"] [data-choice] { column-gap: 1.5rem; & input { width: 1.5rem; height: 1.5rem; } & input::after { display: none; } & input:checked { border-width: 7px; } }
-  :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"]) [data-choice] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
-    /* Four are two rows of two, never three and one. */
-    &:has(label:nth-child(4):last-child) { grid-template-columns: repeat(2, 1fr); }
+  :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"]) [data-choice] { 
     & label { padding: 0.625rem 1rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.6); background: var(--card); }
     & label:hover { border-color: var(--foreground); }
     & label:has(:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: color-mix(in oklab, var(--primary) 6%, var(--card)); } }
@@ -64,6 +62,36 @@
   [data-choices="pills"] [data-choice] label { padding: 0.25rem 1.25rem; border: 1px solid var(--input); border-radius: 999px; background: var(--card); &:hover { border-color: var(--foreground); } &:has(:checked) { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); } }
   [data-choices="segments"] [data-choice] { gap: 0.25rem; padding: 0.25rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.8); background: var(--muted); & label { flex: 1 1 auto; justify-content: center; padding: 0.25rem 1rem; border-radius: calc(var(--radius) * 0.6); text-align: center; } & label:has(:checked) { background: var(--primary); color: var(--primary-foreground); font-weight: 600; } }
   [data-choices="tabs"] [data-choice] { gap: 0 1.5rem; border-bottom: 1px solid var(--border); & label { padding: 0.25rem 0; border-bottom: 3px solid transparent; margin-bottom: -1px; } & label:hover { border-color: var(--input); } & label:has(:checked) { border-color: var(--primary); font-weight: 600; } }
+
+  /* Choices stand side by side only when every one of them fits on one line. Otherwise each has a row of its own: no broken words
+     and no box left over. data-size is the step for the longest word (sizeOfChoices in catalog/fields.ts), data-count how many there are. */
+  [data-choice-room] { container-type: inline-size; }
+  :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice] { display: grid; grid-template-columns: minmax(0, 1fr); }
+  @container (min-width: 15rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="2"], [data-size="1"][data-count="4"], [data-size="1"][data-count="6"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 19rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="2"][data-count="2"], [data-size="2"][data-count="4"], [data-size="2"][data-count="6"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 22.75rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="3"], [data-size="1"][data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (min-width: 23.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="3"][data-count="2"], [data-size="3"][data-count="4"], [data-size="3"][data-count="6"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 28.75rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="2"][data-count="3"], [data-size="2"][data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (min-width: 29.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="4"][data-count="2"], [data-size="4"][data-count="4"], [data-size="4"][data-count="6"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 30.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="4"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @container (min-width: 35.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="3"][data-count="3"], [data-size="3"][data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (min-width: 38.25rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="5"]) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  @container (min-width: 38.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="2"][data-count="4"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @container (min-width: 44.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="4"][data-count="3"], [data-size="4"][data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (min-width: 46rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="6"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @container (min-width: 47.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="3"][data-count="4"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* What a choice costs and when it is, at the end of its row. */
+  [data-choice] [data-detail] { margin-left: auto; padding-left: 1rem; text-align: right; font-size: 0.9375rem; font-weight: 400; color: var(--muted-foreground); }
+  :is([data-choices="tiles"], [data-choices="segments"], [data-choices="pills"]) [data-choice] label:has(:checked) [data-detail] { color: inherit; }
+  [data-choice]:has([data-detail]) label { justify-content: flex-start; text-align: left; }
+  :is([data-choices="pills"], [data-choices="tabs"], [data-choices="rings"]) [data-choice] label { white-space: nowrap; }
+  :is([data-choices="pills"], [data-choices="tabs"], [data-choices="rings"]) [data-choice][data-size="5"] { display: grid; & label { white-space: normal; } }
+  /* On a phone there is no room beside the name, so it goes under it, in line with the name. */
+  @container (max-width: 25.99rem) {
+    [data-choice] label:has([data-detail]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-content: center; padding-block: 0.5rem; }
+    [data-choice] [data-detail] { margin: 0; padding: 0; text-align: left; }
+    :is([data-choices="cards"], [data-choices="dots"], [data-choices="rings"]) [data-choice] label:has([data-detail]) { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; & input { grid-row: span 2; } & [data-detail] { grid-column: 2; } }
+  }
 
   /* Yes or no. */
   [data-check] input { border-radius: min(0.3125rem, var(--radius)); }

@@ -63,3 +63,14 @@ export function fieldsOf(c: { look: string } & Record<FieldKind, string | null>)
   const fit = FIELDS_FOR[c.look as LookName] ?? FIELDS_FOR.clean;
   return Object.fromEntries(FIELD_KINDS.map((k) => [k, c[k] ?? fit[k]])) as Record<FieldKind, string>;
 }
+
+// Choices that stand side by side must fit on one line, or words break and boxes grow uneven. So the room is worked out:
+// a form is about 478 px wide inside, a card needs 66 px besides its words, and a letter is about 8.2 px.
+const INSIDE = 478, AROUND = 66, LETTER = 8.2, GAP = 8;
+/** The longest word that still stands on one line when this many choices share a row. Four share two rows of two. */
+export const lettersBeside = (count: number): number => { const row = count === 4 ? 2 : count === 6 ? 3 : count; return Math.max(0, Math.floor(((INSIDE - GAP * (row - 1)) / row - AROUND) / LETTER)); };
+/** The steps of width in fields.css: up to 6, 10, 14 and 20 letters. Anything longer, or with more to say, gets a row of its own. */
+export function sizeOfChoices(options: readonly { label: string; detail?: string | undefined }[]): 1 | 2 | 3 | 4 | 5 {
+  const longest = Math.max(0, ...options.map((o) => o.label.length));
+  return options.some((o) => o.detail) || longest > 20 ? 5 : longest > 14 ? 4 : longest > 10 ? 3 : longest > 6 ? 2 : 1;
+}

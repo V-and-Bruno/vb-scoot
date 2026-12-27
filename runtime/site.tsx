@@ -7,7 +7,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { desc, eq, inArray } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { csrf } from "hono/csrf";
-import { EFFECT_KINDS, fieldsOf, SECTIONS, SECTION_NAMES, anchorsOf, kindOf, mayGoTo, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
+import { EFFECT_KINDS, fieldsOf, sizeOfChoices, SECTIONS, SECTION_NAMES, anchorsOf, kindOf, mayGoTo, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
 import { checkShape, isObject, type Json, type Known } from "../src/schema.ts";
 import { ScootError } from "../src/errors.ts";
 import { LAYERS, columnsOf, label, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
@@ -99,7 +99,7 @@ export function createSite(site: Site) {
     const ready = (kind: string): Json => {
       const f = formOf(kind);
       const send = sendingOf(config, site.brand, label(kind));
-      return { form: { kind, title: label(kind), button: f.button, fields: f.fields.map((x) => ({ ...x, options: x.options?.map((o) => ({ value: o, label: o })) })) }, send: { ...send, action: send.to === "database" ? `/api/form/${page}/${item.id}` : send.action } };
+      return { form: { kind, title: label(kind), button: f.button, fields: f.fields.map((x) => ({ ...x, size: sizeOfChoices((x.options ?? []).map((o) => ({ label: o }))), options: x.options?.map((o) => ({ value: o, label: o })) })) }, send: { ...send, action: send.to === "database" ? `/api/form/${page}/${item.id}` : send.action } };
     };
     if (item.section === "hero") {
       const free = HERO_NAMES.filter((n) => !("photo" in HEROES[n]) && !("extra" in HEROES[n]));
@@ -127,14 +127,21 @@ export function createSite(site: Site) {
       // People at work read a table faster; visitors like cards.
       return { ...out, columns: told, style: item.content["style"] ?? (guest ? "cards" : "table"), prices: columns.filter((c) => MONEY.test(c) && spec.fields.some((f) => f.name === c && (f.type === "decimal" || f.type === "integer"))), labels: Object.fromEntries(columns.map((c) => [c, label(c)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
     }
+    /** "Monday 19:30, AED 50": what helps to choose, only from a list everyone may read. */
+    const about = (t: TableSpec, row: Record<string, unknown>): string | undefined => {
+      if (t.public !== "read") return undefined;
+      const of = (name: RegExp, types: string[]): unknown => { const f = t.fields.find((x) => name.test(x.name) && types.includes(x.type)); return f === undefined || row[f.name] === null || row[f.name] === "" ? undefined : row[f.name]; };
+      const day = of(/^(?:week)?day$|^date$|_day$/, ["choice", "string"]), time = of(/time|^starts?$/, ["string", "choice"]), price = of(MONEY, ["decimal", "integer"]);
+      return [[day === undefined ? "" : label(String(day)), time ?? ""].filter((x) => x !== "").join(" "), price === undefined ? "" : money(Number(price))].filter((x) => x !== "").join(", ") || undefined;
+    };
     const inputs = (await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || offered(spec, tables[b.table]!.spec))).map(async (column) => {
       const f = spec.fields.find((x) => x.name === column);
       if (f !== undefined) return { name: f.name, label: label(f.name), type: f.type, required: f.required || (person === null && askerOf(spec).includes(f.name)), options: f.values?.map((v) => ({ value: v, label: label(v) })) };
       const parent = spec.belongsTo.find((b) => b.field === column)!.table;
       // Names of other records are only offered to people who may read them, or when the form is for choosing one.
       const options = mayRead(tables[parent]!.spec, person) || offered(spec, tables[parent]!.spec) ? await cruds[parent]!.list(db, { size: 100, may: (t) => mayRead(t, person) }) : { rows: [], names: {} };
-      return { name: column, label: label(column), type: "choice", required: person !== null || tables[parent]!.spec.public !== "read", options: [...options.rows].sort((a, b) => Number(a.id) - Number(b.id)).map((row) => ({ value: String(row.id), label: titleOf(tables[parent]!.spec, row, options.names) })) };
-    }))).filter((x) => person !== null || x.type !== "choice" || (x.options ?? []).length > 0);
+      return { name: column, label: label(column), type: "choice", required: person !== null || tables[parent]!.spec.public !== "read", options: [...options.rows].sort((a, b) => Number(a.id) - Number(b.id)).map((row) => ({ value: String(row.id), label: titleOf(tables[parent]!.spec, row, options.names), detail: about(tables[parent]!.spec, row) })) };
+    }))).map((x) => ({ ...x, size: sizeOfChoices([...(x.options ?? []), ...(x.required ? [] : [{ label: "Not sure" }])]) })).filter((x) => person !== null || x.type !== "choice" || (x.options ?? []).length > 0);
     return { ...out, inputs, ways: site.pages[page]?.spec.access === "guest" ? ways() : [] };
   }
 

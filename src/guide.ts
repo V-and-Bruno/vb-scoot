@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { type HeroName, BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, picturesIn, paletteFromNotes, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
+import { lettersBeside, type HeroName, BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, picturesIn, paletteFromNotes, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
@@ -445,6 +445,11 @@ export class Guide {
       if (fields.length === 0) throw new ScootError("table.fields", "No field is left.", "Name at least one real field.");
       if (fields.length > 12) throw new ScootError("table.wide", `There are ${fields.length} fields; 12 is the most.`, "Keep the ones the user really needs.");
       if (takes(p).some((x) => x.name === t.name) || FIRST_CONTACT.test(t.name)) for (const f of fields) if (f.required && forTeam({ ...t, fields }, f.name)) { f.required = false; notes.push(`"${f.name}" is not required: a visitor cannot know it. Your team fills it in.`); }
+      // Short names stand side by side in the form. Nothing breaks when they are longer, but the model should know.
+      if (takes(p).some((x) => x.name === t.name)) for (const f of fields) {
+        const values = f.values ?? [], longest = [...values].sort((a, b) => b.length - a.length)[0] ?? "", room = lettersBeside(values.length);
+        if (values.length >= 2 && values.length <= 5 && longest.length > room && !forTeam({ ...t, fields }, f.name)) notes.push(`"${longest}" has ${longest.length} letters. With ${values.length} choices, up to ${room} letters fit side by side in the form, so now each choice gets a row of its own. Shorter words look calmer, if the user agrees.`);
+      }
       // A list of machines without their names helps nobody.
       if (!HAPPENS.test(t.name) && !takes(p).some((x) => x.name === t.name) && fields.length < 12 && !fields.some((f) => /name|title|subject|label|heading|question|number|code/.test(f.name))) { fields.unshift({ name: "name", type: "string", required: true }); notes.push(`"name" was added, so people can tell one ${label(singular(t.name)).toLowerCase()} from another.`); }
       // A request nobody can answer helps nobody either.
