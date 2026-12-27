@@ -14,12 +14,14 @@ import { chatButton, currencyOf } from "./facts.ts";
 import { HOME, hash, type Project } from "./project.ts";
 import { llms, robots, seoOf, sitemap } from "./seo.ts";
 import { camel } from "./spec.ts";
-import { controllerFile, functionsFile, inOrder, migrate, NOTE, pageFile, pagesController, routesFile, schemaFile, typesFile } from "./tables.ts";
+import { controllerFile, functionsFile, inOrder, migrate, NOTE, pageFile, pagesController, panelNumber, routesFile, schemaFile, typesFile } from "./tables.ts";
 import { compileScoot } from "./scoot-file.ts";
 import { appDocs, appDocsHtml } from "./docs.ts";
 
 export const COMPATIBLE = "2026-09-01";
-const workerName = (p: Project): string => p.brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "my-site";
+/** The name at Cloudflare. Once it is online it stays, also when the name of the site changes: another name would be another site. */
+export const workerName = (p: Project): string => p.json<{ name?: string }>("context/cloudflare.json", {}).name ?? suggestedName(p);
+export const suggestedName = (p: Project): string => p.brand.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50).replace(/-$/, "") || "my-site";
 
 /** Write every file that follows from the tables, the pages and the settings. */
 export function generate(p: Project): Problem[] {
@@ -162,7 +164,7 @@ ${shown.map((d, i) => `import D${i} from ${JSON.stringify(fileOf(d))};`).join("\
 ${pages.map((x, i) => (legal.includes(x) ? `import P${i} from ${JSON.stringify(join(HOME, "template/legal/page.scoot"))};\nimport S_${x.name} from ${JSON.stringify(join(HOME, "template/legal", x.name, `${legalDesign(x.name as LegalName, config[x.name as LegalName]!, config.look)}.scoot`))};\nconst E${i} = ${JSON.stringify(seoOf(brand, x, { [x.name]: contentOf(x.name, x.name)! }, config.url, "Home", config.lang))};` : `import P${i} from "@/views/pages/${x.name}.scoot";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`)).join("\n")}
 ${web ? 'import router from "@/routes";\nimport * as schema from "@/db/schema";' : "const router = null, schema = {};"}
 ${own ? 'import before from "@/middleware/custom";' : "const before = null;"}
-export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, chat: ${JSON.stringify(chatButton(p.notes, brand.phone))}, currency: ${JSON.stringify(currencyOf(p.notes))}, tables: ${JSON.stringify(web ? tables : [])}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},
+export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, chat: ${JSON.stringify(chatButton(p.notes, brand.phone))}, currency: ${JSON.stringify(currencyOf(p.notes))}, tables: ${JSON.stringify(web ? tables : [])}, away: ${JSON.stringify(web ? p.kept.away : [])}, change: ${web ? panelNumber(p) : 0}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},
   sections: { ${[...used, ...legal.map((x) => x.name)].map((s) => `${JSON.stringify(s)}: S_${s}`).join(", ")} },
   legal: ${JSON.stringify(legalSite(p))},
   designs: { ${shown.map((d, i) => `${JSON.stringify(d)}: D${i}`).join(", ")} },

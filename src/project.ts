@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ScootError, type Problem } from "./errors.ts";
-import { columnsOf, type Brand, type Config, type PageSpec, type TableSpec } from "./spec.ts";
+import { columnsOf, type Brand, type Config, type Kept, type PageSpec, type TableSpec } from "./spec.ts";
 import { isObject, type Json, type Known } from "./schema.ts";
 
 /** the framework's own folder; this file runs from src/ or, built, from dist/ */
@@ -18,7 +18,9 @@ export const CONFIG: Config = { mode: "static", stage: "development", url: null,
 
 export class Project {
   readonly root: string;
-  constructor(root: string) { this.root = root; }
+  readonly #over: Partial<Config>;
+  /** @param over settings that count for this object only and are never saved: the real site is built as "production" while the preview stays as it is */
+  constructor(root: string, over: Partial<Config> = {}) { this.root = root; this.#over = over; }
   /** The project this folder belongs to. @throws ScootError when there is none */
   static find(from = process.cwd()): Project {
     for (let at = resolve(from); ; at = dirname(at)) {
@@ -56,11 +58,13 @@ export class Project {
     return readdirSync(this.path(folder), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(this.root, join(f.parentPath, f.name)).split(sep).join("/")).sort();
   }
 
-  get config(): Config { return { ...CONFIG, ...this.json<Partial<Config>>("vbs.json", {}) }; }
-  setConfig(change: Partial<Config>): void { this.save("vbs.json", { ...this.config, ...change }); }
+  get config(): Config { return { ...CONFIG, ...this.json<Partial<Config>>("vbs.json", {}), ...this.#over }; }
+  setConfig(change: Partial<Config>): void { this.save("vbs.json", { ...CONFIG, ...this.json<Partial<Config>>("vbs.json", {}), ...change }); }
   get brand(): Brand { return { name: "My site", tagline: "", description: "", email: null, phone: null, address: null, ...this.json<Partial<Brand>>("src/data/brand.json", {}) }; }
   get notes(): string { return this.has("context/notes.md") ? this.text("context/notes.md") : ""; }
   get tables(): TableSpec[] { return this.files("context/db").filter((f) => /\/[a-z]\w*\.json$/.test(f)).map((f) => this.json<TableSpec>(f, null as never)); }
+  /** the tables, and those that were put away in the panel */
+  get kept(): Kept { const { tables } = this; return { tables, away: this.json<TableSpec[]>("context/db/_away.json", []).filter((t) => !tables.some((x) => x.name === t.name)) }; }
   table(name: string): TableSpec | undefined { return this.tables.find((t) => t.name === name); }
   get pages(): PageSpec[] {
     return this.files("src/data").filter((f) => /^src\/data\/[^/]+\/page\.json$/.test(f)).map((f) => this.json<PageSpec>(f, null as never)).sort((a, b) => (a.path === "/" ? -1 : b.path === "/" ? 1 : (a.order ?? 50) - (b.order ?? 50) || a.name.localeCompare(b.name)));

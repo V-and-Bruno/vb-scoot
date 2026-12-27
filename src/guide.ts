@@ -106,7 +106,7 @@ export class Guide {
     return `STEP ${steps.findIndex((s) => s.id === step.id) + 1} of ${steps.length}: ${step.title}${redo ? " (answered before; a new answer replaces it)" : ""}\n\n${step.ask()}\n\nSend it with: vbs answer '<your answer>'   Other ways: vbs back, vbs where, vbs docs ${step.id.split(":")[0]}`;
   }
   #finished(): string {
-    return `EVERY QUESTION IS ANSWERED.\n\nNow run: vbs build\nThen tell the user to look at the site with: vbs dev\nWhen they like it, put it online step by step: vbs docs publish\n\nTo change something, go to its step. Examples:\n${this.steps.filter((s) => /^(?:page|section|table|look|palette|hero|pages)/.test(s.id)).slice(0, 8).map((s) => `- vbs go ${s.id}`).join("\n")}\nAll steps: vbs where`;
+    return `EVERY QUESTION IS ANSWERED.\n\nNow run: vbs build\nThen tell the user to look at the site with: vbs dev\nWhen they like it, the user presses "Put it online" in the preview menu (only a person can publish, never a model).\n\nTo change something, go to its step. Examples:\n${this.steps.filter((s) => /^(?:page|section|table|look|palette|hero|pages)/.test(s.id)).slice(0, 8).map((s) => `- vbs go ${s.id}`).join("\n")}\nAll steps: vbs where`;
   }
   /** Take an answer. A wrong one changes nothing and says what to fix. */
   answer(text: string): Turn {
@@ -374,7 +374,7 @@ export class Guide {
       const numbers = a.match(/\d+/g);
       const chosen = numbers === null ? [pick(a, all, "choice")] : [...new Set(numbers.map((n) => pick(n, all, "choice")))];
       const parents = chosen.filter((x) => x !== "nothing").slice(0, 3);
-      const next: TableSpec = { ...t, belongsTo: parents.map((table) => ({ table, field: `${singular(table)}_id` })) };
+      const next: TableSpec = { ...t, belongsTo: parents.map((table) => t.belongsTo.find((b) => b.table === table) ?? ({ table, field: `${singular(table)}_id` })) };
       inOrder([...this.p.tables.filter((x) => x.name !== t.name), next]);
       this.p.save(`context/db/${t.name}.json`, next);
       return [];
@@ -467,7 +467,8 @@ export class Guide {
         notes.push(`A name${phone ? ", an email address and a phone number" : " and an email address"} were added for what visitors send, so your team knows who is asking. The team can link the ${label(singular(person)).toLowerCase()} later.`);
       }
       if (!fields.some((f) => f.required)) { fields[0]!.required = true; notes.push(`"${fields[0]!.name}" is now required: a row must hold something.`); }
-      const next: TableSpec = { name: t.name, says: t.says, fields, belongsTo: [...parents].map((table) => ({ table, field: `${singular(table)}_id` })), public: t.public, employees: three ? choose(v["employees"] ?? "edit", ["nothing", "read", "edit"] as const, "choice", "employees") : "edit" };
+      // What only the panel can set, such as another name for people to read, stays.
+      const next: TableSpec = { ...t, fields: fields.map((f) => { const old = t.fields.find((x) => x.name === f.name); return { ...(old?.label === undefined ? {} : { label: old.label }), ...(old?.was === undefined ? {} : { was: old.was }), ...f }; }), belongsTo: [...parents].map((table) => t.belongsTo.find((b) => b.table === table) ?? ({ table, field: `${singular(table)}_id` })), public: t.public, employees: three ? choose(v["employees"] ?? "edit", ["nothing", "read", "edit"] as const, "choice", "employees") : "edit" };
       const clash = next.belongsTo.find((b) => fields.some((f) => f.name === b.field));
       if (clash !== undefined) next.fields = fields.filter((f) => f.name !== clash.field);
       inOrder([...p.tables.filter((x) => x.name !== t.name), next]);
