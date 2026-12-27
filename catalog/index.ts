@@ -20,7 +20,7 @@ export interface SectionKind { says: string; shape: Shape; facts?: true; web?: t
 
 const title = { type: "text", max: 80 } as const;
 const intro = { type: "text", max: 220, optional: true } as const;
-export const ICONS = ["star", "heart", "shield", "clock", "map", "phone", "people", "tool", "leaf", "spark", "check", "chart", "mail", "home", "calendar", "gift", "truck", "coffee", "food", "book", "camera", "music", "bolt", "sun", "key", "money", "chat", "globe", "award", "target"] as const;
+export const ICONS = ["star", "heart", "shield", "clock", "map", "phone", "people", "tool", "leaf", "spark", "check", "chart", "mail", "home", "calendar", "gift", "truck", "coffee", "food", "book", "camera", "music", "bolt", "sun", "key", "money", "chat", "globe", "award", "target", "wine", "cake", "car", "bike", "plane", "ship", "bus", "bed", "bath", "scissors", "brush", "palette", "pen", "school", "baby", "paw", "flower", "tree", "sea", "mountain", "fire", "snow", "moon", "lock", "laptop", "code", "box", "shop", "building", "health"] as const;
 const icon = { type: "choice", of: ICONS } as const;
 const action = { type: "link", optional: true } as const;
 
@@ -97,6 +97,12 @@ export const HEADERS = {
   center: "logo in the middle, menu below it",
   floating: "a rounded bar that floats over the page",
   dark: "a dark bar with light words",
+  main: "a bar in the main colour",
+  pill: "logo on the left, the menu in a rounded label in the middle",
+  strip: "a thin line with phone and address above logo and menu",
+  tall: "a large logo above, the menu in its own line below",
+  split: "the menu on the left, the logo in the middle, a button on the right",
+  edge: "a thick line in the main colour above logo and menu",
   simple: "only the logo and a menu button, also on large screens",
 } as const;
 export type HeaderName = keyof typeof HEADERS;
@@ -105,6 +111,11 @@ export const FOOTERS = {
   dark: "the same columns on a dark ground",
   big: "a last invitation and the name in very large letters",
   center: "everything in the middle, quiet",
+  main: "the same columns on the main colour",
+  cards: "pages and contact details in cards side by side",
+  split: "contact details large on the left, pages on the right",
+  tower: "the name in very large letters on top, everything else below",
+  bar: "a row with the logo, the pages and a button",
   line: "one thin line, for very small sites",
 } as const;
 export type FooterName = keyof typeof FOOTERS;

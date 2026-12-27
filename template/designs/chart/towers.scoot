@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, items, small, top, turn } = props;
+const n = (x) => Number(String(x).replace(/,/g, "").match(/\d+(?:\.\d+)?/)?.[0] ?? 0);
+const most = Math.max(...items.map((x) => n(x.value)), 1);
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <dl class="flex items-end gap-2 border-b-2 border-primary md:gap-6">{items.map((item, i) => <div key={i} data-reveal class="flex min-w-0 flex-1 flex-col text-center"><dt class="order-3 sr-only">{item.label}</dt><dd class="order-1 mb-2 font-semibold break-words tabular-nums">{item.value}</dd><span class={`order-2 rounded-t-lg ${i % 2 === 0 ? "bg-primary" : "bg-second"}`} style={{ height: `${Math.max(4, (n(item.value) / most) * 256)}px` }} aria-hidden="true"></span></div>)}</dl><div class="mt-3 flex gap-2 md:gap-6" aria-hidden="true">{items.map((item, i) => <span key={i} class="min-w-0 flex-1 text-center text-small wrap-anywhere">{item.label}</span>)}</div>{small && <p class="mt-8 text-small text-muted-foreground">{small}</p>}
+</Band>

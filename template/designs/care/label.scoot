@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Points from "@/views/components/base/Points.scoot";
+import Sheet from "@/views/components/base/Sheet.scoot";
+const { id, title, text, yes, no, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <Sheet><div class="grid gap-8 md:grid-cols-2">{[["Do", yes, "check"], ["Do not", no, "shield"]].map(([name, points, icon], i) => <div key={i} class="min-w-0"><h3 class="mb-4 border-b pb-4 text-h3">{name}</h3><Points points={points} icon={icon} /></div>)}</div></Sheet>
+</Band>

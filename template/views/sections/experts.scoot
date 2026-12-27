@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import More from "@/views/components/base/More.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+const { id, title, text, items, seed, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class={`grid gap-4 sm:grid-cols-2 ${items.length === 2 || items.length === 4 ? "" : "lg:grid-cols-3"}`}>{items.map((item, i) => <li key={i} data-reveal data-card class="min-w-0 rounded-xl border bg-card p-6 text-card-foreground"><div class="flex items-center gap-4"><Photo image={item.image} seed={seed + i} at={`items.${i}.image`} class="size-24 shrink-0 rounded-full" sizes="6rem" /><div class="min-w-0"><h3 class="text-h3 break-words">{item.name}</h3><p class="text-link">{item.role}</p></div></div>{item.text && <p class="mt-4 text-muted-foreground">{item.text}</p>}<More link={item.action} /></li>)}</ul>
+</Band>

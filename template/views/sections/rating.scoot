@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Stars from "@/views/components/base/Stars.scoot";
+const { id, title, text, score: value, from, count, quote, name, top, turn } = props;
+const score = Number(/\d+(?:\.\d+)?/.exec(String(value ?? ""))?.[0] ?? 0);
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <div data-reveal class="mx-auto grid max-w-4xl items-center gap-8 rounded-xl border bg-card p-6 text-card-foreground md:grid-cols-[auto_1fr] md:gap-16 md:p-16"><div class="text-center"><p class="text-mega text-link tabular-nums">{value}</p><div class="mt-4 flex justify-center"><Stars score={score} /></div><p class="mt-4 text-small text-muted-foreground">{[from, count].filter(Boolean).join(", ")}</p></div>{quote && <figure class="min-w-0"><blockquote class="text-h3 break-words">{quote}</blockquote>{name && <figcaption class="mt-4 text-muted-foreground">{name}</figcaption>}</figure>}</div>
+</Band>

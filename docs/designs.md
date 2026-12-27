@@ -135,7 +135,7 @@ If you change the rules in `catalog/designs/fit.ts`, run `node scripts/fit.ts`. 
 
 ## Adding your own section (escape hatch)
 
-The 42 built-in sections are not a lock. If you need one small part that is only yours, write it as a `.scoot` file. You need a little HTML and JavaScript; the questions, the panel and the design menu will not manage it.
+The 84 built-in sections are not a lock. If you need one small part that is only yours, write it as a `.scoot` file. You need a little HTML and JavaScript; the questions, the panel and the design menu will not manage it.
 
 1. **Write your section** in `src/views/sections/note.scoot`:
 

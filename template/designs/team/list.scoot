@@ -1,0 +1,8 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+const { id, title, text, items, seed, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="divide-y border-y">{items.map((item, i) => <li key={i} data-reveal class="flex items-center gap-6 py-4"><Photo image={item.image} seed={seed + i} at={`items.${i}.image`} class="size-16 shrink-0 rounded-full" sizes="4rem" /><div class="min-w-0"><h3 class="text-h3 break-words">{item.name}</h3><p class="text-muted-foreground">{item.role}</p></div></li>)}</ul>
+</Side>

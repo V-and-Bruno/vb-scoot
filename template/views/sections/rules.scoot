@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Count from "@/views/components/base/Count.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ol class="grid gap-x-16 gap-y-8 md:grid-cols-2">{items.map((item, i) => <li key={i} data-reveal class="flex min-w-0 gap-6"><Count n={i + 1} tone="line" /><div class="min-w-0"><h3 class="text-h3 break-words">{item.title}</h3>{item.text && <p class="mt-2 text-muted-foreground">{item.text}</p>}</div></li>)}</ol>
+</Band>

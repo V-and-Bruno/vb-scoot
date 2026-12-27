@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class={`grid items-stretch gap-4 ${items.length === 3 ? "lg:grid-cols-3" : "md:grid-cols-2"}`}>{items.map((item, i) => <li key={i} data-reveal data-card class="min-w-0 rounded-xl border bg-card p-6 text-card-foreground md:p-8"><Icon name="award" box /><h3 class="mt-6 text-h2 break-words">{item.name}</h3><p class="mt-1 mb-6 text-link">{item.need}</p><Points points={item.points} /></li>)}</ul>
+</Band>

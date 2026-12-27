@@ -1,0 +1,6 @@
+---
+import Icon from "@/views/components/base/Icon.scoot";
+// Short points, each with a mark in front: check, or any other icon.
+const { points = [], icon = "check", class: extra = "grid gap-3" } = props;
+---
+{points.length > 0 && <ul class={extra}>{points.map((p, i) => <li key={i} class="flex gap-3"><span class="mt-1 shrink-0 text-link"><Icon name={icon} /></span><span class="min-w-0 break-words">{p}</span></li>)}</ul>}

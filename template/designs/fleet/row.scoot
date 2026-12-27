@@ -1,0 +1,12 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Meta from "@/views/components/base/Meta.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+import Price from "@/views/components/base/Price.scoot";
+import Swipe from "@/views/components/base/Swipe.scoot";
+const { id, title, text, items, seed, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <Swipe>{items.map((item, i) => <li key={i} class="flex w-96 max-w-[90%] flex-col"><Photo image={item.image} seed={seed + i} at={`items.${i}.image`} class="aspect-[4/3] rounded-xl" /><h3 class="mt-4 text-h2 break-words">{item.name}</h3><Meta facts={[["people", item.seats], ["check", item.points?.[0]]]} class="mt-2 mb-4" /><div class="mt-auto flex flex-wrap items-center gap-6"><Price price={item.price} per={item.per} /><Action link={item.action} variant="outline" /></div></li>)}</Swipe>
+</Band>

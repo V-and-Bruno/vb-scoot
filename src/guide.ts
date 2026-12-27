@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, paletteFromNotes, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
+import { type HeroName, BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, picturesIn, paletteFromNotes, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
@@ -12,7 +12,7 @@ import type { Project } from "./project.ts";
 import { checkShape, describe, isObject, readAnswer, toJsonSchema, type Field, type Json, type Shape } from "./schema.ts";
 import { FIELD_TYPES, columnsOf, label, singular, type FieldType, type Layer, type PageSpec, type TableSpec, snake } from "./spec.ts";
 import { inOrder } from "./tables.ts";
-import { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
+import { apart, checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
 import { an, listOf, listSchema, menu, pick, short } from "./guide/schema.ts";
 import { ALIAS, FIRST_CONTACT, HAPPENS, PEOPLE, RESERVED, forTeam, inboxes, isPrivate, plural } from "./guide/tables.ts";
 import { NO_FORM, anchors, checkTitle, fits, opens, wantsOnePage } from "./guide/content.ts";
@@ -172,7 +172,7 @@ export class Guide {
       const brand = checkShape(readAnswer(a), shape, "brand", this.p.known);
       if (!this.p.notes.toLowerCase().includes(String(brand["name"]).toLowerCase())) throw new ScootError("fact.unknown", `The user never mentioned the name ${JSON.stringify(brand["name"])}.`, "Use the name exactly as the user wrote it, or ask them.", { where: "brand.name" });
       checkFacts(this.p.notes, "brand", brand, "brand");
-      this.p.save("src/data/brand.json", { ...brand, email: brand["email"] ?? EMAIL_IN.exec(this.p.notes)?.[0] ?? null, phone: brand["phone"] ?? PHONE_IN.exec(this.p.notes)?.[0] ?? null, address: brand["address"] ?? null });
+      this.p.save("src/data/brand.json", { ...brand, email: brand["email"] ?? EMAIL_IN.exec(this.p.notes)?.[0] ?? null, phone: brand["phone"] ?? PHONE_IN.exec(this.p.notes)?.[0] ?? null, address: typeof brand["address"] === "string" ? apart(this.p.notes, brand["address"]) : null });
       if (wantsOnePage(this.p.notes) && this.p.pages.length === 0) {
         const name = String(brand["name"]), tagline = String(brand["tagline"]), desc = String(brand["description"]);
         const title = `${name} — ${tagline}`.length <= 60 ? `${name} — ${tagline}` : name;
@@ -254,8 +254,8 @@ export class Guide {
     const names = HERO_NAMES.filter((n) => { const h = heroOf(n); return !taken.has(n) && (pictures || h.photo === undefined) && (h.extra !== "form" || this.#canSend) && (home ? h.group !== "story" : quiet(h) && h.extra === undefined); });
     return { id: `hero:${page.name}`, title: `The design of the top of "${page.name}"`, ask: () => {
       let n = 0;
-      return `${this.#facts(500)}\n\nThis is what people see first on "${page.name}". Choose the design that fits. ${home ? "Be bold: a strong picture or a strong form is remembered." : "This is a page inside the site, so it is calmer than the first one."}\n${Object.entries(HERO_GROUPS).map(([g, says]) => { const here = names.filter((x) => heroOf(x).group === g); return here.length === 0 ? "" : `\n${says}:\n${here.map((x) => `${(n += 1)}. ${x}: ${heroOf(x).says}`).join("\n")}\n`; }).join("")}\nAnswer with one number.`;
-    }, take: (a) => { const order = Object.keys(HERO_GROUPS).flatMap((g) => names.filter((x) => heroOf(x).group === g)); setHero(this.p, page.name, pick(a, order, "design")); return []; } };
+      return `${this.#facts(500)}\n\nThis is what people see first on "${page.name}". Choose the design that fits. ${home ? "Be bold: a strong picture or a strong form is remembered." : "This is a page inside the site, so it is calmer than the first one."}\n${Object.entries(HERO_GROUPS).map(([g, says]) => { const here = this.#few(names, page.name, g); return here.length === 0 ? "" : `\n${says}:\n${here.map((x) => `${(n += 1)}. ${x}: ${heroOf(x).says}`).join("\n")}\n`; }).join("")}\nAnswer with one number.`;
+    }, take: (a) => { const order = Object.keys(HERO_GROUPS).flatMap((g) => this.#few(names, page.name, g)); setHero(this.p, page.name, names.find((x) => x === a.trim().toLowerCase()) ?? pick(a, order, "design")); return []; } };
   }
   #layers = (): Step => this.#choice("layers", "Who can sign in", "Visitors never sign in. Who does?", { owner: "only the owner; one kind of sign-in that can do everything", team: "the owner and employees; employees work with records, only the owner changes the site" }, (who) => this.p.setConfig({ layers: who === "team" ? 3 : 2 }));
   #auth = (): Step => this.#choice("auth", "How signing in works", "When in doubt, take the first.", { "better-auth": "sessions kept in the database by Better Auth; signing someone out works at once", "jwt": "a signed token in a cookie; fewer database reads" }, (auth) => this.p.setConfig({ auth: auth as "jwt" }));
@@ -403,6 +403,7 @@ export class Guide {
     const files = (ends: RegExp): string[] => this.p.files("public").map((f) => f.slice("public".length)).filter((f) => ends.test(f) && /^[\w\-./]+$/.test(f)).slice(0, 12);
     if (kind === "video") return [...files(/\.(?:mp4|webm)$/i), ...new Set(this.p.notes.match(/https:\/\/(?:www\.|m\.)?(?:youtube\.com|youtu\.be|vimeo\.com)\/[\w\-/?=&%]+/g) ?? [])];
     if (kind === "download") return files(/\.(?:pdf|docx?|xlsx?|pptx?|csv|zip|epub|ics)$/i);
+    if (kind === "social") return [...new Set(this.p.notes.match(/https:\/\/(?:www\.)?(?:instagram|facebook|tiktok|linkedin|pinterest|threads|snapchat|x)\.(?:com|net)\/[\w\-./@?=&%]*[\w/]/g) ?? [])];
     if (kind === "countdown") return datesIn(this.p.notes).filter((d) => Date.parse(`${d} UTC`) > Date.now());
     return [];
   }
@@ -457,6 +458,11 @@ export class Guide {
       return notes;
     } };
   }
+  /** At most eight designs of a group, so the question stays short. Another business sees another eight; vbs set hero shows all. */
+  #few(names: readonly HeroName[], page: string, group: string): HeroName[] {
+    const all = names.filter((x) => heroOf(x).group === group), turn = [...`${this.p.brand.name}/${page}`].reduce((n, c) => (n * 31 + c.codePointAt(0)!) % 9973, 7) % Math.max(1, all.length);
+    return all.length <= 8 ? all : [...all.slice(turn), ...all.slice(0, turn)].slice(0, 8);
+  }
   get #chat(): string | null { return chatOf(this.p.notes, this.p.brand.phone); }
   /** Nobody should have to look for the way to order: a button that says so opens the chat, not a section with a number in it. */
   #orders(content: Json): string[] {
@@ -494,13 +500,15 @@ export class Guide {
       const one: Field = { type: "choice", of: there };
       if (s.section === "video") return { ...words, video: one };
       if (s.section === "countdown") return { ...words, day: one };
-      return { ...words, items: { ...(words["items"] as Field & { type: "list" }), of: { ...(words["items"] as Field & { type: "list" }).of, file: one } } };
+      return { ...words, items: { ...(words["items"] as Field & { type: "list" }), of: { ...(words["items"] as Field & { type: "list" }).of, [s.section === "social" ? "url" : "file"]: one } } };
     }
     const h = heroOf(s.design ?? "classic"), out: Record<string, Field> = { ...full };
     delete out["style"];
     const pictures = Object.keys(this.p.images).length > 0 && (h.media !== undefined || h.photo === true);
     if (pictures) out["image"] = { type: "image" }; else delete out["image"];
-    if (!pictures || (h.media !== "trio" && h.media !== "strip") || Object.keys(this.p.images).length < 3) { delete out["image2"]; delete out["image3"]; }
+    const many = pictures && Object.keys(this.p.images).length >= picturesIn(h) ? picturesIn(h) : 1;
+    if (many < 2) delete out["image2"];
+    if (many < 3) delete out["image3"];
     if (h.extra === undefined || h.extra === "form") delete out["points"]; else out["points"] = { type: "words", min: 3, max: 4, each: 40, hint: "good points of two to five words" };
     return out;
   }
@@ -529,6 +537,7 @@ export class Guide {
       const notes = [...anchors(p, page, content), ...this.#orders(content)];
       // A contact section without the number or the address the user gave helps nobody.
       if (s.section === "contact") for (const way of ["phone", "email"] as const) if (content[way] === undefined && p.brand[way] !== null) { content[way] = p.brand[way]; notes.push(`The ${way} was added: ${p.brand[way]}.`); }
+      if (typeof content["address"] === "string") content["address"] = apart(p.notes, content["address"]);
       if (s.section === "menu" || s.section === "products") notes.push(...ownPrices(p.notes, content));
       // The same sentence under every dish says nothing about any of them.
       if (s.section === "menu" || s.section === "products") {

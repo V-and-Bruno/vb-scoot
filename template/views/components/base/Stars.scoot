@@ -1,0 +1,6 @@
+---
+// Five stars, as many of them full as the score says.
+const { score = 0 } = props;
+const star = "M12 2l3 6.6 7.1.8-5.3 4.8 1.5 7L12 17.6 5.7 21.2l1.5-7L1.9 9.4 9 8.6z";
+---
+<span class="flex gap-1" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <span key={i} class="relative block size-8"><svg viewBox="0 0 24 24" class="absolute inset-0 size-8 text-primary/20" fill="currentColor"><path d={star} /></svg><span class="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${Math.max(0, Math.min(1, score - i)) * 100}%` }}><svg viewBox="0 0 24 24" class="size-8 max-w-none text-primary" fill="currentColor"><path d={star} /></svg></span></span>)}</span>

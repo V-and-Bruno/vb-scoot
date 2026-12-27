@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Count from "@/views/components/base/Count.scoot";
+import Where from "@/views/components/base/Where.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid gap-8 md:grid-cols-2">{items.map((item, i) => <li key={i} data-reveal class="flex min-w-0 gap-6 border-t-4 border-primary pt-6"><Count n={i + 1} /><div class="grid min-w-0 gap-2"><h3 class="text-h2 break-words">{item.name}</h3><Where place={item.address} />{item.hours && <p class="text-muted-foreground">{item.hours}</p>}{item.phone && <p><a class="font-semibold tabular-nums underline underline-offset-4" href={`tel:${item.phone.replace(/[^+\d]/g, "")}`} data-event="click_phone">{item.phone}</a></p>}</div></li>)}</ul>
+</Band>

@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Count from "@/views/components/base/Count.scoot";
+import Meta from "@/views/components/base/Meta.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, image, serves, long, needs, steps, seed, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div class="grid items-start gap-8 md:grid-cols-[2fr_3fr] md:gap-16"><div data-reveal class="min-w-0 overflow-hidden rounded-xl border bg-card"><Photo image={image} seed={seed} class="aspect-[4/3]" /><div class="p-6 md:p-8"><Meta facts={[["people", serves], ["clock", long]]} class="mb-6" /><Points points={needs} icon="leaf" /></div></div><ol class="grid min-w-0 gap-8">{steps.map((s, i) => <li key={i} data-reveal class="flex gap-6"><Count n={i + 1} /><p class="min-w-0 pt-2 text-lead break-words">{s}</p></li>)}</ol></div>
+</Band>

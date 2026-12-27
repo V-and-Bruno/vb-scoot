@@ -1,0 +1,8 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <dl class="overflow-hidden rounded-xl border bg-card">{items.map((item, i) => <div key={i} data-reveal class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b p-6 last:border-b-0"><dt class="flex min-w-0 gap-3 font-semibold"><span class="mt-0.5 text-link"><Icon name="calendar" /></span><span class="min-w-0 break-words">{item.day}</span></dt><dd class="text-lead tabular-nums">{item.time}</dd></div>)}</dl>
+</Side>

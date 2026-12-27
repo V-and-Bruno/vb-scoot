@@ -6,6 +6,7 @@ import { heroOf } from "../heroes.ts";
 import { LISTS } from "./lists.ts";
 import { MEDIA } from "./media.ts";
 import { MORE } from "./more.ts";
+import { TRADE_DESIGNS } from "./trades.ts";
 
 // One section, many designs. A design changes how a section looks and moves, never its words, so any of them can be
 // swapped at any time. Each one is a file: template/designs/<section>/<name>.scoot. The first one is the section as it is
@@ -21,7 +22,7 @@ export interface Design {
   top?: Edge; bottom?: Edge; move?: Move;
 }
 export type Designs = Record<string, Record<string, Design>>;
-export const DESIGNS: Designs = { ...LISTS, ...MEDIA, ...MORE };
+export const DESIGNS: Designs = { ...LISTS, ...MEDIA, ...MORE, ...TRADE_DESIGNS };
 export const designsOf = (section: string): string[] => (Object.hasOwn(DESIGNS, section) ? Object.keys(DESIGNS[section]!) : []);
 
 const count = (content: Record<string, unknown>): number => ([content["items"], content["plans"], content["groups"], content["names"], content["points"]].find(Array.isArray) as unknown[] | undefined)?.length ?? 1;

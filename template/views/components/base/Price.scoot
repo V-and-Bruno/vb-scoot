@@ -1,0 +1,5 @@
+---
+// A price, and what it is for: AED 30 a month.
+const { price, per, class: extra = "" } = props;
+---
+{price && <p class={`text-link tabular-nums ${extra}`}><strong class="text-h3 break-words">{price}</strong>{per && <span class="text-small text-muted-foreground"> {per}</span>}</p>}

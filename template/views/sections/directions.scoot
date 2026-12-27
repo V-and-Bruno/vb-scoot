@@ -1,0 +1,9 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+import Where from "@/views/components/base/Where.scoot";
+const { id, title, text, address, items, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid gap-8">{items.map((item, i) => <li key={i} data-reveal class="flex gap-6"><Icon name={item.icon} box /><div class="min-w-0"><h3 class="text-h3 break-words">{item.title}</h3><p class="mt-1 text-lead text-muted-foreground">{item.text}</p></div></li>)}</ul>{address && <p class="mt-8 border-t pt-8 text-h3"><Where place={address} /></p>}
+</Side>

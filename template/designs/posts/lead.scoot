@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import More from "@/views/components/base/More.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div class={`grid gap-8 ${items.length > 1 ? "md:grid-cols-[3fr_2fr] md:gap-16" : ""}`}>{items.slice(0, 1).map((item) => <article key="1" data-reveal class="min-w-0 rounded-xl p-6 on-main md:p-8"><p class="font-semibold">{item.when}</p><h3 class="mt-4 text-h1 break-words">{item.title}</h3><p class="mt-4 text-lead">{item.text}</p>{item.action && <p class="mt-6"><a class="font-semibold underline underline-offset-4" href={item.action.to} data-event={item.action.event}>{item.action.label} →</a></p>}</article>)}{items.length > 1 && <ul class="min-w-0 divide-y">{items.slice(1).map((item, i) => <li key={i} data-reveal class="py-6 first:pt-0"><p class="text-small font-semibold text-link">{item.when}</p><h3 class="mt-1 text-h3 break-words">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p><More link={item.action} /></li>)}</ul>}</div>
+</Band>

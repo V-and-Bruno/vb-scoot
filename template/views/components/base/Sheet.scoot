@@ -1,0 +1,5 @@
+---
+// A framed sheet in the middle of the page, like something printed.
+const { children } = props;
+---
+<div data-reveal class="mx-auto max-w-3xl rounded-xl border bg-card p-3 text-card-foreground shadow-lg"><div class="rounded-lg border border-primary/40 p-6 md:p-16">{children}</div></div>
