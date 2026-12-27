@@ -8,10 +8,8 @@ import type { Part } from "./index.ts";
 //   swipe    [data-track] with items: a row to swipe, with arrows.
 //   cover    [data-track] with items of one width: like swipe, the middle one in front and the others turned away.
 //   pile     the cards themselves: each stays in place while the next one comes over it.
-//   tabs     parts with data-tab="Name": one is shown, the names become tabs. Give each part a heading for pages without a script.
 //   fade     [data-track] with items: one at a time. data-self: they change by themselves, with a button to stop.
 //   flip     [data-front] and [data-back]: a card that turns over with a button in its lower right corner. Leave room for it.
-//   wipe     two pictures in boxes of one shape: drag the line between them, such as before and after.
 // Without a script all of them show everything. The CSS is in template/effects/parts.css.
 
 const ICONS = { back: "M15 18l-6-6 6-6", on: "M9 6l6 6-6 6", up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", pause: "M8 5v14M16 5v14", play: "M7 5l12 7-12 7z", turn: "M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5", close: "M6 6l12 12M18 6L6 18" };
@@ -37,7 +35,6 @@ const trackOf = (el: HTMLElement): [HTMLElement, HTMLElement[]] | null => { cons
 /** A button at the end of a row stays reachable, or the keyboard would lose its place. */
 const off = (b: HTMLElement, is: boolean): void => { if (is) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled"); };
 const nameOf = (el: HTMLElement): string => el.closest("[data-section]")?.querySelector("h1, h2")?.textContent ?? "Items";
-let made = 0;
 
 const swipe: Part = (el, calm) => {
   const found = trackOf(el);

@@ -202,7 +202,7 @@ export function createSite(site: Site) {
     api.post("/login", async (c) => {
       const body = await bodyOf(c);
       const email = String(body["email"] ?? ""), pass = String(body["password"] ?? "");
-      if (email.length > 254 || pass.length > 200) return c.json({ error: "That email or password is not right." }, 401);
+      if (email.length > 254 || pass.length > 200) return c.json({ error: "The email or the password is not right." }, 401);
       const problem = await signIn(c, c.get("db"), config, email, pass);
       return problem === null ? c.json({ ok: true }) : c.json({ error: problem }, 401);
     });
@@ -324,7 +324,7 @@ export function createSite(site: Site) {
     });
     // ---- what visitors sent with the ready-made forms ----
     api.get("/messages", async (c) => { need(c, "employee"); return c.json((await c.get("db").select().from(own.messages).orderBy(desc(own.messages.at)).limit(200)).map((m) => ({ ...m, content: JSON.parse(m.content) }))); });
-    const idParam = (c: Context): number => { const n = Number(c.req.param("id")); if (!Number.isSafeInteger(n) || n <= 0) throw new Refused(400, "That number is not valid."); return n; };
+    const idParam = (c: Context): number => { const raw = c.req.param("id") ?? ""; const n = /^\d+$/.test(raw) ? Number(raw) : NaN; if (!Number.isSafeInteger(n) || n <= 0) throw new Refused(400, "That number is not valid."); return n; };
     api.put("/messages/:id", async (c) => { need(c, "employee"); await c.get("db").update(own.messages).set({ done: (await bodyOf(c))["done"] === true }).where(eq(own.messages.id, idParam(c))); return c.json({ ok: true }); });
     api.delete("/messages/:id", async (c) => { need(c, "admin"); await c.get("db").delete(own.messages).where(eq(own.messages.id, idParam(c))); return c.json({ ok: true }); });
     api.notFound((c) => c.json({ error: "There is nothing here." }, 404));

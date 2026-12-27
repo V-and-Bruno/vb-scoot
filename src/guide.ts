@@ -33,9 +33,9 @@ const ENOUGH = 2800, PLENTY = 5000;
 /** A button that is about ordering. */
 const ORDER = /\b(?:order|buy|chat|whats\s?app)\b/i;
 const pricesIn = (notes: string): number => notes.match(/[$€£₹]\s?\d|\d\s?(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?|pounds?)\b)/gi)?.length ?? 0;
-const EMAIL_IN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/, PHONE_IN = /\+?\d[\d ()-]{6,}\d/g, DATE_OR_YEAR = /\b(?:\d{4}-\d{2}-\d{2}|\d{4}\s*-\s*\d{4})\b/g;
+const EMAIL_IN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/, PHONE_IN = /\+?\d[\d ()-]{6,}\d/g, DATE_OR_YEAR = /\b(?:\d{4}-\d{2}-\d{2}|(?:19|20)\d{2}\s*-\s*(?:19|20)\d{2})\b/g;
 function phoneIn(text: string): string | null {
-  for (const m of text.replace(DATE_OR_YEAR, " ").matchAll(PHONE_IN)) {
+  for (const m of text.replace(DATE_OR_YEAR, "; ").matchAll(PHONE_IN)) {
     if (m[0].replace(/\D/g, "").length >= 7) return m[0].trim();
   }
   return null;
