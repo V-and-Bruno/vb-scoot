@@ -1,6 +1,6 @@
 {
   "name": "create-vb-scoot",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Start a VB Scoot website: npm create vb-scoot",
   "license": "Apache-2.0",
   "author": "V and Bruno LLC (https://vandbruno.net/)",
@@ -9,6 +9,9 @@
     "url": "git+https://github.com/V-and-Bruno/vb-scoot.git",
     "directory": "create"
   },
+  "homepage": "https://github.com/V-and-Bruno/vb-scoot#readme",
+  "bugs": "https://github.com/V-and-Bruno/vb-scoot/issues",
+  "keywords": ["website", "framework", "cloudflare", "local-ai", "local-llm", "static-site", "web-app", "website-builder", "vb-scoot"],
   "type": "module",
   "engines": {
     "node": ">=22.18"

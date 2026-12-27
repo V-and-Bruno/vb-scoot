@@ -35,7 +35,7 @@ const { version } = JSON.parse(readFileSync(new URL("package.json", import.meta.
 const from = process.env.VB_SCOOT_FROM ?? `^${version}`;
 mkdirSync(root, { recursive: true });
 writeFileSync(join(root, "package.json"), `${JSON.stringify({ private: true, createdBy: "create-vb-scoot", devDependencies: { "vb-scoot": from } }, null, 2)}\n`);
-console.log("\nGetting VB Scoot. This takes a minute or so, once.");
+console.log("\nGetting VB Scoot. This can take a few minutes, once.");
 // One fixed line, so the shell that npm needs on Windows has nothing to misread. Scripts of packages stay off.
 const got = spawnSync("npm install --ignore-scripts --no-fund --no-audit --loglevel=error", { cwd: root, shell: true, stdio: ["ignore", "ignore", "inherit"], windowsHide: true });
 if (got.status !== 0) {

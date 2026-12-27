@@ -97,7 +97,7 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     const started = flags.get("started"); // the name, when "npm create vb-scoot" has already installed everything
     let ready = started !== undefined;
     if (!ready && !flags.has("no-install")) {
-      say("\nGetting the parts it needs. This takes a minute or two, once.");
+      say("\nGetting the parts it needs. This can take a few minutes, once.");
       // One fixed line, so the shell that npm needs on Windows has nothing to misread. Scripts of packages stay off.
       ready = spawnSync("npm install --ignore-scripts --no-fund --no-audit --loglevel=error", { cwd: p.root, shell: true, stdio: ["ignore", "ignore", "inherit"], windowsHide: true }).status === 0;
       if (ready) new History(p.root).save("installed");

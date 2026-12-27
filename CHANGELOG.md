@@ -2,6 +2,12 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.6.2
+
+- The README shows four results, real questions with their answers, a refusal, and some of the components.
+- The page of the starter on npm says what it does, how to begin and where to find help.
+- The starter says honestly that getting everything can take a few minutes.
+
 ## 0.6.1
 
 - **Every command and every topic in one place.** `vbs docs commands` lists all commands by what you want to do; four were missing. `vbs docs` lists every topic with what it is about. Each command has its own help: `vbs docs image` or `vbs image --help`. The name of a list, such as `vbs docs customers`, shows its fields and its address.

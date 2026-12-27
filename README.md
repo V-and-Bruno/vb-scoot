@@ -13,6 +13,23 @@ Built for Cloudflare. Your words stay on your machine.</p>
 
 <p align="center"><sub>A real run: a 4B model on a laptop with a 6 GB graphics card, from one paragraph to a finished website in about 3 minutes.</sub></p>
 
+## What comes out
+
+Two made-up businesses. Models of about 15B, running on a home PC, answered the questions. VB Scoot wrote all the code.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/media/site-pine-wheel.webp" alt="The home page of Pine Wheel, a bicycle workshop: a large serif title on soft green and a short form for a repair request"><br><b>Pine Wheel</b>, a bicycle workshop. Repairs, rentals, courses, and an app for the team.</td>
+<td width="50%"><img src="docs/media/site-tide-workshop.webp" alt="The home page of Tide Workshop, a shared workshop: a bold title on pale blue and a form to book a bench"><br><b>Tide Workshop</b>, a shared workshop. 12 lists in the panel: classes, machines, memberships and more.</td>
+</tr>
+<tr>
+<td><img src="docs/media/site-bold.webp" alt="The same Pine Wheel page with very large white words on deep blue and a lime button"><br><b>Pine Wheel again:</b> the same words, other colours, another top.</td>
+<td><img src="docs/media/site-elegant.webp" alt="The same Pine Wheel page in dark blue with a classic font and artwork in a tall arch"><br><b>And once more.</b> Each look is a few short commands, such as <code>vbs set look elegant</code>.</td>
+</tr>
+</table>
+
+The shapes in the arch are drawn by VB Scoot in the colours of the site. They stand in until you add a photo.
+
 ## Start
 
 You need [Node.js](https://nodejs.org) 22.18 or newer, and [Git](https://git-scm.com).
@@ -21,7 +38,7 @@ You need [Node.js](https://nodejs.org) 22.18 or newer, and [Git](https://git-scm
 npm create vb-scoot my-site
 ```
 
-It gets everything ready by itself, which takes a minute or two the first time. Then:
+It gets everything ready by itself, which can take a few minutes the first time. Then:
 
 ```
 cd my-site
@@ -39,6 +56,73 @@ That is any model server on this computer that speaks the OpenAI format, such as
 **Which model?** We recommend a 9B model, or a mixture-of-experts (MoE) model of about 15B. A 4B model can finish a site too, but the result changes more from run to run, so check every page.
 
 > **Prefer clicking to typing?** Use [VB Harness](https://github.com/V-and-Bruno/vb-harness-for-agentic-building), our free app for local models. We recommend it for VB Scoot.
+
+## How a model works with it
+
+The model never sees your whole project and never writes code. It gets one question, sends one answer, and gets the next question. These are real questions and answers from Pine Wheel, shortened where you see "…".
+
+**Most answers are a number.**
+
+```
+STEP 4 of 63: The colours
+
+Choose the colours. If the user named a colour, take the closest.
+
+1. leaf: leaf green with lemon
+2. mint: mint with deep teal
+3. olive: olive with tomato red
+…
+Answer with one number.
+```
+The model answered:
+
+```
+1
+```
+
+**Some are a few words.** The question says what is needed, how long it may be, and which facts are known.
+
+```
+STEP 37 of 63: The words of "features" on "home"
+
+Section "features": what you offer, as three to six cards …
+Answer with JSON:
+- "title": text, at most 80 characters
+- "items": a list of 3 to 6 objects …
+
+Use only facts from above: no invented numbers, …
+If this section does not fit after all, answer: drop
+```
+The model answered:
+
+```
+{"title": "What we offer at Pine Wheel", "items": [{"icon": "tool", "title": "Repairs",
+ "text": "City, road and cargo bike repairs, from a small service to a full service."}, …]}
+```
+
+**A bad answer is refused, and nothing changes.** Here a 4B model invented a number for a gym:
+
+```
+STOP fact.unknown
+What:  "2-4" is not something the user told us.
+Where: stats.items[1].value
+Why:   Made-up facts on a real website can hurt the business.
+Next:  Leave it out, or ask the user.
+```
+
+It sent the answer again without the number, and went on. For Pine Wheel, 60 answers were kept and 10 were refused.
+
+### What it asks
+
+| About | For example | The answer |
+|---|---|---|
+| **You** | What is the business called, who is it for, which prices may be shown? | your own words |
+| **The look** | mood, colours, fonts, the bar at the top, the end of the page | a number |
+| **What it keeps** | which lists, what each entry has, who may see it | a short list |
+| **The pages** | which pages, which sections on each, how the top looks | a short list, then numbers |
+| **The words** | the title, the cards, the questions and answers of one section | a few sentences |
+
+A small website is about 40 questions. An app with many lists is more: Pine Wheel took 60. You can stop at any time and go on later with `vbs next`.
 
 ## Why a framework
 
@@ -100,6 +184,24 @@ VB Scoot is made by V and Bruno, an engineering and design company. We build too
 - **Pictures** made small by themselves, and a logo turned into every icon size. No photo yet? Artwork in your colours is drawn in its place, and you are told where a photo belongs.
 - **A way back:** every answer is saved. `vbs undo` goes back, and typing it again returns.
 - **Its own manual:** `docs/APP.md` explains your site in plain words, and is rewritten at every build.
+
+### The same words, nine designs
+
+<p align="center"><img src="docs/media/nine-designs.webp" alt="One section of Pine Wheel in nine designs: a board, cards, large numbers, a fan of cards, a list beside the title, one large green card, rows with artwork, large lines, and a row to swipe" width="860"></p>
+
+This is one section, "what we offer". There are 84 kinds: prices, opening hours, menus, teams, questions, before and after, places and many more. Change one with `vbs set design:home/features fan`, or press the scooter in the preview.
+
+### Fields that are easy to answer
+
+<p align="center"><img src="docs/media/fields.webp" alt="Three of the eight looks for picking one of a few things: cards with a circle, frames with a tick, and one bar with the chosen part filled" width="860"></p>
+
+Three of the eight ways to pick one of a few. They work with the keyboard too.
+
+### The panel for your team
+
+<p align="center"><img src="docs/media/panel.webp" alt="The panel of Pine Wheel at /admin: a list of three bikes with search, a button to add one and a button to download the list" width="860"></p>
+
+"State" is empty on purpose. Nobody had said which bikes are free, so VB Scoot did not take the model's guess. The team fills it in.
 
 ## Sections that fit together
 
