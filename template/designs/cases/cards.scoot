@@ -5,5 +5,5 @@ import Pill from "@/views/components/base/Pill.scoot";
 const { id, title, text, items, top, turn } = props;
 ---
 <Band id={id} title={title} text={text} top={top} turn={turn}>
-  <ul class={`grid gap-4 ${items.length > 1 ? "md:grid-cols-2" : "max-w-3xl"}`}>{items.map((item, i) => <li key={i} data-reveal data-card class="flex min-w-0 flex-col rounded-xl border bg-card p-6 text-card-foreground md:p-8"><div><Pill>{item.name}</Pill></div><h3 class="mt-4 text-h3 break-words">{item.title}</h3><p class="mt-3 mb-6 text-muted-foreground">{item.before}</p><p class="mt-auto flex gap-3 border-t pt-6 font-semibold"><span class="mt-0.5 text-link"><Icon name="target" /></span><span class="min-w-0 break-words">{item.after}</span></p></li>)}</ul>
+  <ul class={`grid gap-4 ${items.length > 1 ? "md:grid-cols-2" : "max-w-3xl"}`}>{items.map((item, i) => <li key={i} data-reveal data-card class="flex min-w-0 flex-col rounded-xl border bg-card p-6 text-card-foreground md:p-8"><div><Pill>{item.name}</Pill></div><h3 class="mt-4 text-h3 break-words">{item.title}</h3><p class="mt-3 mb-6 text-muted-foreground">{item.before}</p><p class="mt-auto flex gap-3 border-t pt-6 font-semibold"><span class="mt-1 text-link"><Icon name="target" /></span><span class="min-w-0 break-words">{item.after}</span></p></li>)}</ul>
 </Band>

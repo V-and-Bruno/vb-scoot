@@ -10,6 +10,16 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 - The number in the contact section opens the WhatsApp chat when you order by chat, and a menu ends with a button to order.
 - `vbs doctor` warns when two sections of a page say the same thing, and when a price you gave is nowhere on the site.
 - Fixed: the dark frame around a film had no colour.
+- **Web apps get their forms.** A page for bookings, class signups or repairs gets the form for it, each page its own. Before, a site had one form at most.
+- The guide takes up to 8 pages and 10 lists in one answer (6 before).
+- A class or an event keeps its own day, time and teacher. They can no longer come from something else you said.
+- A section that only repeats another one is not taken. The guide names things you said that the page does not say yet.
+- A visitor is never asked for the state of their own request, a list of things always has names, and a word in another alphabet is not taken.
+- **A visitor can no longer confirm or pay their own booking.** What only your team decides is ignored when a visitor sends it. Before, someone who knew how could send it along with the form.
+- A form can only fill a list that visitors send to, never your list of machines. When a list comes after its page, the page still gets the form, with a name and an email address so your team can answer.
+- What you say later is asked for alone: pages and lists that are there already stay as they are.
+- A text that was stopped at its limit ends with a whole sentence.
+- A menu with very many pages stays behind the menu button, also on a computer. It used to run off the screen.
 - **A way to order.** When nobody gave a phone, WhatsApp or email, the guide asks how visitors should reach the business. The WhatsApp link can now be used on every section, and `vbs doctor` warns when a site has no way to get in touch. A model that rides alone is never asked for the number.
 - **Long descriptions are read whole.** A model that writes a section now sees up to 2,800 characters of what you said, and 5,000 for a price list. It used to see 1,300, so the end of a long menu was left out. A menu can have 8 groups in place of 4.
 - "The single home page" means one page.

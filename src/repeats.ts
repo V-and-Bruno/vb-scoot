@@ -18,8 +18,9 @@ const facts = (text: string): Set<string> => new Set([...(text.match(/\d[\d.,]*\
 const MAY = new Set(["hero", "cta", "banner", "contact", "message", "form", "records", "menu", "gallery", "video", "logos", "highlight"]);
 export interface Repeat { id: string; of: string }
 /** Sections whose words nearly all stand in one other section of the page. The later and shorter one is named. */
-export function repeats(p: Project, page: PageSpec): Repeat[] {
-  const all = page.sections.map((s) => ({ id: s.id, may: MAY.has(s.section), facts: facts(wordsIn(p.content(page.name, s.id) ?? {})) }));
+/** `next` is an answer that is not saved yet. */
+export function repeats(p: Project, page: PageSpec, next?: { id: string; content: unknown }): Repeat[] {
+  const all = page.sections.map((s) => ({ id: s.id, may: MAY.has(s.section), facts: facts(wordsIn(next?.id === s.id ? next.content : p.content(page.name, s.id) ?? {})) }));
   const out: Repeat[] = [];
   all.forEach((s, i) => {
     if (s.may || s.facts.size < 6) return;
@@ -27,6 +28,13 @@ export function repeats(p: Project, page: PageSpec): Repeat[] {
     if (of !== undefined) out.push({ id: s.id, of: of.id });
   });
   return out;
+}
+
+/** Up to three things the user said that this page does not say yet; what fits the page comes first. */
+export function unsaid(p: Project, page: PageSpec, next: unknown): string[] {
+  const here = facts([...page.sections.map((s) => wordsIn(p.content(page.name, s.id) ?? {})), wordsIn(next)].join(" ")), about = page.name.slice(0, 5);
+  return p.notes.split(/(?<=[\p{L}\d)][.!?])\s+(?=\p{Lu})|\n/u).map((x) => x.trim()).filter((x) => { const mine = [...facts(x)]; return x.length >= 30 && x.length <= 300 && mine.length >= 3 && mine.filter((f) => here.has(f)).length < mine.length / 2; })
+    .map((x, i) => ({ x, by: x.toLowerCase().includes(about) ? i : i + 1000 })).sort((a, b) => a.by - b.by).slice(0, 3).map(({ x }) => x);
 }
 
 const PRICE = /(?:[$€£₹]|\b(?:AED|USD|EUR|GBP|SAR|INR|Dhs?)\.?)\s?(\d[\d.,]*\d|\d)|(?<![\d.])(\d[\d.,]*\d|\d)\s?(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?)\b)/gi;
