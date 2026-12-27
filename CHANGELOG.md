@@ -2,6 +2,16 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.5.1
+
+- **Every command and every topic in one place.** `vbs docs commands` lists all commands by what you want to do; four were missing. `vbs docs` lists every topic with what it is about. Each command has its own help: `vbs docs image` or `vbs image --help`. The name of a list, such as `vbs docs customers`, shows its fields and its address.
+- Words from other tools lead to the right command: "add", "serve" or "publish" say what it is called here.
+- **Clearer help with pictures.** Each place says which picture fits there and how large it should be. A picture you added before is put in its place by its name: `vbs image fresh-bread --at home/hero`. A model can now do this too.
+- **Nothing gets lost without a word.** The guide says which field it left out and why, also when you answer a list a second time. More than 20 rows, a row without a name, and fields a list does not have are named instead of dropped.
+- The notes of a customer are kept, whatever kind of text they are called.
+- **The app refuses a field it does not have** and says which ones there are; before, it saved the rest and said nothing. A program that sent extra fields to `/api/…` gets an error now. A visitor's form is still saved, and `vbs dev` says in its window what was left out.
+- Adding a folder of pictures names every file it leaves out, also HEIC photos and those after the 60th.
+
 ## 0.5.0
 
 - **Everybody can use the site.** Every finished page is read once at each `vbs build`, also the parts you write yourself: headings, labels, names of buttons, descriptions, the language. Colours, keyboard, forms and calm movement were taken care of already. New: a button that stops what moves without an end, mistakes said at their field, more contrast for who asks for it, and `vbs set lang fr`. `vbs docs access`

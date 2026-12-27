@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
+import { ScootError } from "../errors.ts";
 import type { Project } from "../project.ts";
 import { PRICE } from "../repeats.ts";
 import { isObject, type Json } from "../schema.ts";
-import { label, nameColumn, singular, type TableField, type TableSpec } from "../spec.ts";
+import { label, nameColumn, singular, strangers, type TableField, type TableSpec } from "../spec.ts";
 import { datesIn } from "./facts.ts";
 import { HAPPENS, PEOPLE, isPrivate, takes } from "./tables.ts";
 
@@ -69,18 +70,22 @@ function told(f: TableField, raw: unknown, name: string, about: string[]): strin
 /** Turn an answer into rows. Things the user never named are left out, and what the user did not say about them stays empty. */
 export function readRows(p: Project, t: TableSpec, list: unknown[]): { rows: Row[]; notes: string[] } {
   const named = nameColumn(t), said = sentences(p.notes), rows: Row[] = [], strange: string[] = [], empty = new Set<string>();
-  for (const x of list.slice(0, MOST_ROWS)) {
-    if (!isObject(x)) continue;
+  const twice: string[] = [], unknown = new Set<string>(), links = new Set<string>(), short: string[] = [];
+  if (list.length > MOST_ROWS) throw new ScootError("rows.many", `These are ${list.length} rows; ${MOST_ROWS} is the most in one answer.`, `Send the first ${MOST_ROWS}. The rest can be added in the panel at /admin, or as in: vbs docs api`);
+  for (const [i, x] of list.entries()) {
+    if (!isObject(x) || String(x[named] ?? "").trim() === "") throw new ScootError("rows.name", `Row ${i + 1} has no "${named}".`, `Write each row as an object, such as {"${named}": "…"}.`, { where: `rows[${i}]` });
+    for (const k of strangers(t, x)) unknown.add(k);
+    for (const b of t.belongsTo) if (b.field in x) links.add(b.table);
     const name = String((x as Json)[named] ?? "").replace(/\s+/g, " ").trim().slice(0, 160), words = naming(name);
     const about = said.filter((s) => words.length > 0 && words.every((w) => has(s, w)));
     if (about.length === 0 || (!about.some(tells) && t.fields.length > 2)) { if (name !== "") strange.push(name); continue; }
-    if (rows.some((r) => String(r[named]).toLowerCase() === name.toLowerCase())) continue;
+    if (rows.some((r) => String(r[named]).toLowerCase() === name.toLowerCase())) { twice.push(name); continue; }
     // Sentences with facts count first; an instruction such as "a page for classes" says nothing about one of them.
     const facts = about.filter(tells), row: Row = {};
-    for (const f of t.fields) { row[f.name] = f.name === named ? name : told(f, (x as Json)[f.name], name, facts.length > 0 ? facts : about); if (row[f.name] === null) empty.add(f.name); }
+    for (const f of t.fields) { row[f.name] = f.name === named ? name : told(f, (x as Json)[f.name], name, facts.length > 0 ? facts : about); if (row[f.name] === null) empty.add(f.name); const sent = (x as Json)[f.name]; if (typeof sent === "string" && typeof row[f.name] === "string" && f.name !== named && ["string", "text"].includes(f.type) && sent.replace(/\s+/g, " ").trim().length > String(row[f.name]).length) short.push(`"${f.name}" of ${name}`); }
     rows.push(row);
   }
-  return { rows, notes: [...(strange.length > 0 ? [`Left out, because the user did not name it: ${strange.join(", ")}.`] : []), ...(rows.length > 0 && empty.size > 0 ? [`Some rows have no ${[...empty].map((x) => label(x).toLowerCase()).join(", ")}, because the user did not say it. It can be filled in in the panel.`] : [])] };
+  return { rows, notes: [...(strange.length > 0 ? [`Left out, because the user did not name it: ${strange.join(", ")}.`] : []), ...(rows.length > 0 && empty.size > 0 ? [`Some rows have no ${[...empty].map((x) => label(x).toLowerCase()).join(", ")}, because the user did not say it. It can be filled in in the panel.`] : []), ...(twice.length > 0 ? [`Named twice, kept once: ${twice.join(", ")}.`] : []), ...(unknown.size > 0 ? [`Not kept, because the list has no such field: ${[...unknown].join(", ")}. To keep it, add the field: vbs go table:${t.name}`] : []), ...(links.size > 0 ? [`Which of the ${[...links].map((x) => label(x).toLowerCase()).join(" and ")} a row belongs to is chosen in the panel.`] : []), ...(short.length > 0 ? [`Too long, so the end was cut off: ${short.join(", ")}.`] : [])] };
 }
 
 const quote = (v: Row[string] | undefined): string => (v === null || v === undefined ? "NULL" : typeof v === "number" ? String(v) : typeof v === "boolean" ? (v ? "1" : "0") : `'${v.replace(/'/g, "''")}'`);

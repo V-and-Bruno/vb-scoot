@@ -14,7 +14,7 @@ import { directionOf } from "../src/access.ts";
 import { LAYERS, columnsOf, label, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
 import { addPerson, address, checkPassword, otherAdmins, setPassword, signIn, signOut, tooMany, whoIs, type Db, type Person } from "./auth.ts";
 import { askerOf, mayRead as mayReadAs, offered, titleOf } from "../src/guide/tables.ts";
-import { Refused, crud, type Crud, type Table } from "./data.ts";
+import { Refused, crud, leftOut, type Crud, type Table } from "./data.ts";
 import type { Ctx, Router } from "./http.ts";
 import * as own from "./tables.ts";
 
@@ -412,7 +412,10 @@ export function createSite(site: Site) {
           if (await tooMany(db, `add:${address(c)}`, 10, 10)) throw new Refused(429, "That was a lot at once. Please wait ten minutes.");
         }
         const ctx: Ctx = { c, db, config, person, params: c.req.param() as Record<string, string>, body: async () => { const sent = body ?? await bodyOf(c); delete sent["website_url"]; return sent; }, page: async (name) => c.html(await show(name, await current(db, name), db, person)) };
+        const list = adding && route.method === "POST" ? site.tables.find((t) => route.path === `/api/${t.name}`) : undefined;
+        const lost = list === undefined || body === null ? [] : leftOut(list, body, Object.fromEntries(site.tables.map((t) => [t.name, t])));
         const answer = await route.run(ctx);
+        if (lost.length > 0 && config.stage === "development") console.warn(`CAREFUL: a visitor sent ${lost.join(", ")} to /api/${list!.name}. This was not kept: the list has no such field, or only the team fills it in.`);
         if (answer instanceof Response) return answer;
         if (adding && !c.req.header("content-type")?.includes("json")) return c.redirect(`${new URL(c.req.header("referer") ?? "/", c.req.url).pathname}?sent=1`, 303);
         // Visitors who add something learn that it worked, not what is stored.

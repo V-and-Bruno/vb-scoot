@@ -9,7 +9,7 @@ import { label, type PageSpec } from "./spec.ts";
 import { kindOfPage } from "./guide/ask.ts";
 
 /** A place on a page that could show a picture and does not. `at` is what `vbs image … --at` takes. */
-export interface Place { at: string; page: string; section: string; field: string; says: string }
+export interface Place { at: string; page: string; section: string; field: string; says: string; /** what kind of picture looks good there */ fits: string }
 const NTH = ["the picture", "the second picture", "the third picture"];
 
 /** Sections whose items each show a picture, and the designs of them that show none. */
@@ -17,6 +17,9 @@ const WITH_PICTURES = new Set(["products", "process", "rooms", "cases", "portfol
 /** Every section with a place for a picture, whatever its design. */
 export const PICTURED = new Set([...WITH_PICTURES, "owner", "team", "beforeafter", "video", "recipe", "special"]);
 const BARE = new Set(["cases/cards", "lineup/poster", "itinerary/line", "itinerary/undefined"]);
+
+/** Small models and people both ask: which picture, and how large? */
+const fitsIn = (kind: string): string => (kind === "hero" ? "a wide photo, at least 1600 pixels across" : kind === "team" || kind === "experts" || kind === "owner" ? "a photo of the face, at least 600 pixels across" : kind === "beforeafter" ? "the same view before and after, at least 1000 pixels across" : "a clear photo, at least 1000 pixels across");
 
 /** The picture fields of one section, by its design: "image", "image2", "items.0.image". */
 function fieldsOf(kind: string, content: Json, design: string | undefined): { field: string; says: string }[] {
@@ -40,7 +43,7 @@ export function pictureFields(p: Project): (Place & { filled: boolean })[] {
   return p.pages.flatMap((page) => page.sections.flatMap((s) => {
     const content = p.content(page.name, s.id);
     if (content === null) return [];
-    return fieldsOf(s.section, content, s.design).map(({ field, says }) => ({ at: `${page.name}/${s.id}${field === "image" ? "" : `/${field}`}`, page: page.name, section: s.id, field, says: `${says} in "${label(s.id.replaceAll("-", "_"))}" on the page "${page.name}"`, filled: read(content, field) !== undefined }));
+    return fieldsOf(s.section, content, s.design).map(({ field, says }) => ({ at: `${page.name}/${s.id}${field === "image" ? "" : `/${field}`}`, page: page.name, section: s.id, field, says: `${says} in "${label(s.id.replaceAll("-", "_"))}" on the page "${page.name}"`, fits: fitsIn(s.section), filled: read(content, field) !== undefined }));
   }));
 }
 export const missingPictures = (p: Project): Place[] => pictureFields(p).filter((x) => !x.filled);

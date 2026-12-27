@@ -63,6 +63,9 @@ for (const auth of [1, 2] as const) test(`a web app from the first question to t
     const book = (await admin("/api/books", "POST", { title: "Dune & sand", pages: 412, state: "in" })).json();
     assert.equal(book.id, 1);
     assert.equal((await admin("/api/books", "POST", { title: "x", pages: 1.5, state: "lost" })).json().fields.state, "Choose one of: in, out.");
+    const strange = await admin("/api/books", "POST", { title: "Lost", state: "in", notes: "Signed copy" });
+    assert.equal(strange.status, 400); assert.match(strange.json().error, /no field "notes" in books, so nothing was saved. The fields are: title, pages, state/);
+    assert.equal((await admin("/api/books?q=Lost")).json().total, 0);
     assert.equal((await admin("/api/loans", "POST", { reader: "Sam", due_on: "2027-02-30", book_id: 1 })).status, 400, "a day that does not exist");
     assert.equal((await admin("/api/loans", "POST", { reader: "Sam", due_on: "2027-02-20", book_id: 9 })).status, 400, "a book that does not exist");
     assert.equal((await admin("/api/loans", "POST", { reader: "Sam", due_on: "2027-02-20", book_id: 1 })).status, 201);

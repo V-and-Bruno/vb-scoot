@@ -11,6 +11,7 @@ import { History } from "./history.ts";
 import { ITEMS, chunks, help } from "./manual.ts";
 import { Project, VERSION } from "./project.ts";
 import { isObject } from "./schema.ts";
+import { putPicture } from "./pictures.ts";
 import { SETTINGS, setting, settingHelp } from "./settings.ts";
 import { EFFECT_KINDS, FIELD_KINDS } from "../catalog/index.ts";
 
@@ -25,8 +26,8 @@ const TOOLS = [
   { name: "scoot_move", description: "Go to another question, or list them all.", properties: { to: text('"back", "forward", "list", or the number or name of a step') }, required: ["to"] },
   { name: "scoot_say", description: "Save facts the USER told you, in their words. Never save something you made up.", properties: { facts: text("what the user said"), wrong: text("only when this corrects an earlier fact: the old words, exactly as they are saved") }, required: ["facts"] },
   { name: "scoot_set", description: 'Change how the site looks: the design of one section, the colours, a small touch. Without "value" it lists what can be chosen and changes nothing. Start with name "design" to see every section.', properties: { name: text(`"design" for all sections, "design:home/features" for one (page/section), "hero:home", or one of: ${LOOKS.join(", ")}`), value: text("one name from the list; leave it out to see the list") }, required: ["name"] },
-  { name: "scoot_docs", description: "Short help for one thing.", properties: { thing: text(`one of: ${Object.keys(ITEMS).join(", ")}; or "part 1" for the manual in parts`) }, required: ["thing"] },
-  { name: "scoot_image", description: "Add a picture from the project folder.", properties: { file: text("path inside the project folder"), alt: text("what the picture shows, in a few words"), name: text("a short name for it") }, required: ["file", "alt"] },
+  { name: "scoot_docs", description: "Short help for one thing.", properties: { thing: text(`one of: ${Object.keys(ITEMS).join(", ")}; the name of a list of this app; "topics" for what each is about; or "part 1" for the manual in parts`) }, required: ["thing"] },
+  { name: "scoot_image", description: "Add a picture from the project folder, or put one that is there already in its place.", properties: { file: text("path inside the project folder, or the name of a picture that was added before"), alt: text("what the picture shows, in a few words"), name: text("a short name for it"), at: text('where to show it, such as "home/hero". scoot_docs "pictures" lists the places') }, required: ["file"] },
   { name: "scoot_check", description: "Build the site and list what is still wrong. Use it when every question is answered.", properties: {}, required: [] },
 ] as const;
 
@@ -50,8 +51,12 @@ export async function use(p: Project, name: string, args: Record<string, unknown
         keep(`${asked} is ${value}`.slice(0, 80));
         return { text: said, failed: false };
       }
-      case "scoot_docs": { const thing = arg("thing"); const part = /^part\s*(\d+)$/i.exec(thing)?.[1]; if (part === undefined) return { text: help(thing), failed: false }; const all = chunks(); const one = all[Number(part) - 1]; if (one === undefined) throw new ScootError("docs.part", `There is no part ${part}.`, `Use 1 to ${all.length}.`); return { text: `Part ${part} of ${all.length}\n\n${one}`, failed: false }; }
-      case "scoot_image": { const made = await addImage(p, p.path(arg("file")), arg("alt"), typeof args["name"] === "string" ? args["name"] : undefined); keep(`picture ${made}`); return { text: `Added. Its name is "${made}".`, failed: false }; }
+      case "scoot_docs": { const thing = arg("thing"); const part = /^part\s*(\d+)$/i.exec(thing)?.[1]; if (part === undefined) return { text: help(thing, p), failed: false }; const all = chunks(); const one = all[Number(part) - 1]; if (one === undefined) throw new ScootError("docs.part", `There is no part ${part}.`, `Use 1 to ${all.length}.`); return { text: `Part ${part} of ${all.length}\n\n${one}`, failed: false }; }
+      case "scoot_image": { const file = arg("file"), made = Object.hasOwn(p.images, file) ? file : await addImage(p, p.path(file), arg("alt"), typeof args["name"] === "string" ? args["name"] : undefined), at = typeof args["at"] === "string" ? args["at"].trim() : "";
+        const where = at === "" ? null : putPicture(p, at, made);
+        if (where !== null) generate(p);
+        keep(`picture ${made}`);
+        return { text: where === null ? `Added. Its name is "${made}". No page shows it yet: call scoot_image with "file": "${made}" and "at". Places: scoot_docs "pictures".` : `Done. It is now ${where}.`, failed: false }; }
       case "scoot_check": {
         const open = guide.current;
         if (open !== null) return { text: `Not yet: ${guide.steps.length - guide.state.done.length} questions are still open.\n\n${guide.next()}`, failed: false };
