@@ -46,13 +46,17 @@ export function sayOf(file: string): string | null {
   const says = basename(file, extname(file)).replace(/[-_.]+/g, " ").replace(/\b(?:img|dsc|image|photo|picture|screenshot|whatsapp|pxl|copy|final)\b|\d+/gi, "").replace(/\s+/g, " ").trim();
   return says.split(" ").filter((w) => /[a-z]{3}/i.test(w)).length < 2 ? null : says;
 }
+/** Why addFolder left a file out, and what to do. */
+export const whyLeft = (file: string): string => (/\.hei[cf]$/i.test(file) ? "Save it as JPG first. This kind cannot be read here." : sayOf(file) === null ? 'Its name does not say what it shows. Rename it, such as "fresh-bread-on-a-table.jpg", or add it with --alt.' : "60 pictures at a time. Put the rest in a folder of their own.");
 /** Take in a whole folder of pictures. The name of a file is its description, so it must say something. */
 export async function addFolder(p: Project, folder: string): Promise<{ added: string[]; skipped: string[] }> {
   const added: string[] = [], skipped: string[] = [];
-  for (const file of readdirSync(folder).filter((f) => /\.(?:png|jpe?g|webp|avif|gif|tiff?|svg)$/i.test(f)).slice(0, 60)) {
+  const all = readdirSync(folder);
+  for (const [i, file] of all.filter((f) => /\.(?:png|jpe?g|webp|avif|gif|tiff?|svg)$/i.test(f)).entries()) {
     const says = sayOf(file);
-    if (says === null) skipped.push(file); else added.push(await addImage(p, join(folder, file), says));
+    if (i >= 60 || says === null) skipped.push(file); else added.push(await addImage(p, join(folder, file), says));
   }
+  for (const file of all.filter((f) => /\.hei[cf]$/i.test(f))) skipped.push(file);
   return { added, skipped };
 }
 /** Take in a logo in any format: empty edges are cut off, and every size of icon is made from it. */

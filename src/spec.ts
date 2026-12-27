@@ -83,6 +83,8 @@ export const pascal = (name: string): string => name.split(/[_-]/).map((w) => w.
 export const camel = (name: string): string => { const p = pascal(name); return p.charAt(0).toLowerCase() + p.slice(1); };
 /** every column a person fills in */
 export const columnsOf = (t: TableSpec): string[] => [...t.fields.map((f) => f.name), ...t.belongsTo.map((b) => b.field)];
+/** Names that were sent and that this list does not have. What the framework fills in itself is fine to send back, and so is the old name of a field. */
+export const strangers = (t: TableSpec, sent: Record<string, unknown>): string[] => Object.keys(sent).filter((k) => !["id", "created_at", "updated_at", "website_url", ...columnsOf(t), ...t.fields.flatMap((f) => f.was ?? [])].includes(k));
 /** the column that names a row best */
 export const nameColumn = (t: TableSpec): string => (t.fields.find((f) => /^(?:full_)?name$|^title$/.test(f.name)) ?? t.fields.find((f) => f.type === "string") ?? t.fields[0] ?? { name: "id" }).name;
 export const snake = (text: unknown): string => String(text ?? "").trim().replace(/([a-z\d])([A-Z])/g, "$1_$2").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^(\d)/, "n$1").slice(0, 40);

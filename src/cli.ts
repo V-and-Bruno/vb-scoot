@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { cheer, ride, scooter } from "./art.ts";
-import { addFolder, addImage, addLogo, sayOf } from "./assets.ts";
+import { addFolder, addImage, addLogo, sayOf, whyLeft } from "./assets.ts";
 import { buildSite, generate } from "./build.ts";
 import { dev, FIRST } from "./dev.ts";
 import { doctor, doctorPrompt } from "./doctor.ts";
@@ -14,7 +14,7 @@ import { controller } from "./tables.ts";
 import { ScootError, choose, closest, tell, type Problem } from "./errors.ts";
 import { Guide } from "./guide.ts";
 import { History } from "./history.ts";
-import { chunks, help, index, wholeManual } from "./manual.ts";
+import { chunks, hasHelp, help, index, wholeManual } from "./manual.ts";
 import { serveMcp } from "./mcp.ts";
 import { newProject } from "./new.ts";
 import { setting, settingHelp, settingsHelp } from "./settings.ts";
@@ -127,15 +127,19 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     if (existsSync(given) && statSync(given).isDirectory()) {
       const { added, skipped } = await addFolder(p, given);
       save(p, `${added.length} pictures`);
-      return say([`${added.length} pictures were added: ${added.join(", ") || "none"}.`, ...skipped.map((f) => `Left out: ${f}. Its name does not say what it shows. Rename it, such as "fresh-bread-on-a-table.jpg", or add it with --alt.`)].join("\n"));
+      return say([`${added.length} pictures were added: ${added.join(", ") || "none"}.`, ...skipped.map((f) => `Left out: ${f}. ${whyLeft(f)}`), ...(added.length > 0 && missingPictures(p).length > 0 ? [`Now put each in its place: vbs image ${added[0]} --at ${missingPictures(p)[0]!.at}\nAll places: vbs pictures`] : [])].join("\n"));
     }
-    const name = await addImage(p, given, flags.get("alt") ?? sayOf(given) ?? "", flags.get("name"));
+    // A picture that is in the project already is only put in its place.
+    const known = !existsSync(given) && Object.hasOwn(p.images, given);
+    if (known && !flags.has("at")) return say(`"${given}" is in the project already. Put it in a place: vbs image ${given} --at home/hero\nAll places: vbs pictures`);
+    const name = known ? given : await addImage(p, given, flags.get("alt") ?? sayOf(given) ?? "", flags.get("name"));
     if (flags.has("at")) { const where = putPicture(p, flags.get("at")!, name); generate(p); save(p, `picture ${name}`); return say(`Done. It is now ${where}.`); }
     save(p, `picture ${name}`);
-    say(`Added. Its name is "${name}". Use this name in a section.`);
+    const waits = missingPictures(p)[0];
+    say(`Added. Its name is "${name}". No page shows it yet.${waits === undefined ? "" : ` Put it in a place: vbs image ${name} --at ${waits.at}`}\nAll places: vbs pictures`);
   },
   /** every place that still waits for a picture */
-  pictures() { const list = missingPictures(here()); say(list.length === 0 ? "Every place that shows a picture has one." : `${list.length} ${list.length === 1 ? "place waits" : "places wait"} for a picture. Artwork is shown there now.\n\n${list.map((x) => `- ${x.says}\n  vbs image photo.jpg --at ${x.at}`).join("\n")}\n\nEasier: vbs dev, then press "Add a picture" on the page.`); },
+  pictures() { const list = missingPictures(here()); say(list.length === 0 ? "Every place that shows a picture has one." : `${list.length} ${list.length === 1 ? "place waits" : "places wait"} for a picture. Artwork is shown there now.\n\n${list.map((x) => `- ${x.says}\n  Fits: ${x.fits}\n  vbs image photo.jpg --alt "what it shows" --at ${x.at}`).join("\n")}\n\nEasier: vbs dev, then press "Add a picture" on the page.`); },
   async logo() {
     const p = here();
     const notes = await addLogo(p, need(words[0], "The logo", "vbs logo logo.png"), flags.get("icon"));
@@ -228,7 +232,9 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
   docs() {
     if (flags.has("all")) return say(wholeManual(flags.has("yes")));
     if (flags.has("part")) { const all = chunks(); const n = Number(flags.get("part")); const one = all[n - 1]; if (one === undefined) throw new ScootError("docs.part", `There is no part ${n}.`, `Use 1 to ${all.length}.`); return say(`Part ${n} of ${all.length}\n\n${one}${n < all.length ? `\n\nNext: vbs docs --part ${n + 1}` : ""}`); }
-    say(words[0] === undefined ? index() : help(words.join(" ")));
+    let p: Project | undefined;
+    try { p = here(); } catch { /* the help also works outside a project */ }
+    say(words[0] === undefined ? index() : help(words.join(" "), p));
   },
   db() { choose(words[0] ?? "", ["reset"], "command"); const p = here(); for (const f of ["local.db", "local.db-wal", "local.db-shm"]) rmSync(p.path(".vbs", f), { force: true }); say("The test database on this computer is empty again."); },
   mcp() { return serveMcp(here); },
@@ -272,12 +278,20 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     return flags.has("json") ? deployJson(p, flags) : deployHere(p, { say, ask, report });
   },
   version() { say(VERSION); },
-  help() { if (color) say(`${scooter({ color })}\n`); say(`VB Scoot ${VERSION}. Scoot forward or scoot away.\n\n  vbs new my-site   start\n  vbs next          the next question\n  vbs dev           look at your site\n\nEverything else: vbs docs commands`); },
+  help() { if (color) say(`${scooter({ color })}\n`); say(`VB Scoot ${VERSION}. Scoot forward or scoot away.\n\n  vbs new my-site   start\n  vbs next          the next question\n  vbs dev           look at your site\n\nEvery command: vbs docs commands\nEvery topic:   vbs docs`); },
 };
+
+/** Words from other tools, and what they are called here. */
+const CHANGE: [string, string] = ["Every part of the site is a step. Find it, then go there with: vbs go <step>. For the rows of a list: vbs docs api", "vbs where"];
+const SAME: Record<string, [string, string]> = { add: CHANGE, edit: CHANGE, change: CHANGE, update: CHANGE, remove: CHANGE, delete: CHANGE, create: ["A project is made with new.", "vbs new my-site"], init: ["A project is made with new.", "vbs new my-site"], start: ["To look at the site, use dev. To begin, use next.", "vbs dev"], serve: ["It is called dev here.", "vbs dev"], run: ["It is called dev here.", "vbs dev"], preview: ["It is called dev here.", "vbs dev"], check: ["It is called doctor here.", "vbs doctor"], test: ["It is called doctor here.", "vbs doctor"], publish: ["It is called deploy here. All steps before it: vbs docs publish", "vbs deploy"], generate: ["It is called make here.", "vbs docs make"], list: ["All steps of this project are under where.", "vbs where"], ls: ["All steps of this project are under where.", "vbs where"] };
 
 try {
   const name = ({ "": "help", "-h": "help", "--help": "help", "-v": "version", "--version": "version", "--vbs-doctor": "doctor", status: "where" } as Record<string, string>)[command] ?? command;
-  if (!Object.hasOwn(COMMANDS, name)) { const near = closest(name, Object.keys(COMMANDS)); throw new ScootError("command.unknown", `There is no command "${name}".`, near === null ? "See the list of commands." : `Did you mean "vbs ${near}"?`, { run: near === null ? "vbs docs commands" : `vbs ${near}` }); }
+  if (command === "commands") { say(help("commands")); process.exit(0); }
+  if (flags.has("help") && Object.hasOwn(COMMANDS, name)) { say(help(name)); process.exit(0); }
+  if (!Object.hasOwn(COMMANDS, name)) { const other = SAME[name]; if (other !== undefined) throw new ScootError("command.unknown", `There is no command "${name}".`, other[0], { run: other[1] });
+    if (hasHelp(name)) throw new ScootError("command.unknown", `"${name}" is not a command, but there is help about it.`, "Read it.", { run: `vbs docs ${name}` });
+    const near = closest(name, Object.keys(COMMANDS)); throw new ScootError("command.unknown", `There is no command "${name}".`, near === null ? "See the list of commands." : `Did you mean "vbs ${near}"?`, { run: near === null ? "vbs docs commands" : `vbs ${near}` }); }
   process.exitCode = (await COMMANDS[name]!()) || 0;
 } catch (e) {
   if (!(e instanceof ScootError)) throw e;

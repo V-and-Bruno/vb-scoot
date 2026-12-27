@@ -373,7 +373,8 @@ export class Guide {
       const all = Object.keys(items);
       const numbers = a.match(/\d+/g);
       const chosen = numbers === null ? [pick(a, all, "choice")] : [...new Set(numbers.map((n) => pick(n, all, "choice")))];
-      const parents = chosen.filter((x) => x !== "nothing").slice(0, 3);
+      const parents = chosen.filter((x) => x !== "nothing");
+      if (parents.length > 3) throw new ScootError("link.many", `${an(one)[0]!.toUpperCase()}${an(one).slice(1)} cannot belong to ${parents.length} lists; 3 is the most.`, "Name the ones that matter most.");
       const next: TableSpec = { ...t, belongsTo: parents.map((table) => t.belongsTo.find((b) => b.table === table) ?? ({ table, field: `${singular(table)}_id` })) };
       inOrder([...this.p.tables.filter((x) => x.name !== t.name), next]);
       this.p.save(`context/db/${t.name}.json`, next);
@@ -423,7 +424,9 @@ export class Guide {
         if (["id", "created_at", "updated_at", "created", "updated"].includes(name)) { notes.push(`"${name}" was left out: it is automatic.`); continue; }
         // "member" or "member_id" is a row of another table, not a word to type.
         // A long text is never a link: the "notes" of a customer stay, also when there is a list of notes.
-        const parent = f["type"] === "text" ? undefined : parentOf(name);
+        // Models also call such a text "longtext" or "string".
+        const words = (ALIAS[snake(f["type"] ?? "string")] ?? f["type"] ?? "string") === "text" || (/^(?:notes?|comments?|remarks?|description|details)$/.test(name) && !/^(?:integer|number|int)$/.test(snake(f["type"] ?? "")));
+        const parent = words ? undefined : parentOf(name);
         if (parent !== undefined && (parent !== t.name || /_ids?$/.test(name))) {
           if (parents.has(parent) || !open.includes(parent)) notes.push(`"${name}" was left out: ${parents.has(parent) ? "that relation is already there" : "it belongs to the other table"}.`);
           else { parents.add(parent); notes.push(`"${name}" became "belongs to ${parent}".`); }
@@ -432,11 +435,12 @@ export class Guide {
         const twice = mine.find((m) => name.startsWith(`${singular(m)}_`) && (["name", "email", "phone"].includes(name.slice(singular(m).length + 1)) || p.table(m)?.fields.some((y) => y.name === name.slice(singular(m).length + 1))));
         if (twice !== undefined) { notes.push(`"${name}" was left out: the ${singular(twice)} already has it.`); continue; }
         if (["email", "phone"].includes(name) && mine.some((m) => p.table(m)?.fields.some((y) => y.name === name))) { notes.push(`"${name}" was left out: the ${singular(mine[0]!)} already has it.`); continue; }
-        if (fields.some((y) => y.name === name)) continue;
+        if (fields.some((y) => y.name === name)) { notes.push(`"${name}" was there twice. The first one counts.`); continue; }
         const said = snake(f["type"] ?? "string");
         let type = ALIAS[said] ?? (FIELD_TYPES.includes(said as FieldType) ? (said as FieldType) : choose(f["type"], FIELD_TYPES, "field type", at));
-        const values = Array.isArray(f["values"]) ? [...new Set(f["values"].map((y) => String(y).trim()).filter(Boolean))].slice(0, 20) : [];
-        if (type === "choice" && values.length < 2) { if (values.length === 0 && ALIAS[said] === "choice" && said === "status") type = "string"; else throw new ScootError("field.values", `The choice "${name}" needs at least two values.`, 'Add them: "values": ["open", "closed"].', { where: at }); }
+        const values = Array.isArray(f["values"]) ? [...new Set(f["values"].map((y) => String(y).trim()).filter(Boolean))] : [];
+        if (values.length > 20) throw new ScootError("field.values", `The choice "${name}" has ${values.length} values; 20 is the most.`, "Make a list of its own for them, or join some.", { where: at });
+        if (type === "choice" && values.length < 2) { if (values.length === 0 && ALIAS[said] === "choice" && said === "status") { type = "string"; notes.push(`"${name}" is a short text, because it came without values. For fixed choices send "type": "choice" with "values".`); } else throw new ScootError("field.values", `The choice "${name}" needs at least two values.`, 'Add them: "values": ["open", "closed"].', { where: at }); }
         const long = values.find((y) => y.length > 24 || y.split(/\s+/).length > 3);
         if (type === "choice" && long !== undefined) throw new ScootError("field.values", `${JSON.stringify(long)} is too long for a choice.`, 'Use one to three words for each value, such as ["open", "closed"]. If people type it themselves, use the type "string".', { where: at });
         // "Every Saturday" is not a date.
@@ -470,7 +474,11 @@ export class Guide {
       // What only the panel can set, such as another name for people to read, stays.
       const next: TableSpec = { ...t, fields: fields.map((f) => { const old = t.fields.find((x) => x.name === f.name); return { ...(old?.label === undefined ? {} : { label: old.label }), ...(old?.was === undefined ? {} : { was: old.was }), ...f }; }), belongsTo: [...parents].map((table) => t.belongsTo.find((b) => b.table === table) ?? ({ table, field: `${singular(table)}_id` })), public: t.public, employees: three ? choose(v["employees"] ?? "edit", ["nothing", "read", "edit"] as const, "choice", "employees") : "edit" };
       const clash = next.belongsTo.find((b) => fields.some((f) => f.name === b.field));
-      if (clash !== undefined) next.fields = fields.filter((f) => f.name !== clash.field);
+      if (clash !== undefined) { next.fields = fields.filter((f) => f.name !== clash.field); notes.push(`"${clash.field}" was left out as a field: it is the link to ${clash.table}.`); }
+      // Whatever the rules above do: what was asked for and is not kept is said.
+      const kept = columnsOf(next), told = (name: string): boolean => notes.some((n) => n.includes(`"${name}"`));
+      for (const x of v["fields"]) { const name = snake(isObject(x) ? x["name"] : x); if (!kept.includes(name) && !told(name)) notes.push(`"${name}" was left out.`); }
+      for (const f of t.fields) if (this.state.done.includes(`table:${t.name}`) && !kept.includes(f.name) && !told(f.name)) notes.push(`"${f.name}" was there before and is no longer shown. What is in the database stays there: add the field again to see it.`);
       inOrder([...p.tables.filter((x) => x.name !== t.name), next]);
       p.save(`context/db/${t.name}.json`, next);
       if (next.public === "read" && isPrivate(next)) { p.save(`context/db/${t.name}.json`, { ...next, public: "nothing" }); notes.push(`Visitors can no longer see the ${label(t.name).toLowerCase()}: they hold details of people.`); }

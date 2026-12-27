@@ -14,7 +14,7 @@ import { directionOf } from "../src/access.ts";
 import { LAYERS, columnName, columnsOf, fieldName, label, nameOf, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
 import { addPerson, address, checkPassword, otherAdmins, setPassword, signIn, signOut, tooMany, whoIs, type Db, type Person } from "./auth.ts";
 import { askerOf, mayRead as mayReadAs, offered, titleOf } from "../src/guide/tables.ts";
-import { Refused, viewOf, type Table } from "./data.ts";
+import { Refused, leftOut, viewOf, type Table } from "./data.ts";
 import { live, type Live } from "./live.ts";
 import { tableRoutes, totals } from "./change.ts";
 import { fitColumns } from "../src/table-core.ts";
@@ -431,6 +431,11 @@ export function createSite(site: Site) {
         if (await tooMany(db, `add:${address(c)}`, 10, 10)) throw new Refused(429, "That was a lot at once. Please wait ten minutes.");
       }
       const ctx: Ctx = { c, db, config, person, params: c.req.param() as Record<string, string>, body: async () => { const sent = body ?? await bodyOf(c); delete sent["website_url"]; return sent; }, page: async (name) => c.html(await show(name, await current(db, name), db, person)) };
+      if (adding && created && body !== null && config.stage === "development") {
+        const all = Object.fromEntries(Object.values(at(db).tables).map((t) => [t.spec.name, t.spec])), spec = all[new URL(c.req.url).pathname.replace("/api/", "")];
+        const lost = spec === undefined ? [] : leftOut(spec, body, all);
+        if (lost.length > 0) console.warn(`CAREFUL: a visitor sent ${lost.join(", ")} to /api/${spec!.name}. This is not kept: the list has no such field, or only the team fills it in.`);
+      }
       const said = await run(ctx);
       if (said instanceof Response) return said;
       if (adding && !c.req.header("content-type")?.includes("json")) return c.redirect(`${new URL(c.req.header("referer") ?? "/", c.req.url).pathname}?sent=1`, 303);

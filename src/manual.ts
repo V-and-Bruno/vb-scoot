@@ -3,8 +3,10 @@
 
 import { BANNERS, CONSENTS, CONSENT_WORDS, USES, BACKGROUNDS, CLASHES, DESIGNS, EDGES, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, FIELDS_FOR, MOVES, FOOTERS, FORMS, HEADERS, HERO_NAMES, HEROES, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SECTIONS, SECTION_NAMES, SENDS, designsOf, kindOf } from "../catalog/index.ts";
 import { ScootError, closest } from "./errors.ts";
+import { missingPictures } from "./pictures.ts";
+import type { Project } from "./project.ts";
 import { describe } from "./schema.ts";
-import { FIELD_TYPES } from "./spec.ts";
+import { FIELD_TYPES, singular, snake, type TableSpec } from "./spec.ts";
 
 // Help, one thing at a time. A model reads 100 to 300 tokens instead of a book.
 
@@ -23,18 +25,38 @@ export const PUBLISH: [string, string][] = [
 ];
 const listed = (all: Record<string, string | { says: string }>): string => Object.entries(all).map(([k, v]) => `- ${k}: ${typeof v === "string" ? v : v.says}`).join("\n");
 
-const COMMANDS: Record<string, string> = {
-  "new <folder> --mode static|web": "make a project", next: "show the question to answer now", "answer '<text>'": "answer it; --file <path> for a long answer",
-  "back, forward, go <step>": "move between the questions", where: "all steps, and which are done", "say '<facts>'": "save something the user told you", "correct '<old words>' '<right words>'": "put a wrong fact right, and see where the site still says it",
-  "image <file> --alt \"…\"": "add a picture in any format; a folder adds all of them", "image <file> --at home/hero": "add a picture and put it in its place", pictures: "every place that still waits for a picture", "logo <file> [--icon <file>]": "add the logo and make every icon",
-  "set": "every setting, what it is now, and how to change it", "set <name> [value]": "without a value: everything it can be. Also hero:<page> and public:<table>", "set design": "every section and the design it has now", "set design:home/features [name]": "the designs of one section, or take another one", "secret set|make|list": "keep keys and passwords; values are never shown",
-  build: "build the site into dist/", dev: "look at the site on this computer", doctor: "find every problem and its fix; --prompt writes a question for a stronger model", "fix": "do every repair that is safe to do by itself",
-  "history, undo <number>": "see saved states and go back to one", "own <file>, reset <file>": "keep your own version of a file, or take the framework's back", "make skeleton <name>": "a grey stand-in shown while something loads", "make controller <name>": "a route of your own, for what the questions do not cover; see vbs docs routes",
-  "admin <email>": "make the first admin of the real site", deploy: "put the site on Cloudflare", pull: "bring in the tables that were changed in the panel of the live site", "ride --model <address>": "let a model on this computer answer every question", mcp: "offer all of this to a model as tools", "docs [thing]": "this help",
+/** Every command, in the order people need them. The test compares this with the commands that exist. */
+export const COMMANDS: Record<string, Record<string, string>> = {
+  "Answer the questions": {
+    "new <folder> --mode static|web": "make a project", next: "show the question to answer now", "answer '<text>'": "answer it; --file <path> for a long answer",
+    "back, forward, go <step>": "move between the questions", where: "all steps, and which are done", "say '<facts>'": "save something the user told you", "correct '<old words>' '<right words>'": "put a wrong fact right",
+  },
+  "Pictures": {
+    pictures: "every place that waits for a picture, and what fits there", "image <file> --at home/hero": "add a picture and put it in its place", "image <file> --alt \"…\"": "only add it; a folder adds all in it", "logo <file> [--icon <file>]": "add the logo and make every icon",
+  },
+  "Change the look": {
+    set: "every setting and what it is now", "set <name> [value]": "change one; without a value: what it can be", "set design": "every section and its design", "set design:home/features [name]": "the designs of one section, or take another one",
+  },
+  "Look at it and repair it": {
+    build: "build the site into dist/", dev: "look at the site on this computer", doctor: "find every problem and its fix; --prompt writes a question for a stronger model", fix: "do every repair that is safe to do by itself",
+    history: "the saved states", "undo [number]": "go back to one",
+  },
+  "Put it online": {
+    confirm: "the user confirms the privacy page and the terms, in their own terminal", deploy: "put the site on Cloudflare", pull: "bring in the lists that were changed in the panel of the live site", "admin <email>": "make the first admin of the real site", "secret set|make|list": "keep keys and passwords; values are never shown",
+  },
+  "Write code of your own": {
+    "make controller <name>": "a route of your own; see vbs docs routes", "make skeleton <name>": "a grey stand-in while something loads", "own <file>": "keep your own version of a file", "reset <file>": "take the framework's version back", "move <file> <new place>": "move a file; what uses it still finds it",
+  },
+  "Everything else": {
+    "docs [thing]": "help; without a thing: every topic", "docs commands": "this list", "db reset": "empty the test database on this computer", "ride --model <address>": "let a model on this computer answer every question", mcp: "offer all of this to a model as tools", version: "which version this is", help: "how to begin",
+  },
 };
+const commandLines = Object.values(COMMANDS).flatMap((group) => Object.entries(group).map(([k, v]) => ({ names: /^[^<'[]*/.exec(k)![0].split(/,\s*/).map((x) => x.trim().split(" ")[0]!).filter(Boolean), line: `- vbs ${k}: ${v}` })));
+/** The names of all commands, without what follows them. */
+export const COMMAND_NAMES = [...new Set(commandLines.flatMap((x) => x.names))];
 const TOPICS: Record<string, string> = {
   start: "VB Scoot asks small questions and writes the code. Loop: `vbs next`, `vbs answer '…'`, until it says the site is ready. Then `vbs build`. A wrong answer changes nothing and says what to correct. Never write files yourself, except for a route of your own (vbs docs routes).",
-  commands: Object.entries(COMMANDS).map(([k, v]) => `- vbs ${k}: ${v}`).join("\n"),
+  commands: Object.entries(COMMANDS).map(([group, all]) => `${group}:\n${Object.entries(all).map(([k, v]) => `- vbs ${k}: ${v}`).join("\n")}`).join("\n\n"),
   about: "Ask the user, then send their words. Every number, price, name, phone and email on the site must come from them. If they tell you more later: vbs say '…'. What they said is never overwritten. A wrong fact is put right with: vbs correct '<old words>' '<right words>'",
   brand: "The name, a short tagline and a description. Used in the header, for search engines and in link previews.",
   contact: "How visitors order or ask: a WhatsApp number with its country code, a phone number or an email. Only the user can give it. Add it with: vbs go contact. Change it with: vbs correct '<old>' '<new>'",
@@ -98,12 +120,22 @@ ${listed(FORMS)}
 
 Where they go (vbs set forms):
 ${listed(SENDS)}`,
-  pictures: "vbs image <folder> adds every picture in a folder. Each file name must say what it shows, such as fresh-bread-on-a-table.jpg.\nvbs pictures shows every place without one. Put one there: vbs image photo.jpg --at home/hero. Or run vbs dev and press \"Add a picture\" on the page.",
+  pictures: `1. See what waits: vbs pictures. Each place has a name, such as home/hero, and says what fits there.
+2. Put a picture there: vbs image photo.jpg --alt "what it shows" --at home/hero
+Easier for people: vbs dev, then "Add a picture" right on the page.
+
+The file can be anywhere on this computer. It is copied into src/assets/images, made small, and turned upright. Never write into src/data yourself.
+--alt says what the picture shows, for people who cannot see it. It may be left out when the name of the file says it: fresh-bread-on-a-table.jpg does, IMG_2041.jpg does not.
+Many at once: vbs image <folder>. Then place each by its name: vbs image fresh-bread-on-a-table --at home/hero
+Another picture in the same place: the same command again. The new one takes over.
+Kinds: jpg, png, webp, avif, gif, tiff and svg. Photos of a phone in HEIC: save them as JPG first.
+Size: at the top of a page at least 1600 pixels wide, a face at least 600, anything else at least 1000. The edges may be cut off, so keep what matters in the middle.
+A place without a picture shows artwork, so the site is fine without. Never invent a photo of the business: ask the user for one.`,
   publish: PUBLISH.map(([a, b]) => `${a}${b === "" ? "" : `
    ${b}`}`).join("\n"),
   settings: "vbs set shows every setting and what it is now. vbs set <name> shows what it can be. vbs set <name> <value> changes it. vbs undo takes it back. One section only: vbs docs design. Small touches: vbs docs effects.",
   spacing: "Spaces are fixed: 1 to 8 (4 to 32 pixels) inside a section, 16, 24 and 32 (64, 96 and 128 pixels) between sections. Text sizes are text-h1, text-h2, text-h3, text-lead and text-small.",
-  images: "vbs image <file> --alt \"what it shows\". Any format but HEIC. Pictures become WebP in several sizes. Files in public/ are copied as they are.",
+  images: "Pictures become WebP in several sizes, and load when they come into view. Files in public/ are copied as they are. How to add one and where it goes: vbs docs pictures",
   logo: "vbs logo <file>. Any picture format. Empty edges are cut off. A wide logo needs a square mark for the small icon: --icon <file>.",
   seo: "Titles, descriptions, link pictures, sitemap, robots, llms.txt and structured data are made from your answers. Only the address is needed: vbs set url https://my-site.com",
   analytics: "vbs set gtm GTM-XXXXXXX. Every button and link reports a click under its own name. To choose a name: vbs dev, then the scooter at the bottom right, then \"Name a click\".",
@@ -145,16 +177,44 @@ export const ITEMS: Record<string, string> = {
 };
 export const tokens = (text: string): number => Math.ceil(text.length / 3.6);
 
+/** What each topic is about, in the order people need them. Sections have their own list. */
+export const ABOUT: Record<string, Record<string, string>> = {
+  "Start here": { start: "how it works", commands: "every command", limits: "what this is not for", details: "the questions about what is still missing", step: "one question at a time", files: "what is in which folder", mode: "only pages, or an app with lists" },
+  "What you say": { about: "what the user told you", brand: "name and tagline", contact: "phone, email, chat", seo: "search engines and link previews" },
+  "Pages": { pages: "which pages there are", page: "what one page holds", section: "one part of a page", forms: "where a form goes", hero: "the top of a page" },
+  "Pictures": { pictures: "add one and put it in its place", images: "what happens to the files", logo: "the logo and icons" },
+  "The look": { look: "fonts and corners", palette: "colours", accent: "the second colour", mood: "colours that move", header: "the top bar", footer: "the bottom", background: "behind the page", motion: "movement", design: "another design for a section", fit: "what looks good together", effects: "small touches", fields: "form fields", spacing: "spaces and text sizes", settings: "everything you can set" },
+  "Lists of an app": { tables: "which lists there are", table: "the fields of a list", link: "a list that belongs to another", see: "who can see a list", layers: "guests, team, admin", auth: "how people sign in", api: "read, add, change and remove rows", routes: "a route of your own", scoot: "how a .scoot file is built" },
+  "Going online": { publish: "all steps, one by one", deploy: "where it runs", legal: "privacy page and terms", consent: "the cookie banner", access: "can everybody use it", analytics: "count visitors", secrets: "keys and passwords" },
+};
 /** Other words people use for the same thing. */
-const ALSO: Record<string, string> = { crud: "api", login: "api", signin: "api", "sign in": "api", http: "api", requests: "api", where: "commands", next: "commands", answer: "commands", doctor: "commands", help: "commands", effect: "effects", touches: "effects", "small touches": "effects", titles: "effects", cards: "effects", buttons: "effects", photos: "effects", extras: "effects", clash: "fit", clashes: "fit", neighbours: "fit", edges: "fit", colours: "palette", colors: "palette", fonts: "look" };
-export function help(thing: string): string {
-  const word = ALSO[thing.toLowerCase()] ?? thing.toLowerCase();
-  const hit = ITEMS[word] ?? ITEMS[word.replace(/s$/, "")];
-  if (hit !== undefined) return `# ${thing}\n\n${hit}`;
-  const near = closest(thing, Object.keys(ITEMS));
-  throw new ScootError("docs.none", `There is no help for "${thing}".`, `${near === null ? "" : `Did you mean "${near}"? `}To read or change the rows of a list: vbs docs api. There is help for: ${Object.keys(ITEMS).join(", ")}.`);
+const ALSO: Record<string, string> = { crud: "api", login: "api", signin: "api", "sign in": "api", http: "api", requests: "api", rows: "api", database: "api", command: "commands", help: "commands", effect: "effects", touches: "effects", "small touches": "effects", titles: "effects", cards: "effects", buttons: "effects", photos: "pictures", photo: "pictures", picture: "pictures", image: "pictures", alt: "pictures", artwork: "pictures", extras: "effects", clash: "fit", clashes: "fit", neighbours: "fit", edges: "fit", colours: "palette", colors: "palette", colour: "palette", color: "palette", fonts: "look", font: "look", field: "table", lists: "tables", list: "tables", privacy: "legal", terms: "legal", cookies: "consent", cookie: "consent", accessibility: "access", icons: "logo", icon: "logo", "own code": "routes", controller: "routes", controllers: "routes", roles: "layers", permissions: "see", online: "publish", cloudflare: "deploy", limit: "limits" };
+const LISTS = new Set(["topics", "index", "all", "everything", "docs", "contents"]);
+/** A list of this app: its fields, its address and who may see it. */
+function listHelp(p: Project, t: TableSpec): string {
+  const kind = (f: TableSpec["fields"][number]): string => (f.values === undefined ? f.type : `one of ${f.values.join(", ")}`);
+  const people = t.public === "read" ? "Everyone can read it." : t.public === "add" ? "Visitors can add to it, and cannot read it." : "Only people who sign in can read it.";
+  return `# ${t.name}\n\nA list of this app: ${t.says}\n\nIts fields:\n${[...t.fields.map((f) => `- ${f.name}: ${kind(f)}${f.required ? ", needed" : ""}`), ...t.belongsTo.map((b) => `- ${b.field}: the number ("id") of a row in ${b.table}`)].join("\n")}\n\n${people}\nIts address: /api/${t.name}. How to read, add and change rows: vbs docs api\nChange its fields: vbs go table:${t.name}`;
 }
-export const index = (): string => `Help for one thing: vbs docs <thing>\n\n${Object.keys(ITEMS).join(", ")}\n\nThe whole manual: vbs docs --all`;
+/** Does this word have help? For "there is no such command, but …". */
+export const hasHelp = (thing: string): boolean => { const word = thing.toLowerCase(); return LISTS.has(word) || Object.hasOwn(ITEMS, ALSO[word] ?? word); };
+export function help(thing: string, p?: Project): string {
+  const said = thing.trim().replace(/^vbs\s+/i, "").toLowerCase();
+  if (LISTS.has(said)) return index();
+  // The doctor calls it "image.place"; the help is about pictures.
+  const word = Object.hasOwn(ITEMS, said) ? said : ALSO[said] ?? ALSO[said.split(".")[0]!] ?? said.split(".")[0]!;
+  const list = p?.tables.find((t) => t.name === snake(said) || singular(t.name) === snake(said));
+  if (list !== undefined && !Object.hasOwn(ITEMS, said)) return listHelp(p!, list);
+  const key = [word, word.replace(/s$/, "")].find((x) => Object.hasOwn(ITEMS, x)), lines = commandLines.filter((x) => x.names.includes(said)).map((x) => x.line);
+  const waits = key === "pictures" && p !== undefined ? missingPictures(p) : [];
+  const now = waits.length === 0 ? "" : `\n\nWaiting now:\n${waits.slice(0, 12).map((x) => `- ${x.at}: ${x.fits}`).join("\n")}${waits.length > 12 ? `\n${waits.length - 12} more: vbs pictures` : ""}`;
+  if (key !== undefined) return `# ${thing}\n\n${ITEMS[key]!}${lines.length > 0 && key !== "commands" ? `\n\nCommands:\n${lines.join("\n")}` : ""}${now}`;
+  if (lines.length > 0) return `# ${thing}\n\n${lines.join("\n")}\n\nNot sure what to do now? vbs next\nEvery command: vbs docs commands`;
+  const near = closest(thing, [...Object.keys(ITEMS), ...COMMAND_NAMES, ...(p?.tables.map((t) => t.name) ?? [])]);
+  throw new ScootError("docs.none", `There is no help for "${thing}".`, `${near === null ? "" : `Did you mean "${near}"? `}To read or change the rows of a list: vbs docs api. Every topic, with what it is about: vbs docs`, { run: near === null ? "vbs docs" : `vbs docs ${near}` });
+}
+/** Every topic there is, and what it is about. */
+export const index = (): string => `Every topic. Read one: vbs docs <topic>\n\n${Object.entries(ABOUT).map(([group, all]) => `${group}:\n${Object.entries(all).map(([k, v]) => `- ${k}: ${v}`).join("\n")}`).join("\n\n")}\n\nParts of a page, each with its fields and designs:\n${SECTION_NAMES.filter((s) => !Object.values(ABOUT).some((g) => Object.hasOwn(g, s))).join(", ")}\n\nAlso: the name of a command, such as "image", or of a list of your app.\nEverything in one text: vbs docs --all`;
 export const manual = (): string => `# VB Scoot, the whole manual\n\n${Object.entries(ITEMS).map(([k, v]) => `## ${k}\n\n${v}`).join("\n\n")}\n`;
 /** Parts of the manual, each at most `size` tokens, never cut in the middle of a topic. */
 export function chunks(size = 1500): string[] {

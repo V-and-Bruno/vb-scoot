@@ -5,7 +5,7 @@ import { asc, count, desc, eq, inArray, like, or, sql, type SQL } from "drizzle-
 import type { Db } from "./auth.ts";
 import { Refused } from "../src/refused.ts";
 import { askerOf, forTeam, offered, personOf, titleOf } from "../src/guide/tables.ts";
-import { columnName, columnsOf, nameColumn, nameOf, oneOf, type FieldType, type TableSpec } from "../src/spec.ts";
+import { columnName, columnsOf, nameColumn, nameOf, oneOf, strangers, type FieldType, type TableSpec } from "../src/spec.ts";
 import * as own from "./tables.ts";
 
 export { Refused };
@@ -48,6 +48,12 @@ export function fromVisitor(spec: TableSpec, input: Record<string, unknown>): Re
   return Object.fromEntries(Object.entries(input).filter(([name]) => !team.includes(name)));
 }
 
+/** What a visitor sent that is not kept: fields the list does not have, and what only the team fills in. */
+export function leftOut(spec: TableSpec, input: Record<string, unknown>, all: Record<string, TableSpec>): string[] {
+  const kept = fromVisitor(spec, input), closed = spec.belongsTo.filter((b) => all[b.table] === undefined || !offered(spec, all[b.table]!)).map((b) => b.field);
+  return Object.entries(input).filter(([k, v]) => v !== "" && v !== null && (strangers(spec, input).includes(k) || !(k in kept) || closed.includes(k))).map(([k]) => k);
+}
+
 /** Check a record against its table. `partial` is for an edit: only the fields that were sent. */
 export function checkRecord(spec: TableSpec, input: Record<string, unknown>, partial = false, visitor = false, fresh: Set<string> = new Set()): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -77,6 +83,8 @@ export function checkRecord(spec: TableSpec, input: Record<string, unknown>, par
     else if (f.type === "choice" && !f.values!.includes(text)) wrong[f.name] = `Choose one of: ${f.values!.join(", ")}.`;
     else if (text.length > (f.type === "text" ? 10_000 : 300)) wrong[f.name] = "This is too long.";
   }
+  // Nothing is thrown away in silence. A visitor cannot repair a form, so there the log of the developer names what was left out.
+  if (!visitor) for (const name of strangers(spec, input)) wrong[name] = `There is no field "${name}" in ${spec.name.replaceAll("_", " ")}, so nothing was saved. The fields are: ${columnsOf(spec).join(", ")}.`;
   if (Object.keys(wrong).length > 0) throw new Refused(400, Object.values(wrong)[0]!, wrong);
   return out;
 }
