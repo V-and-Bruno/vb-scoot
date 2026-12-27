@@ -12,9 +12,9 @@ For the people who own VB Scoot. Two packages belong together and always have th
 
 Order matters: the starter downloads `vb-scoot`, so that one goes first.
 
-## After that, by itself
+## No automatic runs
 
-On npmjs.com, open each package, then Settings, Trusted publishing, GitHub Actions. Fill in `V-and-Bruno`, `vb-scoot` and `publish.yml`. From then on, publishing a release on GitHub publishes both packages.
+This repository has no GitHub Actions and no other hosted checks, on purpose: they cost money that paid projects need. Run `npm run check` on your own computer before every merge and before publishing. Publishing is always done by hand, with the steps above. Please do not add workflows.
 
 ## Versions
 
