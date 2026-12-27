@@ -5,7 +5,8 @@ import { heroOf, picturesIn } from "../catalog/index.ts";
 import { ScootError, choose } from "./errors.ts";
 import type { Project } from "./project.ts";
 import { isObject, type Json } from "./schema.ts";
-import { label } from "./spec.ts";
+import { label, type PageSpec } from "./spec.ts";
+import { kindOfPage } from "./guide/ask.ts";
 
 /** A place on a page that could show a picture and does not. `at` is what `vbs image … --at` takes. */
 export interface Place { at: string; page: string; section: string; field: string; says: string }
@@ -13,6 +14,8 @@ const NTH = ["the picture", "the second picture", "the third picture"];
 
 /** Sections whose items each show a picture, and the designs of them that show none. */
 const WITH_PICTURES = new Set(["products", "process", "rooms", "cases", "portfolio", "spaces", "fleet", "properties", "experts", "materials", "lineup", "itinerary"]);
+/** Every section with a place for a picture, whatever its design. */
+export const PICTURED = new Set([...WITH_PICTURES, "owner", "team", "beforeafter", "video", "recipe", "special"]);
 const BARE = new Set(["cases/cards", "lineup/poster", "itinerary/line", "itinerary/undefined"]);
 
 /** The picture fields of one section, by its design: "image", "image2", "items.0.image". */
@@ -52,4 +55,13 @@ export function putPicture(p: Project, at: string, name: string): string {
   (keys.reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], content) as Json)[last] = name;
   p.save(`src/data/${goal.page}/${goal.section}.json`, content);
   return goal.says;
+}
+
+/** Sections that show something to look at by themselves, besides those with a place for a picture. */
+export const SHOWS = new Set(["gallery", "logos", "partners", "chart", "map"]);
+/** How many pictures suit a page of this size: none on a short one, one or two on a longer one. */
+export function roomFor(p: Project, page: PageSpec, sections = page.sections.map((s) => s.section)): number {
+  const kind = kindOfPage(p, page);
+  if (kind === "team" || page.short === true) return 0;
+  return sections.length >= 5 ? 2 : sections.length >= (kind === "contact" ? 3 : 2) ? 1 : 0;
 }

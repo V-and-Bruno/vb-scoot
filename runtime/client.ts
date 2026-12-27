@@ -33,6 +33,48 @@ document.addEventListener("click", (e) => {
   if (hit !== null && hit.getAttribute("type") !== "submit") report(hit.dataset["event"]!, { section: hit.closest<HTMLElement>("[data-section]")?.dataset["section"], text: hit.textContent?.replace("→", "").trim().slice(0, 80) });
   for (const menu of menus()) if (!menu.contains(target) || target.closest("a") !== null) fold(menu, false);
 });
+/** Say at each field what is wrong with it, in words that belong to it, and go to the first one. */
+function mark(form: HTMLFormElement, wrong: Record<string, string>): void {
+  for (const old of form.querySelectorAll("[data-wrong]")) old.remove();
+  for (const x of form.querySelectorAll("[aria-invalid]")) { x.removeAttribute("aria-invalid"); x.removeAttribute("aria-describedby"); }
+  let first: HTMLElement | null = null;
+  for (const [name, why] of Object.entries(wrong)) {
+    const inputs = [...form.querySelectorAll<HTMLElement>(`[name="${CSS.escape(name)}"]:not([type=hidden])`)];
+    if (inputs.length === 0) continue;
+    const says = document.createElement("p");
+    says.id = `${form.dataset["title"]?.replace(/\W+/g, "-") ?? "form"}-${name}-wrong`;
+    says.dataset["wrong"] = "";
+    says.textContent = why;
+    (inputs[0]!.closest("fieldset") ?? inputs[0]!.closest("[data-check]")?.parentElement ?? inputs[0]!.closest("[data-dropdown]")?.parentElement ?? inputs[0]!.parentElement!).append(says);
+    for (const x of inputs) { x.setAttribute("aria-invalid", "true"); x.setAttribute("aria-describedby", says.id); }
+    first ??= inputs[0]!;
+  }
+  first?.focus();
+}
+// Who corrects a field does not need to hear that it is wrong any longer.
+document.addEventListener("input", (e) => {
+  const input = e.target as HTMLInputElement, says = input.getAttribute("aria-invalid") === "true" ? document.getElementById(input.getAttribute("aria-describedby")!) : null;
+  if (says === null) return;
+  says.remove();
+  for (const x of input.form?.querySelectorAll(`[name="${CSS.escape(input.name)}"]`) ?? []) { x.removeAttribute("aria-invalid"); x.removeAttribute("aria-describedby"); }
+});
+// Whatever moves without an end can be stopped, on every page, and stays stopped (WCAG 2.2.2).
+const endless = (): Animation[] => document.getAnimations().filter((x) => x.effect?.getTiming().iterations === Infinity);
+const row = document.querySelector<HTMLElement>("[data-still]");
+if (row !== null) {
+  const button = row.querySelector("button")!;
+  let still = false;
+  try { still = localStorage.getItem("still") === "yes"; } catch { /* a browser that keeps nothing */ }
+  const settle = (): void => {
+    const all = endless();
+    if (all.length > 0) row.hidden = false;
+    for (const x of all) if (still) x.pause(); else if (x.playState === "paused") x.play();
+    button.textContent = still ? "Start the movement" : "Stop the movement";
+  };
+  button.addEventListener("click", () => { still = !still; try { localStorage.setItem("still", still ? "yes" : "no"); } catch { /* the same */ } settle(); });
+  document.addEventListener("animationstart", () => { if (still || row.hidden) settle(); });
+  settle();
+}
 document.addEventListener("submit", async (e) => {
   const form = e.target as HTMLFormElement;
   if (!("vbsForm" in form.dataset)) return;
@@ -70,7 +112,7 @@ document.addEventListener("submit", async (e) => {
   try {
     const answer = await fetch(form.action, outside ? { method: "POST", headers: { accept: "application/json" }, body: data } : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.fromEntries(data)) });
     const body = await answer.json().catch(() => ({})) as { error?: string; message?: string; success?: boolean; fields?: Record<string, string> };
-    for (const input of form.querySelectorAll<HTMLElement>("[name]")) input.toggleAttribute("aria-invalid", body.fields?.[input.getAttribute("name")!] !== undefined);
+    mark(form, body.fields ?? {});
     if (!answer.ok || body.success === false) throw new Error(body.error ?? body.message ?? "This could not be sent. Please try again.");
     says.textContent = form.dataset["thanks"]!;
     report(button.dataset["event"]!);

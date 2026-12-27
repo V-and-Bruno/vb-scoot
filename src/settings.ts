@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
+import { directionOf } from "./access.ts";
 import { BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, fieldsOf, DESIGNS, clash, clashes, designFor, suits, designsOf, fitOf, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Clash, type EffectKind, type FieldKind, type Fit, type Stands, type Mood, type Send } from "../catalog/index.ts";
 import { accentFor, hex, rgb } from "./color.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
@@ -30,6 +31,13 @@ export const SETTINGS: Record<string, Setting> = {
   ...Object.fromEntries(EFFECT_KINDS.map((k) => [k, from(k, EFFECTS[k].says, EFFECTS[k].all)])),
   ...Object.fromEntries(FIELD_KINDS.map((k: FieldKind): [string, Setting] => [k, { says: FIELDS[k].says, now: (c) => fieldsOf(c)[k], options: () => ({ ...FIELDS[k].all, auto: "what goes with the look" }), set: (p, v) => { const next = choose(v, [...Object.keys(FIELDS[k].all), "auto"], `choice for ${k}`); p.setConfig({ [k]: next === "auto" ? null : next }); } }])),
   forms: { says: "where ready-made forms are sent", now: (c) => c.forms === null ? "decided by itself" : c.forms.to, options: () => SENDS, example: "email, whatsapp +971501234567, web3forms <key>, other https://formspree.io/f/abc, database", set: (p, v) => setForms(p, v) },
+  lang: { says: "the language of the words on the pages, so they are read aloud with the right sounds", now: (c) => c.lang, example: "en, fr, ar, pt-BR", set: (p, v) => {
+    let known: string | undefined;
+    try { known = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of(v.trim()); } catch { /* not even written like a language */ }
+    if (known === undefined) throw new ScootError("lang.form", `${JSON.stringify(v)} is not the short name of a language.`, "Use its two letters, such as en, fr, ar or hi.");
+    p.setConfig({ lang: Intl.getCanonicalLocales(v.trim())[0]! });
+    return directionOf(v.trim()) === "rtl" ? `${known} is read from right to left, and the pages say so. Look at every page once: some designs are drawn for left to right.` : undefined;
+  } },
   url: { says: "the address of the real site", now: (c) => c.url ?? "none yet", example: "https://my-site.com", set: (p, v) => { if (!/^https:\/\/[\w-]+(\.[\w-]+)+\/?$/.test(v)) throw new ScootError("url.form", `${JSON.stringify(v)} is not the address of a site.`, "Write it like https://my-site.com"); p.setConfig({ url: v.replace(/\/$/, "") }); } },
   stage: { says: "development while you work, production for the real site", now: (c) => c.stage, options: () => ({ development: "for working on it", production: "for the real site" }), set: (p, v) => p.setConfig({ stage: choose(v, ["development", "production"] as const, "stage") }) },
   gtm: { says: "Google Tag Manager, to count visits and clicks", now: (c) => c.gtm ?? "none", example: "GTM-ABC1234, or none", set: (p, v) => { if (v !== "none" && !/^GTM-[A-Z0-9]{4,12}$/.test(v)) throw new ScootError("gtm.form", `${JSON.stringify(v)} is not a Google Tag Manager ID.`, "It looks like GTM-ABC1234. Find it at the top right in Tag Manager."); p.setConfig({ gtm: v === "none" ? null : v }); } },

@@ -28,6 +28,7 @@ export interface Config {
   mode: "blank" | "static" | "web";
   stage: "development" | "production";
   url: string | null;
+  /** the language of the words, such as "en" or "ar" */ lang: string;
   look: string; palette: string; header: string; footer: string; background: string; motion: string;
   /** small animated touches, see catalog/effects.ts */
   titles: string; cards: string; buttons: string; photos: string; extras: string;

@@ -110,6 +110,12 @@ ${listed(SENDS)}`,
   deploy: "vbs deploy. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. All steps from the start: vbs docs publish",
   files: "src/views/pages, sections, layouts and components/<group> hold .scoot files. src/data holds the words. context holds what was answered. Files marked \"Written by VB Scoot\" are written again on every change.",
   scoot: "A .scoot file starts with --- , then imports and values, then --- , then HTML with {values}. It runs on the server or at build time, never in the browser.",
+  access: `Everybody should be able to use the site: with a keyboard, a screen reader, large text, or little sight. The framework takes care of it.
+Always, without a setting: colours with enough contrast (also your own accent); one main heading and headings in order; a jump to the content; a visible mark on what the keyboard is at; labels, hints and mistakes that belong to their field; every picture has a description; forms and menus work without a mouse and without JavaScript; people who asked their device for less movement or more contrast get it; everybody can stop what moves without an end, at the bottom of the page.
+Checked at every "vbs build", also in the parts you write yourself: labels, names of buttons and links, headings, descriptions, ids, tables, the language, the order of the keyboard. "vbs doctor" shows what is left.
+The language of the words: vbs set lang fr
+Only a person can judge: does the description of a picture say what matters? Is the text easy to read? Does a video have captions? Try one page with only the Tab and Enter keys. No tool, this one too, can promise that a site meets a law.
+In your own sections: a <button> does something, an <a href> goes somewhere, each field has a <label>, a picture has an alt, and the first section has the h1 ("top").`,
   limits: "Visitors can ask for a booking, and your team confirms it. The site does not check by itself whether something is free, so two people can ask for the same thing. It takes no payments. One language per site.",
   details: "What visitors want to know on each page and the user has not said yet. Ask the user everything in one message and send their answers. The sections of that page use them. Nobody knows? Answer: none. Come back at any time with: vbs go details",
   step: "Go to any question again: vbs where shows the numbers, vbs go <number> opens one. A new answer replaces the old one.",

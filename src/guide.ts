@@ -4,6 +4,7 @@
 import { lettersBeside, type HeroName, BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, picturesIn, paletteFromNotes, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
+import { PICTURED, SHOWS, roomFor } from "./pictures.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
 import { CALLS, WHATSAPP, chatOf, digest, join, replaceFact } from "./facts.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
@@ -312,10 +313,10 @@ export class Guide {
     // Bikes help who asks for a rental; who brings one for repair does not need the list of bikes to rent.
     const list = this.#fitting(page).some((t) => inbox === undefined || page.name.startsWith(singular(t.name).slice(0, 6)) || inbox.belongsTo.some((b) => b.table === t.name)) ? ["records"] : [];
     const steps = told.some(([q]) => q.startsWith("What happens after")) ? ["steps"] : [];
-    const want = kind === "home" ? ["hero", "features", "pricing", "products", "testimonials", "hours", ...(wantsOnePage(p.notes) ? ["message", "contact"] : ["cta"])]
+    const want = kind === "home" ? ["hero", "features", ...(Object.keys(p.images).length > 1 ? ["split"] : []), "pricing", "products", "testimonials", "hours", ...(wantsOnePage(p.notes) ? ["message", "contact"] : ["cta"])]
       : kind === "contact" ? [can.includes("message") ? "message" : "form", "contact", "hours"]
-      : kind === "form" ? [...list, "form", ...steps, ...(fits === undefined ? [] : [fits]), ...(told.length > 1 ? ["faq"] : []), "features"].slice(0, 4 + list.length)
-      : ["hero", ...list, ...(fits === undefined ? [] : [fits]), "features", "cta"];
+      : kind === "form" ? [...list, "form", ...steps, ...(fits === undefined ? [] : [fits]), ...(told.length > 1 ? ["faq"] : []), "split", "features"].slice(0, 4 + list.length)
+      : ["hero", ...list, ...(fits === undefined ? [] : [fits]), "split", "features", "cta"];
     return [...new Set(want)].filter((s) => can.includes(s));
   }
   /** The design of the top of a page. Only designs that work with what is there are offered. */
@@ -587,6 +588,8 @@ export class Guide {
       const out = page.sections.filter((s) => !used.has(s.id) && words(s.id)).map((s) => s.id), back = sections.filter((s) => !page.sections.some((x) => x.id === s.id) && words(s.id)).map((s) => s.id);
       if (out.length > 0) notes.push(`No longer on the page: ${out.join(", ")}. The words are kept: choose ${out.length === 1 ? "it" : "them"} again (vbs go page:${page.name}), or take this back with: vbs undo`);
       if (back.length > 0) notes.push(`Back with the words from before: ${back.join(", ")}.`);
+      const room = roomFor(this.p, { ...page, ...(brief ? { short: true } : {}) }, parts);
+      if (room > 0 && all.includes("split") && !parts.some((s) => s === "hero" || s === "split" || SHOWS.has(s) || PICTURED.has(s))) notes.push(`This page is only words, and it has room for ${room === 1 ? "a picture" : `${room} pictures`}. ${all.indexOf("split") + 1} (split) puts one next to a text: answer again with it (vbs go page:${page.name}), or go on.`);
       this.p.savePage({ ...page, sections, ...(brief ? { short: true } : {}) });
       const state = this.state;
       this.#keep({ ...state, done: [...state.done, ...back.map((id) => `section:${page.name}/${id}`)].filter((id) => !id.startsWith(`section:${page.name}/`) || this.p.content(page.name, id.split("/")[1]!) !== null) });
