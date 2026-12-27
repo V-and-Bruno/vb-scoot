@@ -95,7 +95,7 @@ test("dates, videos and files are chosen from what is there", (t) => {
 
 test("a shop sends people to a chat about the right thing, and prices stay where they belong", (t) => {
   const g = open(t, "We sell a linen bag for AED 45. We also have a lamp. People order on WhatsApp.");
-  must(g, "hero, products");
+  must(g, "short hero, products");
   g.go("section:home/products");
   assert.match(g.next(), /https:\/\/wa\.me\/971501234567/);
   const action = { label: "Order", to: "https://wa.me/971501234567" };
@@ -107,7 +107,7 @@ test("a shop sends people to a chat about the right thing, and prices stay where
 
 test("a table has a cell for each column", (t) => {
   const g = open(t, "Our shelves come in two sizes.");
-  must(g, "hero, specs");
+  must(g, "short hero, specs");
   g.go("section:home/specs");
   assert.match(g.answer('{"title":"Sizes","heads":["Shelf","Room"],"rows":[{"cells":["Small","Hall"]},{"cells":["Tall","Hall","Oak"]}]}').text, /2 columns, but this row has 3 cells/);
 });

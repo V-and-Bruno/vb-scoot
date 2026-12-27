@@ -76,12 +76,13 @@ test("removing a section keeps its words so choosing it again brings them back",
   must(g, { name: "Tidewater Clay", tagline: "Mugs", description: "A small studio making mugs." });
   for (const a of ["1", "1", "1", "1", "1", "1", "1", "done"]) must(g, a);
   must(g, { pages: [{ name: "home", title: "Tidewater Clay", description: "A small studio making mugs for people who enjoy handmade pottery." }] });
+  if (g.current?.id === "details") must(g, "none");
   must(g, "hero, features, contact");
   g.go("section:home/features");
   const words = { title: "What we make", items: [{ icon: "star", title: "Mugs", text: "Simple everyday mugs." }, { icon: "heart", title: "Bowls", text: "Warm serving bowls." }, { icon: "sun", title: "Plates", text: "Flat dinner plates." }] };
   must(g, words);
   g.go("page:home");
-  const removed = must(g, "hero, contact");
+  const removed = must(g, "short: hero, contact");
   assert.match(removed, /No longer on the page: features/);
   assert.match(removed, /vbs undo/);
   g.go("page:home");

@@ -2,6 +2,7 @@
 // Copyright 2026 V and Bruno LLC
 
 import { ScootError } from "./errors.ts";
+import { placeRows } from "./guide/rows.ts";
 import type { Project } from "./project.ts";
 import { camel, columnsOf, label, pascal, singular, snake, type FieldType, type TableSpec } from "./spec.ts";
 
@@ -45,6 +46,7 @@ export function migrate(p: Project, coreSql: string): string | null {
       else if (old[c] !== type) throw new ScootError("table.type", `The field "${c}" of "${name}" would change from ${old[c]} to ${type}.`, `Give the changed field a new name, such as "${c}_new". The old values stay safe.`, { where: `context/db/${name}.json`, why: "Changing the kind of a field that already holds data can destroy it.", run: `vbs go table:${name}` });
     }
   }
+  sql.push(...placeRows(p, inOrder(p.tables)));
   if (sql.length === 0) return null;
   const number = p.files("src/db/migrations").length + 1;
   const file = `src/db/migrations/${String(number).padStart(4, "0")}_${before === null ? "start" : "change"}.sql`;
@@ -117,11 +119,11 @@ export const ${remove!.name} = (db: Db, id: number) => ${camel(t.name)}.remove(d
 export function controllerFile(t: TableSpec): string {
   const [list, get, add, , edit, remove] = functionsOf(t).map((f) => f.name);
   return `// ${NOTE}
-import type { Ctx } from "vb-scoot/http";
+import { mayRead, type Ctx } from "vb-scoot/http";
 import { ${[list, get, add, edit, remove].join(", ")} } from "@/helpers/functions/server/${t.name}";
 
 export default class ${pascal(t.name)}Controller {
-  index({ db, c }: Ctx) { const q = c.req.query(); return ${list}(db, { q: q["q"], sort: q["sort"], down: q["order"] !== "asc", page: Number(q["page"] ?? 1), size: Number(q["size"] ?? 50) }); }
+  index({ db, c, person }: Ctx) { const q = c.req.query(); return ${list}(db, { q: q["q"], sort: q["sort"], down: q["order"] !== "asc", page: Number(q["page"] ?? 1), size: Number(q["size"] ?? 50), may: (t: any) => mayRead(t, person?.role) }); }
   show({ db, params }: Ctx) { return ${get}(db, Number(params["id"])); }
   async store({ db, body, person }: Ctx) { return ${add}(db, await body(), person === null); }
   async update({ db, params, body }: Ctx) { return ${edit}(db, Number(params["id"]), await body()); }
@@ -182,7 +184,7 @@ export const columnNames = columnsOf;
 export { NOTE };
 
 /** A controller of your own, imported and with a route from the start. */
-export function controller(p: Project, said: string): { file: string; address: string } {
+export function controller(p: Project, said: string): { file: string; address: string; layer: string } {
   const name = snake(said).replace(/_controller$/, "");
   if (!/^[a-z][a-z0-9_]{1,30}$/.test(name)) throw new ScootError("name.wrong", `${JSON.stringify(said)} is not a name for a controller.`, "Use one or two words with letters, such as hours.", { run: "vbs make controller hours" });
   if (p.config.mode !== "web") throw new ScootError("mode.web", "Controllers need a web app; this site only has pages.", "Change the kind of site first.", { run: "vbs go mode" });
@@ -190,11 +192,13 @@ export function controller(p: Project, said: string): { file: string; address: s
   if (p.has(file)) throw new ScootError("file.there", `${file} already exists.`, "Open that file, or use another name.", { where: file });
   const type = `${pascal(name)}Controller`, address = `/api/${name.replaceAll("_", "-")}`, routes = "src/routes.custom.ts";
   if (p.tables.some((t) => `/api/${t.name}` === address)) throw new ScootError("route.taken", `${address} already belongs to the table "${name}".`, "Use another name.");
+  // Closed until somebody opens it: what a route sends could be anything.
+  const layer = p.config.layers === 3 ? "employee" : "admin";
   const before = p.text(routes);
   // The empty function that every new project starts with gets a body the first time.
   const open = before.replace(/export default function routes\(_router: Router\): void \{\}/, "export default function routes(router: Router): void {\n}");
   const at = open.lastIndexOf("}");
-  if (!/function routes\(router: Router\)/.test(open) || at < 0) throw new ScootError("route.shape", `${routes} was changed a lot, so the route cannot be added by itself.`, `Add this line yourself: router.get("${address}", [() => import("@/controllers/${name}_controller"), "index"]).as("${name}").access("guest");`, { where: routes });
+  if (!/function routes\(router: Router\)/.test(open) || at < 0) throw new ScootError("route.shape", `${routes} was changed a lot, so the route cannot be added by itself.`, `Add this line yourself: router.get("${address}", [() => import("@/controllers/${name}_controller"), "index"]).as("${name}").access("${layer}");`, { where: routes });
   p.write(file, `import type { Ctx } from "vb-scoot/http";
 
 export default class ${type} {
@@ -204,6 +208,6 @@ export default class ${type} {
   }
 }
 `);
-  p.write(routes, `${open.slice(0, at)}  router.get("${address}", [() => import("@/controllers/${name}_controller"), "index"]).as("${name}").access("guest");\n${open.slice(at)}`);
-  return { file, address };
+  p.write(routes, `${open.slice(0, at)}  router.get("${address}", [() => import("@/controllers/${name}_controller"), "index"]).as("${name}").access("${layer}");\n${open.slice(at)}`);
+  return { file, address, layer };
 }

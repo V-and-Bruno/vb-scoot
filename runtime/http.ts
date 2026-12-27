@@ -46,4 +46,5 @@ export class Router {
     return route.path.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(String(params[key])));
   }
 }
+export { mayRead } from "../src/guide/tables.ts";
 export { Refused, crud, type Crud, type Row } from "./data.ts";

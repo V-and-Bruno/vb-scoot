@@ -152,7 +152,7 @@ test("a page for sending something always gets a form", (t) => {
   must(g, "1");
   must(g, { fields: [{ name: "payment_status", type: "choice", values: ["paid", "open"], required: true }, { name: "name", type: "string", required: true }, { name: "phone", type: "phone", required: true }], employees: "edit" });
   g.go("pages"); must(g, { pages: [{ name: "enquiry", title: "Send an enquiry", description: "Write to our small library in Ajman and we will gladly answer you.", access: "guest" }] });
-  g.go("page:home"); must(g, "hero, records");
+  g.go("page:home"); must(g, "short: hero, records");
   g.go("page:enquiry");
   assert.match(must(g, "hero, steps"), /A form was added/);
   assert.deepEqual(p.pages.find((x) => x.name === "enquiry")!.sections.map((s) => s.id), ["hero", "form", "steps"]);
@@ -185,7 +185,8 @@ test("what the notes settle is not asked, and nothing is said twice on a page", 
   assert.ok(!g.steps.some((s) => s.id === "forms"));
   for (const a of ["1", "1", "1", "1", "1", "1", "1", "done"]) must(g, a);
   must(g, { pages: [{ name: "home", title: "Blue Shelf shop", description: "A friendly shop with books for everyone, where you can always ask us for more." }] });
-  must(g, "hero, features, hero, cta, cta");
+  assert.match(g.answer("hero, features, cta").text, /details\.other/, "sections are never saved as words of the user");
+  must(g, "none"); must(g, "hero, features, hero, cta, cta");
   assert.deepEqual(g.p.page("home")!.sections.map((s) => s.id), ["hero", "features", "cta"]);
   must(g, "center");
   must(g, { title: "Books for you", text: "Come in and take a story home.", action: { label: "Ask us", to: "tel:+971501234567" } });

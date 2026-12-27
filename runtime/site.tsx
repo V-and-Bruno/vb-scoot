@@ -7,12 +7,12 @@ import { drizzle } from "drizzle-orm/d1";
 import { desc, eq, inArray } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { csrf } from "hono/csrf";
-import { EFFECT_KINDS, SECTIONS, SECTION_NAMES, anchorsOf, kindOf, mayGoTo, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
+import { EFFECT_KINDS, fieldsOf, SECTIONS, SECTION_NAMES, anchorsOf, kindOf, mayGoTo, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
 import { checkShape, isObject, type Json, type Known } from "../src/schema.ts";
 import { ScootError } from "../src/errors.ts";
-import { LAYERS, columnsOf, label, nameColumn, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
+import { LAYERS, columnsOf, label, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
 import { addPerson, address, checkPassword, otherAdmins, setPassword, signIn, signOut, tooMany, whoIs, type Db, type Person } from "./auth.ts";
-import { offered } from "../src/guide/tables.ts";
+import { askerOf, mayRead as mayReadAs, offered, titleOf } from "../src/guide/tables.ts";
 import { Refused, crud, type Crud, type Table } from "./data.ts";
 import type { Ctx, Router } from "./http.ts";
 import * as own from "./tables.ts";
@@ -23,6 +23,8 @@ export interface Site {
   config: Config; brand: Brand;
   /** the button that opens a chat, when that is how to reach the business */
   chat?: { label: string; to: string } | null;
+  /** how a price in a list is written: "AED" or "$" */
+  currency?: string | null;
   pages: Record<string, { spec: PageSpec; contents: Record<string, Json>; view: ComponentType<any>; seo: Seo }>;
   sections: Record<string, ComponentType<any>>;
   /** "features/stack": designs other than the first of a section */
@@ -66,9 +68,14 @@ export function createSite(site: Site) {
     ...spots(c["address"]).map(({ label, to }): [string, unknown, string, string] => ["Address", label, to, "map"]),
     ...(c["hours"] === undefined ? [] : [["Hours", c["hours"], null, "clock"] as [string, unknown, null, string]]),
   ];
-  /** The one button of the header and the footer: the best place to get in touch. */
+  /** A number that is money, written the way the user writes it. */
+  const MONEY = /price|cost|fee|rate|deposit|total|amount/;
+  const money = (n: number): string => { const text = n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }); return !site.currency ? text : /^[A-Z]/.test(site.currency) ? `${site.currency} ${text}` : `${site.currency}${text}`; };
+  /** The one button of the header and the footer: what the home page asks people to do when that is a form, else the best place to get in touch. */
   const contact = ((): Json | null => {
     const pages = Object.values(site.pages).filter((p) => p.spec.access === "guest");
+    const first = Object.values(site.pages["home"]?.contents ?? {}).map((c) => c["action"] as Json | undefined).find((a) => typeof a?.["to"] === "string" && typeof a["label"] === "string" && String(a["label"]).length <= 22 && pages.some((p) => p.spec.name !== "home" && p.spec.path === String(a["to"]).split("#")[0] && p.spec.sections.some((s) => s.section === "form")));
+    if (first !== undefined) return { label: first["label"], to: first["to"], event: "click_contact" };
     for (const kinds of [["message", "form"], ["contact"]]) {
       // A chat is one step; a section with the number in it is two.
       if (kinds[0] === "contact" && site.chat) return { ...site.chat, event: "click_contact" };
@@ -109,23 +116,24 @@ export function createSite(site: Site) {
     const columns = out["columns"] as string[];
     if (item.section === "records") {
       if (!mayRead(spec, person)) return { ...out, rows: [], empty: "Sign in to see this." };
-      const { rows, names } = await cruds[name]!.list(db, { size: 100 });
+      const { rows, names } = await cruds[name]!.list(db, { size: 100, may: (t) => mayRead(t, person) });
       const show = (column: string, value: unknown): string => {
         if (value === null || value === undefined) return "–";
         const kind = spec.fields.find((f) => f.name === column)?.type;
-        return names[column]?.[value as number] ?? (kind === "boolean" ? (value ? "Yes" : "No") : kind === "date" ? new Date(`${String(value)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : String(value));
+        return names[column]?.[value as number] ?? (kind === "choice" ? label(String(value)) : (kind === "decimal" || kind === "integer") && MONEY.test(column) ? money(Number(value)) : kind === "boolean" ? (value ? "Yes" : "No") : kind === "date" ? new Date(`${String(value)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : String(value));
       };
-      return { ...out, labels: Object.fromEntries(columns.map((c) => [c, label(c)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
+      // People at work read a table faster; visitors like cards.
+      return { ...out, style: item.content["style"] ?? (site.pages[page]?.spec.access === "guest" ? "cards" : "table"), prices: columns.filter((c) => MONEY.test(c) && spec.fields.some((f) => f.name === c && (f.type === "decimal" || f.type === "integer"))), labels: Object.fromEntries(columns.map((c) => [c, label(c)])), rows: rows.map((row) => ({ id: row.id, ...Object.fromEntries(columns.map((c) => [c, show(c, row[c])])) })) };
     }
     const inputs = (await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || offered(spec, tables[b.table]!.spec))).map(async (column) => {
       const f = spec.fields.find((x) => x.name === column);
-      if (f !== undefined) return { name: f.name, label: label(f.name), type: f.type, required: f.required, options: f.values?.map((v) => ({ value: v, label: label(v) })) };
+      if (f !== undefined) return { name: f.name, label: label(f.name), type: f.type, required: f.required || (person === null && askerOf(spec).includes(f.name)), options: f.values?.map((v) => ({ value: v, label: label(v) })) };
       const parent = spec.belongsTo.find((b) => b.field === column)!.table;
       // Names of other records are only offered to people who may read them, or when the form is for choosing one.
-      const options = mayRead(tables[parent]!.spec, person) || offered(spec, tables[parent]!.spec) ? (await cruds[parent]!.list(db, { size: 100 })).rows : [];
-      return { name: column, label: label(column), type: "choice", required: person !== null || tables[parent]!.spec.public !== "read", options: options.map((row) => ({ value: String(row.id), label: String(row[nameColumn(tables[parent]!.spec)]) })) };
+      const options = mayRead(tables[parent]!.spec, person) || offered(spec, tables[parent]!.spec) ? await cruds[parent]!.list(db, { size: 100, may: (t) => mayRead(t, person) }) : { rows: [], names: {} };
+      return { name: column, label: label(column), type: "choice", required: person !== null || tables[parent]!.spec.public !== "read", options: options.rows.map((row) => ({ value: String(row.id), label: titleOf(tables[parent]!.spec, row, options.names) })) };
     }))).filter((x) => person !== null || x.type !== "choice" || (x.options ?? []).length > 0);
-    return { ...out, inputs };
+    return { ...out, inputs, ways: site.pages[page]?.spec.access === "guest" ? ways() : [] };
   }
 
   async function show(name: string, placed: Placed[] | null, db: Db | null, person: Person | null, preview = false): Promise<string> {
@@ -136,12 +144,12 @@ export function createSite(site: Site) {
     // A site with one page has a menu too: the parts of that page.
     const parts = open.length !== 1 ? [] : anchorsOf(open[0]!.spec.path, open[0] === page ? items : open[0]!.spec.sections.map((s) => ({ ...s, content: open[0]!.contents[s.id] ?? {} })));
     const menu = parts.length > 0 ? parts : open.map((p) => ({ label: p.spec.menu!, to: p.spec.path }));
-    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]])), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
+    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]]).concat(Object.entries(fieldsOf(config)).map(([k, v]) => [`data-${k}`, v]))), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
     return `<!doctype html>${renderToStaticMarkup(createElement(page.view, props))}`;
   }
 
   const allowed = (layer: Layer, person: Person | null): boolean => LAYERS.indexOf(person?.role ?? "guest") >= LAYERS.indexOf(layer);
-  const mayRead = (t: TableSpec, p: Person | null): boolean => t.public === "read" || p?.role === "admin" || (p?.role === "employee" && t.employees !== "nothing");
+  const mayRead = (t: TableSpec, p: Person | null): boolean => mayReadAs(t, p?.role);
   const mayEdit = (t: TableSpec, p: Person | null): boolean => p?.role === "admin" || (p?.role === "employee" && t.employees === "edit");
 
   const outside = mayGoTo(sendingOf(config, site.brand));
@@ -392,7 +400,7 @@ export function createSite(site: Site) {
         if (answer instanceof Response) return answer;
         if (adding && !c.req.header("content-type")?.includes("json")) return c.redirect(`${new URL(c.req.header("referer") ?? "/", c.req.url).pathname}?sent=1`, 303);
         // Visitors who add something learn that it worked, not what is stored.
-        return adding ? c.json({ ok: true }, 201) : c.json((answer ?? { ok: true }) as any);
+        return adding ? c.json({ ok: true }, 201) : c.json((answer ?? { ok: true }) as any, route.method === "POST" && site.tables.some((t) => route.path === `/api/${t.name}`) ? 201 : 200);
       });
     }
     app.notFound((c) => sign(c, 404, "This page took another road", "Back to the start"));

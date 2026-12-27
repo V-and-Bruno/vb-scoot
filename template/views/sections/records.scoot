@@ -3,11 +3,14 @@ import Band from "@/views/components/base/Band.scoot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/views/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/views/components/ui/table";
 // `rows` and `labels` are filled in by the framework from the table.
-const { id, title, text, columns, labels = {}, rows = [], style = "cards", empty = "Nothing here yet.", top, turn } = props;
-const [first, ...rest] = columns;
+const { id, title, text, columns, labels = {}, rows = [], style = "cards", prices = [], empty = "Nothing here yet.", top, turn } = props;
+const [first, ...others] = columns;
+// The price stands out; the rest is a short list below it.
+const price = others.find((c) => prices.includes(c)), rest = others.filter((c) => c !== price);
+const wide = rows.length === 1 ? "max-w-md" : rows.length === 2 || rows.length === 4 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3";
 ---
 <Band id={id} title={title} text={text} top={top} turn={turn}>
   {rows.length === 0 && <p class="text-muted-foreground">{empty}</p>}
   {rows.length > 0 && style === "table" && <Table><TableHeader><TableRow>{columns.map((c) => <TableHead key={c}>{labels[c] ?? c}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((row) => <TableRow key={row.id}>{columns.map((c) => <TableCell key={c}>{row[c]}</TableCell>)}</TableRow>)}</TableBody></Table>}
-  {rows.length > 0 && style !== "table" && <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{rows.map((row) => <li key={row.id} data-reveal><Card data-card class="h-full"><CardHeader><CardTitle><h3 class="text-h3">{row[first]}</h3></CardTitle></CardHeader>{rest.length > 0 && <CardContent><dl class="grid gap-2">{rest.map((c) => <div key={c} class="flex justify-between gap-4"><dt class="text-muted-foreground">{labels[c] ?? c}</dt><dd class="text-right">{row[c]}</dd></div>)}</dl></CardContent>}</Card></li>)}</ul>}
+  {rows.length > 0 && style !== "table" && <ul class={`grid gap-4 ${wide}`}>{rows.map((row) => <li key={row.id} data-reveal><Card data-card class="h-full"><CardHeader><CardTitle><h3 class="text-h3">{row[first]}</h3></CardTitle>{price && row[price] !== "–" && <p class="mt-2"><span class="text-h3 text-primary">{row[price]}</span>{/_(?:per|a|an)_/.test(`_${price}_`) && <span class="text-muted-foreground"> {price.replace(/^.*?_(per|a|an)_/, "$1 ").replaceAll("_", " ")}</span>}{/^(?:hourly|daily|weekly|monthly|yearly)_/.test(price) && <span class="text-muted-foreground"> {{ hourly: "an hour", daily: "a day", weekly: "a week", monthly: "a month", yearly: "a year" }[price.split("_")[0]]}</span>}</p>}</CardHeader>{rest.length > 0 && <CardContent><dl class="grid gap-2">{rest.filter((c) => row[c] !== "–").map((c) => <div key={c} class="flex justify-between gap-4"><dt class="text-muted-foreground">{labels[c] ?? c}</dt><dd class="text-right">{row[c]}</dd></div>)}</dl></CardContent>}</Card></li>)}</ul>}
 </Band>

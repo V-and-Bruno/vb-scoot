@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, EFFECTS, EFFECT_KINDS, DESIGNS, clash, clashes, designFor, suits, designsOf, fitOf, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Clash, type EffectKind, type Fit, type Stands, type Mood, type Send } from "../catalog/index.ts";
+import { BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, fieldsOf, DESIGNS, clash, clashes, designFor, suits, designsOf, fitOf, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Clash, type EffectKind, type FieldKind, type Fit, type Stands, type Mood, type Send } from "../catalog/index.ts";
 import { accentFor, hex, rgb } from "./color.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
@@ -28,6 +28,7 @@ export const SETTINGS: Record<string, Setting> = {
   background: from("background", "what moves softly behind the big words", BACKGROUNDS),
   motion: from("motion", "how things appear", MOTIONS),
   ...Object.fromEntries(EFFECT_KINDS.map((k) => [k, from(k, EFFECTS[k].says, EFFECTS[k].all)])),
+  ...Object.fromEntries(FIELD_KINDS.map((k: FieldKind): [string, Setting] => [k, { says: FIELDS[k].says, now: (c) => fieldsOf(c)[k], options: () => ({ ...FIELDS[k].all, auto: "what goes with the look" }), set: (p, v) => { const next = choose(v, [...Object.keys(FIELDS[k].all), "auto"], `choice for ${k}`); p.setConfig({ [k]: next === "auto" ? null : next }); } }])),
   forms: { says: "where ready-made forms are sent", now: (c) => c.forms === null ? "decided by itself" : c.forms.to, options: () => SENDS, example: "email, whatsapp +971501234567, web3forms <key>, other https://formspree.io/f/abc, database", set: (p, v) => setForms(p, v) },
   url: { says: "the address of the real site", now: (c) => c.url ?? "none yet", example: "https://my-site.com", set: (p, v) => { if (!/^https:\/\/[\w-]+(\.[\w-]+)+\/?$/.test(v)) throw new ScootError("url.form", `${JSON.stringify(v)} is not the address of a site.`, "Write it like https://my-site.com"); p.setConfig({ url: v.replace(/\/$/, "") }); } },
   stage: { says: "development while you work, production for the real site", now: (c) => c.stage, options: () => ({ development: "for working on it", production: "for the real site" }), set: (p, v) => p.setConfig({ stage: choose(v, ["development", "production"] as const, "stage") }) },
@@ -70,6 +71,13 @@ export function setting(p: Project, given: string, value: string): string {
     if (spec === undefined) throw new ScootError("table.none", `There is no table "${table}".`, `Use one of: ${p.tables.map((t) => t.name).join(", ") || "none yet"}.`);
     p.save(`context/db/${table}.json`, { ...spec, [who]: choose(value, who === "public" ? ["nothing", "read", "add"] : ["nothing", "read", "edit"], "choice") });
     return who === "public" && value === "read" ? `Everyone on the internet can now read all of "${table}".` : "Saved.";
+  }
+  if (name.startsWith("short:")) {
+    const page = p.page(name.slice(6));
+    if (page === undefined) throw new ScootError("page.none", `There is no page "${name.slice(6)}".`, `Use one of: ${p.pages.map((x) => x.name).join(", ")}.`);
+    const { short: _, ...rest } = page, yes = choose(value, ["yes", "no"], "choice") === "yes";
+    p.savePage(yes ? { ...rest, short: true } : rest);
+    return yes ? `The page "${page.name}" may say little. Nothing is asked or missed there any more.` : "Saved.";
   }
   if (name.startsWith("hero:")) return setDesign(p, `${name.slice(5)}/${heroOn(p, name.slice(5)).id}`, value);
   if (name === "design" || name === "hero") {
@@ -158,7 +166,7 @@ const row = (name: string, now: string, says: string): string => `  ${pad(name, 
 /** `vbs set` alone: every setting, what it is now, and how to change it. */
 export function settingsHelp(p: Project): string {
   const some = (names: string[]): string => names.map((k) => row(k, SETTINGS[k]!.now(p.config), SETTINGS[k]!.says)).join("\n");
-  const looks = ["palette", "accent", "look", "header", "footer", "background", "motion"], touches: string[] = [...EFFECT_KINDS];
+  const looks = ["palette", "accent", "look", "header", "footer", "background", "motion"], touches: string[] = [...EFFECT_KINDS], fields: string[] = [...FIELD_KINDS];
   const places = placesOf(p), hero = places.find((x) => x.section === "hero");
   return `SETTINGS
 
@@ -174,8 +182,11 @@ ${row("hero", hero === undefined ? "none yet" : `${hero.page}: ${hero.now}`, "th
 Small touches
 ${some(touches)}
 
+The fields of forms
+${some(fields)}
+
 How it works
-${some(Object.keys(SETTINGS).filter((k) => !looks.includes(k) && !touches.includes(k)))}
+${some(Object.keys(SETTINGS).filter((k) => !looks.includes(k) && !touches.includes(k) && !fields.includes(k)))}
 
 See what one can be:     vbs set palette
 Change it:               vbs set palette ocean

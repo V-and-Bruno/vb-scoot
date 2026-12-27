@@ -12,6 +12,7 @@ export * from "./forms.ts";
 export * from "./heroes.ts";
 export * from "./designs/index.ts";
 export * from "./effects.ts";
+export * from "./fields.ts";
 export * from "./anchors.ts";
 
 // Every section a page can have. `facts` marks sections whose numbers and names must come from the user, never from a model.

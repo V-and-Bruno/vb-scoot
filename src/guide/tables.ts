@@ -2,7 +2,7 @@
 // Copyright 2026 V and Bruno LLC
 
 import type { Project } from "../project.ts";
-import { singular, type FieldType, type TableSpec } from "../spec.ts";
+import { label, nameColumn, singular, type Layer, type FieldType, type TableSpec } from "../spec.ts";
 
 // Rules about tables: their names, fields and the people they hold.
 
@@ -17,7 +17,7 @@ export const HAPPENS = /payment|invoice|order|enquir|inquir|message|visit|bookin
 export const PEOPLE = /member|customer|client|patient|student|person|people|user|reader|coach|teacher|trainer|staff|guest|employee|visitor/;
 export const FIRST_CONTACT = /enquir|inquir|lead|application/;
 /** What only the team knows: never asked of a stranger. */
-export const forTeam = (t: TableSpec, field: string): boolean => (field === "state" && t.fields.find((f) => f.name === "state")?.values?.some((v) => /^(?:new|open|asked|pending|paid|done|closed|active|accepted|confirmed|cancell?ed|fixed|out|back|late|due|returned|waiting|approved|declined)$/i.test(v)) === true) || /status|(?:^|_)paid|payment|total|cost|_since$|^notes?$|^is_member|assigned/.test(field) || field === `${singular(t.name)}_date`;
+export const forTeam = (t: TableSpec, field: string): boolean => (field === "state" && t.fields.find((f) => f.name === "state")?.values?.some((v) => /^(?:new|open|asked|pending|paid|done|closed|active|accepted|confirmed|cancell?ed|fixed|out|back|late|due|returned|waiting|approved|declined)$/i.test(v)) === true) || /status|(?:^|_)paid|payment|total|cost|price|discount|(?:^|_)ready(?:_|$)|(?:^|_)(?:finished|done)(?:_|$)|_since$|^notes?$|^is_member|assigned/.test(field) || field === `${singular(t.name)}_date`;
 export const inboxes = (p: Project): TableSpec[] => (p.config.mode === "web" ? p.tables.filter((t) => FIRST_CONTACT.test(t.name) || /message|question|request/.test(t.name)) : []);
 /** Everything visitors send: enquiries, and also bookings, signups or repair requests when the user speaks of sending or booking them. */
 const SENT = /booking|reservation|appointment|sign_?up|registration|repair|membership|report|subscription|donation|volunteer|order|quote|rsvp|loan|rental/;
@@ -30,6 +30,24 @@ export function offered(t: TableSpec, parent: TableSpec): boolean {
   if (parent.public === "read") return true;
   const one = singular(parent.name).split("_").at(-1)!;
   return !isPrivate(parent) && !HAPPENS.test(parent.name) && !PEOPLE.test(parent.name) && new RegExp(`\\b${one}`, "i").test(t.says.replace(new RegExp(`^\\W*(?:an?|one|the)?\\s*${one}\\s+(?=\\w)`, "i"), "")) && !t.fields.some((f) => f.name.includes(one));
+}
+/** Who may read a list: everyone, or the people who sign in and work with it. */
+export const mayRead = (t: TableSpec, role: Layer | undefined): boolean => t.public === "read" || role === "admin" || (role === "employee" && t.employees !== "nothing");
+/** The lists a page speaks of, in the order it names them: "open repairs and parts". */
+export const spokenOf = (p: Project, says: string): string[] => p.tables.map((t) => ({ name: t.name, at: says.search(new RegExp(`\\b${singular(t.name).replaceAll("_", " ").slice(0, -1)}`, "i")) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at).map((x) => x.name);
+/** The person a row belongs to: the customer of a repair. */
+export const personOf = (t: TableSpec): TableSpec["belongsTo"][number] | undefined => t.belongsTo.find((b) => PEOPLE.test(b.table));
+/** A visitor cannot say which customer they are, so their request holds a name and an email of its own. The team need not fill them in: it links the customer. */
+export const askerOf = (t: TableSpec): string[] => (personOf(t) === undefined || !t.fields.some((f) => f.name === "email" && f.type === "email" && !f.required) ? [] : ["name", "email"].filter((n) => t.fields.some((f) => f.name === n)));
+/** Do visitors send these themselves? "Rentals with a form to ask for a bike" says so; "members borrow books" does not. */
+export const fromVisitors = (p: Project, t: TableSpec): boolean => { const one = singular(t.name).split("_").at(-1)!.slice(0, 6); return inboxes(p).some((x) => x.name === t.name) || (takes(p).some((x) => x.name === t.name) && p.notes.split(/(?<=[.!?:])\s+|\n/).some((x) => new RegExp(`\\b${one}`, "i").test(x) && /\bforms?\b|\bsend|\brequests?\b|\bsign up|\bask for|\b(?:people|visitors|guests|customers|clients) (?:can |may )?(?:book|reserve|order|ask|report)/i.test(x))); };
+/** What a row is called where another row points to it. "city" says little about a repair; "Lina, city" does. @param names the names of the rows it belongs to */
+export function titleOf(t: TableSpec, row: Record<string, unknown>, names: Record<string, Record<number, string>> = {}): string {
+  const column = nameColumn(t), own = String(row[column] ?? ""), person = personOf(t), named = /^(?:full_)?name$/.test(column);
+  if (own !== "" && (column === "title" || (named && askerOf(t).length === 0) || person === undefined)) return own;
+  const who = (person === undefined ? undefined : names[person.field]?.[row[person.field] as number]) ?? (named ? own : "");
+  const about = named ? String(row[t.fields.find((f) => f.type === "string" && f.name !== column)?.name ?? ""] ?? "") : own;
+  return [who, about].filter((x) => x !== "").join(", ") || `${label(singular(t.name))} ${String(row["id"])}`;
 }
 const stem = (word: string): string => singular(word).replace(/(?:ing|s)$/, "").slice(0, 8);
 /** What people came to a page to send: "book" is for bookings, "classes" for class signups. */

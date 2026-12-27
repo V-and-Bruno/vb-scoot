@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BACKGROUNDS, EFFECTS, EFFECT_KINDS, FOOTERS, HEADERS, HERO_NAMES, LOOKS, MOTIONS, PALETTE_NAMES } from "../catalog/index.ts";
+import { BACKGROUNDS, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, fieldsOf, FOOTERS, HEADERS, HERO_NAMES, LOOKS, MOTIONS, PALETTE_NAMES } from "../catalog/index.ts";
 import { PUBLISH } from "./manual.ts";
 import { HOME, type Project } from "./project.ts";
 import { choices, placesOf } from "./settings.ts";
@@ -23,7 +23,7 @@ export function tries(p: Project, page: string): { name: string; label: string; 
 }
 const TOUCH_NAMES: Record<string, string> = { titles: "Titles", cards: "Cards", buttons: "Buttons", photos: "Pictures", extras: "Extra" };
 /** The small touches of the whole site, with what each choice does. */
-export const touches = (p: Project): { name: string; label: string; now: string; all: string[]; says: Record<string, string> }[] => EFFECT_KINDS.map((k) => ({ name: k, label: TOUCH_NAMES[k] ?? label(k), now: p.config[k], all: Object.keys(EFFECTS[k].all), says: EFFECTS[k].all }));
+export const touches = (p: Project): { name: string; label: string; now: string; all: string[]; says: Record<string, string> }[] => EFFECT_KINDS.map((k) => ({ name: k, label: TOUCH_NAMES[k] ?? label(k), now: p.config[k], all: Object.keys(EFFECTS[k].all), says: EFFECTS[k].all as Record<string, string> })).concat(FIELD_KINDS.map((k) => ({ name: k as never, label: { dropdowns: "Drop-downs", choices: "Choices", checks: "Checkboxes" }[k], now: fieldsOf(p.config)[k], all: Object.keys(FIELDS[k].all), says: FIELDS[k].all as Record<string, string> })));
 /** The sections of one page, with every design each could have and what speaks against it. */
 export function rooms(p: Project, page: string): { id: string; name: string; now: string; all: { name: string; says: string; near: string | null; words: string | null }[] }[] {
   const places = placesOf(p).filter((x) => x.page === page);
