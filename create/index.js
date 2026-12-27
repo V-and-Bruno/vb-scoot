@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { canDrive, drive } from "./scooter.js";
 
 const stop = (what, next) => { console.error(`\nSTOP  ${what}\nNext: ${next}\n`); process.exit(1); };
 const [major, minor] = process.versions.node.split(".").map(Number);
@@ -35,12 +36,26 @@ const { version } = JSON.parse(readFileSync(new URL("package.json", import.meta.
 const from = process.env.VB_SCOOT_FROM ?? `^${version}`;
 mkdirSync(root, { recursive: true });
 writeFileSync(join(root, "package.json"), `${JSON.stringify({ private: true, createdBy: "create-vb-scoot", devDependencies: { "vb-scoot": from } }, null, 2)}\n`);
-console.log("\nGetting VB Scoot. This can take a few minutes, once.");
+const ride = canDrive() ? drive("Getting VB Scoot. This can take a few minutes, once.") : null;
+if (ride === null) console.log("\nGetting VB Scoot. This can take a few minutes, once.");
+let stopped = false;
+const leave = () => { if (stopped) process.exit(130); stopped = true; }; // npm hears the same Ctrl+C and ends; a second one does not wait for it
+process.on("SIGINT", leave);
 // One fixed line, so the shell that npm needs on Windows has nothing to misread. Scripts of packages stay off.
-const got = spawnSync("npm install --ignore-scripts --no-fund --no-audit --loglevel=error", { cwd: root, shell: true, stdio: ["ignore", "ignore", "inherit"], windowsHide: true });
-if (got.status !== 0) {
-  rmSync(root, { recursive: true, force: true }); // it was empty or new, and holds only what was put there above
+const got = await new Promise((done) => {
+  let said = "";
+  const npm = spawn("npm install --ignore-scripts --no-fund --no-audit --loglevel=error", { cwd: root, shell: true, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
+  npm.stderr.on("data", (part) => { said += part; });
+  npm.on("error", () => done({ ok: false, said }));
+  npm.on("close", (code) => done({ ok: code === 0, said }));
+});
+process.off("SIGINT", leave);
+ride?.arrive(stopped ? "Stopped." : got.ok ? "VB Scoot is here." : "That did not work.");
+if (got.said.trim() !== "" && !stopped) console.error(got.said.trimEnd());
+if (stopped || !got.ok) {
+  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // it was empty or new, and holds only what was put there above
+  if (stopped) { console.error(`\nNothing was left behind. Start again with: npm create vb-scoot ${name}\n`); process.exit(130); }
   stop("VB Scoot could not be downloaded.", "Check your internet connection, then try again.");
 }
-const made = spawnSync(process.execPath, [join(root, "node_modules", "vb-scoot", "bin", "vbs.js"), "new", root, "--mode", mode, "--started", name], { stdio: "inherit" });
+const made = spawnSync(process.execPath, [join(root, "node_modules", "vb-scoot", "bin", "vbs.js"), "new", root, "--mode", mode, "--started", name], { stdio: "inherit", env: ride === null ? process.env : { ...process.env, VB_SCOOT_ART: "shown" } });
 process.exit(made.status ?? 1);

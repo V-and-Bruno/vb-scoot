@@ -65,11 +65,14 @@ export function scooter(options: { color?: boolean; width?: number } = {}): stri
 const RIDER = String.raw`o_\o`;
 const ROAD = 24;
 
-/** One line of progress: a tiny scooter on its road. It arrives when step reaches of. */
-export function ride(step: number, of: number, options: { color?: boolean } = {}): string {
+/**
+ * One line of progress: a tiny scooter on its road. It arrives when step reaches of.
+ * @param options.far the part of the road behind it, when that is not simply step / of
+ */
+export function ride(step: number, of: number, options: { color?: boolean; far?: number } = {}): string {
   const total = Number.isFinite(of) ? Math.max(1, Math.floor(of)) : 1;
   const done = Number.isFinite(step) ? Math.min(total, Math.max(0, Math.floor(step))) : 0;
-  const behind = Math.floor((done / total) * ROAD);
+  const behind = done === total ? ROAD : Math.min(ROAD - 1, Math.floor((options.far ?? done / total) * ROAD));
   const ridden = "=".repeat(behind) + RIDER;
   const count = `${String(done).padStart(String(total).length)}/${total}`;
   return `|${colorful(options.color) ? blend(ridden, ROAD + RIDER.length) : ridden}${".".repeat(ROAD - behind)}| ${count}`;
