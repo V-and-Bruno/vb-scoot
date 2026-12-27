@@ -205,3 +205,27 @@ test("the same answers always give the same code", (t) => {
   assert.deepEqual([...one.keys()].filter((f) => one.get(f) !== two.get(f)), []);
   assert.deepEqual([...one.keys()], [...two.keys()]);
 });
+
+test("every question shows the form of its answer", (t) => {
+  const g = new Guide(newProject(place(t), "static", false)), last = (): string => g.next().slice(g.next().indexOf("Send it with:"));
+  assert.match(g.next(), /all of it together in ONE answer: plain text/);
+  assert.match(last(), /vbs answer '<everything they said>'/);
+  assert.match(last(), /vbs answer --file answer\.txt/);
+  must(g, NOTES);
+  assert.match(last(), /vbs answer '\{ … \}'/);
+  must(g, { name: "Blue Shelf", tagline: "Books", description: "A library in Ajman." });
+  assert.match(last(), /vbs answer <number> /);
+  assert.doesNotMatch(last(), /--file/);
+});
+
+test("the road only goes forward, also when an answer brings new questions", (t) => {
+  const g = new Guide(newProject(place(t), "blank", false)), at = (): number => Number(/^STEP (\d+) of/m.exec(g.next())![1]);
+  let far = g.far, step = at();
+  assert.equal(far, 0);
+  for (const answer of [NOTES, "web", { name: "Blue Shelf", tagline: "Books", description: "A library in Ajman." }, "1", "1", "1"]) {
+    must(g, answer);
+    assert.ok(g.far > far && g.far < 1, `${far} to ${g.far}`);
+    assert.equal(at(), step + 1);
+    far = g.far; step = at();
+  }
+});

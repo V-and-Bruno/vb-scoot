@@ -27,7 +27,9 @@ export { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
 // The whole conversation with a model. One small question at a time; every answer is checked before anything is written.
 // There is one piece of state: which step is open, and which are done. Everything else is read from the project.
 
-interface State { at: string | null; done: string[]; /** what the user said last, after the first description */ last?: string; /** sections that were added for a missing fact, once each */ placed?: string[] }
+interface State { at: string | null; done: string[]; /** what the user said last, after the first description */ last?: string; /** sections that were added for a missing fact, once each */ placed?: string[]; /** the road behind the scooter, from 0 to 1 */ far?: number }
+/** What stands behind "vbs answer": the form of the answer, never a real value that could be copied. */
+const shapeOf = (step: Step, ask: string): string => step.id === "about" ? "'<everything they said>'" : /Answer with one number/.test(ask) ? "<number>" : step.id.startsWith("page:") ? "'<number>, <number>, …'" : step.schema !== undefined ? "'{ … }'" : "'<your answer>'";
 export interface Step { id: string; title: string; ask: () => string; take: (answer: string) => string[]; /** the only shape an answer can have, for model servers that can enforce it */ schema?: () => Json }
 export interface Turn { ok: boolean; text: string }
 
@@ -53,7 +55,16 @@ export class Guide {
   readonly p: Project;
   constructor(p: Project) { this.p = p; }
   get state(): State { return this.p.json("context/guide.json", { at: null, done: [] }); }
-  #keep(state: State): void { const now = this.state, last = state.last ?? now.last, placed = state.placed ?? now.placed; this.p.save("context/guide.json", { ...state, ...(last === undefined ? {} : { last }), ...(placed === undefined ? {} : { placed }) }); }
+  #keep(state: State): void {
+    const now = this.state, last = state.last ?? now.last, placed = state.placed ?? now.placed, before = this.far;
+    const save = (far: number): void => this.p.save("context/guide.json", { ...state, ...(last === undefined ? {} : { last }), ...(placed === undefined ? {} : { placed }), far });
+    save(before);
+    // An answer can bring new questions. So each one covers its share of the road that is left, and the scooter never rolls back.
+    const more = state.done.filter((id) => !now.done.includes(id)).length, left = this.steps.filter((s) => !state.done.includes(s.id)).length;
+    if (more > 0) save(Math.round((before + (1 - before) * (more / (more + left))) * 1e4) / 1e4);
+  }
+  /** How much of the road lies behind, from 0 to 1. */
+  get far(): number { const { far, done } = this.state; if (far !== undefined) return far; const all = this.steps; return all.filter((s) => done.includes(s.id)).length / Math.max(1, all.length); }
   /** A wish that came later stands alone: at the end of a long description, a small model overlooks it. */
   #wish(kind: string, there: string[]): string {
     const { last } = this.state;
@@ -74,7 +85,7 @@ export class Guide {
     const p = this.p;
     const web = p.config.mode === "web";
     const namedColours = paletteFromNotes(p.notes) !== null;
-    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" ? [this.#mode()] : []), this.#brand(), ...(this.#unreachable ? [this.#contact()] : []), ...(namedColours ? [] : [this.#mood(), this.#palette()]), this.#look(), this.#header(), this.#footer(), this.#background(), this.#motion(), ...(p.config.mode === "static" && (this.#ways().length > 1 || this.#ways().some((x) => x === "web3forms" || x === "other")) ? [this.#forms()] : [])];
+    const out: Step[] = [this.#notes(), ...(p.config.mode === "blank" || this.state.done.includes("mode") ? [this.#mode()] : []), this.#brand(), ...(this.#unreachable ? [this.#contact()] : []), ...(namedColours ? [] : [this.#mood(), this.#palette()]), this.#look(), this.#header(), this.#footer(), this.#background(), this.#motion(), ...(p.config.mode === "static" && (this.#ways().length > 1 || this.#ways().some((x) => x === "web3forms" || x === "other")) ? [this.#forms()] : [])];
     if (web) {
       out.push(this.#layers(), this.#auth(), this.#tables());
       // Parents first, so a child can point to them.
@@ -103,7 +114,8 @@ export class Guide {
     if (step === null) return this.#finished();
     const steps = this.steps;
     const redo = this.state.done.includes(step.id);
-    return `STEP ${steps.findIndex((s) => s.id === step.id) + 1} of ${steps.length}: ${step.title}${redo ? " (answered before; a new answer replaces it)" : ""}\n\n${step.ask()}\n\nSend it with: vbs answer '<your answer>'   Other ways: vbs back, vbs where, vbs docs ${step.id.split(":")[0]}`;
+    const ask = step.ask();
+    return `STEP ${steps.findIndex((s) => s.id === step.id) + 1} of ${steps.length}: ${step.title}${redo ? " (answered before; a new answer replaces it)" : ""}\n\n${ask}\n\nSend it with: vbs answer ${shapeOf(step, ask)}   Other ways: vbs back, vbs where, vbs docs ${step.id.split(":")[0]}${step.id === "about" || step.schema !== undefined ? "\nIs there an ' in it? Save it in a file first: vbs answer --file answer.txt" : ""}`;
   }
   #finished(): string {
     return `EVERY QUESTION IS ANSWERED.\n\nNow run: vbs build\nThen tell the user to look at the site with: vbs dev\nWhen they like it, the user presses "Put it online" in the preview menu (only a person can publish, never a model).\n\nTo change something, go to its step. Examples:\n${this.steps.filter((s) => /^(?:page|section|table|look|palette|hero|pages)/.test(s.id)).slice(0, 8).map((s) => `- vbs go ${s.id}`).join("\n")}\nAll steps: vbs where`;
@@ -120,7 +132,7 @@ export class Guide {
       if (this.p.config.mode !== "blank") generate(this.p);
       const done = [...new Set([...this.state.done, step.id])];
       const ids = new Set(this.steps.map((s) => s.id));
-      this.#keep({ at: null, done: done.filter((id) => ids.has(id)) });
+      this.#keep({ at: null, done: done.filter((id) => ids.has(id) || id === "mode") });
       return { ok: true, text: [`OK: ${step.title}.`, ...notes.map((n) => `Note: ${n}`), "", this.next()].join("\n") };
     } catch (e) {
       if (!(e instanceof ScootError)) throw e;
@@ -176,7 +188,7 @@ export class Guide {
   }
 
   #notes(): Step {
-    return { id: "about", title: "What the user wants", ask: () => `${this.p.notes.trim() === "" ? "" : `${this.#facts(900)}\nThis is saved and stays. Send only what is new, or answer: done\nIs something in it wrong? Put it right with: ${CORRECT}\n\n`}Ask the user these questions and wait for the answers:\n1. What is the business or project called, and what does it do?\n2. Who will use the site? Describe those people.\n3. What should they be able to do on it?\n4. Which email, phone, address, opening hours and prices may be shown?\n\nThen send everything they said, in their own words. Add nothing.`, take: (a) => {
+    return { id: "about", title: "What the user wants", ask: () => `${this.p.notes.trim() === "" ? "" : `${this.#facts(900)}\nThis is saved and stays. Send only what is new, or answer: done\nIs something in it wrong? Put it right with: ${CORRECT}\n\n`}Ask the user these questions and wait for the answers:\n1. What is the business or project called, and what does it do?\n2. Who will use the site? Describe those people.\n3. What should they be able to do on it?\n4. Which email, phone, address, opening hours and prices may be shown?\n\nThen send all of it together in ONE answer: plain text, in their own words. No numbers in front, no JSON. Add nothing.`, take: (a) => {
       const old = this.p.notes.trim();
       if (old !== "" && /^\W*(?:done|none|no|nothing(?: new)?)\W*$/i.test(a)) return [];
       if (old === "" && a.trim().length < 40) throw new ScootError("about.short", "This is too short to build a site from.", "Ask the user the questions above and send all of their answers.");

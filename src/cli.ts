@@ -87,13 +87,13 @@ const askLive: AskDb = (query) => {
 };
 const isLive = (p: Project): boolean => p.json<{ database?: string }>("context/cloudflare.json", {}).database !== undefined;
 
-const progress = (g: Guide): string => { const all = g.steps.length; return ride(all - (g.current === null ? 0 : g.steps.filter((s) => !g.state.done.includes(s.id)).length), all); };
+const progress = (g: Guide): string => { const all = g.steps, left = all.filter((s) => !g.state.done.includes(s.id)).length; return ride(all.length - left, all.length, { far: g.far }); };
 
 const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
   async new() {
     const folder = need(words[0], "The name of the folder", "vbs new my-site");
     const p = newProject(folder, choose(flags.get("mode") ?? "blank", ["blank", "static", "web"] as const, "kind of site"), !flags.has("no-git"));
-    if (color) say(scooter({ color }));
+    if (color && process.env["VB_SCOOT_ART"] !== "shown") say(scooter({ color })); // the starter has shown its own
     const started = flags.get("started"); // the name, when "npm create vb-scoot" has already installed everything
     let ready = started !== undefined;
     if (!ready && !flags.has("no-install")) {

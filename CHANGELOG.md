@@ -2,6 +2,13 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.6.3
+
+- A scooter in colour drives through the terminal while `npm create vb-scoot` downloads. Small or plain terminals get plain lines.
+- Ctrl+C during the download leaves no half-made folder behind.
+- The little scooter never rolls back when an answer brings new questions, and "The kind of site" keeps its place in the count. `vbs back` reaches it again.
+- Every question shows the form of its answer: a number, several numbers, JSON or plain text. The first one says that everything goes into one answer.
+
 ## 0.6.2
 
 - The README shows four results, real questions with their answers, a refusal, and some of the components.
