@@ -72,10 +72,13 @@ export function checkFacts(notes: string, section: string, content: unknown, whe
       if (!small && !told) invented(number.trim());
     }
     checkFrom(notes, v, at);
+    checkPlus(notes, v, at);
     for (const [claim, told] of CLAIMS) for (const [words] of v.matchAll(claim)) if (!loose(plain).includes(loose(words.toLowerCase())) && told?.test(plain) !== true) invented(words);
     if (section === "promise") for (const [claim] of v.matchAll(/\b(?:refund|lifetime|for life|warrant|risk[- ]free|no questions|replace|repair|return|free)\w*/gi)) if (!plain.includes(claim.toLowerCase().slice(0, 6))) invented(claim);
     // A website stands for months: "Today" is no date, and a service that is always there is no event.
     if (section === "events" && field === "when" && !/\d|\b(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:days?)?\b|\b(?:jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)|\bevery\b|\bweek|\bmonth/i.test(v)) throw new ScootError("events.when", `${JSON.stringify(v)} is not a date.`, "Write the day or the date the user gave. When nothing has a date, answer: drop", { where: at });
+    // The seventh of July is not told by "17 July".
+    if (section === "events" && field === "when") for (const d of datesIn(v)) if (!datesIn(notes).includes(d) && !new RegExp(`(?<!\\d)(?:${d.split(" ")[0]}(?:st|nd|rd|th)?(?: of)? ${d.split(" ")[1]!.slice(0, 3)}|${d.split(" ")[1]!.slice(0, 3)}[a-z]*\\.? ${d.split(" ")[0]}(?!\\d))`, "i").test(notes)) invented(d);
     // A day or a month in a list of dates is as much a fact as a number.
     if ((["events", "posts", "press", "updates", "lineup"].includes(section) && field === "when") || (section === "classes" && field === "day")) for (const [day] of v.matchAll(/\b(?:(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december)\b/gi)) if (!(plain.match(/[a-z]{3,}/g) ?? []).some((w) => day.toLowerCase().replace(/days$/, "day").startsWith(w.replace(/days$/, "day"))) && !datesIn(notes).some((x) => x.toLowerCase().includes(day.toLowerCase()))) invented(day);
     const named = NAMED[section]?.[field], odd = named === undefined ? [] : strange(v, plain);
@@ -96,6 +99,15 @@ function checkFrom(notes: string, v: string, at: string): void {
   for (const [, price, a, b] of v.matchAll(FROM)) {
     const number = (a ?? b)!.replace(/[.,]/g, "\\$&"), told = notes.split(/[.;\n](?!\d)/).filter((x) => new RegExp(`(?<!\\d)${number}(?!\\d)`).test(x));
     if (told.length > 0 && told.every((x) => NOT_A_PRICE.test(x))) throw new ScootError("price.from", `Nothing costs ${price!.trim()}: the user named it as the smallest order or as a delivery charge.`, `Write "Orders from ${price!.trim()}", or use the lowest price of a real thing, or leave it out.`, { where: at });
+  }
+}
+
+/** "AED 180 a month, plus the AED 60 day pass": two offers the user named side by side do not add up. */
+const PLUS = /(?:\bplus|\+|\badditional(?:ly)?|\bextra|\bon top)\s*(?:of\s+)?(?:the\s+|an?\s+)?((?:[$€£₹]|\b(?:AED|USD|EUR|GBP|SAR|INR|Dhs?)\.?)\s?(\d[\d.,]*\d|\d))/gi;
+function checkPlus(notes: string, v: string, at: string): void {
+  for (const [, price, number] of v.matchAll(PLUS)) {
+    const told = notes.split(/[.;\n](?!\d)/).filter((x) => new RegExp(`(?<!\\d)${number!.replace(/[.,]/g, "\\$&")}(?!\\d)`).test(x));
+    if (told.length > 0 && !told.some((x) => /\bplus\b|\+|\badd|\bextra|\bon top|\bdeposit|\bdeliver/i.test(x))) throw new ScootError("price.plus", `The user did not say that ${price!.trim()} is paid on top.`, `Write it as an offer of its own, in its own sentence, or leave it out.`, { where: at });
   }
 }
 

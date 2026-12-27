@@ -25,6 +25,12 @@ export const takes = (p: Project): TableSpec[] => {
   const first = inboxes(p).map((t) => t.name), said = /\b(?:forms?|send|sends|book|books|request|requests|sign up|register|apply|report)\b/i.test(p.notes);
   return p.config.mode !== "web" ? [] : p.tables.filter((t) => first.includes(t.name) || (said && SENT.test(t.name) && t.public !== "read"));
 };
+/** "A class signup with a name and which class": people choose the class in the form, by its name. Lists of people, of things that happen and other private lists are never offered. */
+export function offered(t: TableSpec, parent: TableSpec): boolean {
+  if (parent.public === "read") return true;
+  const one = singular(parent.name).split("_").at(-1)!;
+  return !isPrivate(parent) && !HAPPENS.test(parent.name) && !PEOPLE.test(parent.name) && new RegExp(`\\b${one}`, "i").test(t.says.replace(new RegExp(`^\\W*(?:an?|one|the)?\\s*${one}\\s+(?=\\w)`, "i"), "")) && !t.fields.some((f) => f.name.includes(one));
+}
 const stem = (word: string): string => singular(word).replace(/(?:ing|s)$/, "").slice(0, 8);
 /** What people came to a page to send: "book" is for bookings, "classes" for class signups. */
 export function takenOn(p: Project, page: string, says = ""): TableSpec | undefined {

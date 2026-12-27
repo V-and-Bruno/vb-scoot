@@ -6,7 +6,7 @@ import { ScootError } from "../errors.ts";
 import type { Project } from "../project.ts";
 import { isObject, type Json } from "../schema.ts";
 import { label, singular, type PageSpec } from "../spec.ts";
-import { forTeam } from "./tables.ts";
+import { forTeam, offered } from "./tables.ts";
 
 // Checks on the words of a section, beyond what its shape alone can say.
 
@@ -77,11 +77,13 @@ export function opens(p: Project, page: PageSpec, section: string, content: Json
     const columns = content["columns"] as string[];
     const notes: string[] = [];
     // A visitor cannot know which member or order a record belongs to. The team fills that in later.
-    const hidden = page.access === "guest" ? t.belongsTo.filter((b) => p.table(b.table)?.public !== "read").map((b) => b.field).concat(t.fields.filter((f) => !f.required && forTeam(t, f.name)).map((f) => f.name)) : [];
-    const missing = [...t.fields.filter((f) => f.required).map((f) => f.name), ...(page.access === "guest" ? [] : t.belongsTo.map((b) => b.field))].filter((f) => !columns.includes(f));
+    const hidden = page.access === "guest" ? t.belongsTo.filter((b) => { const parent = p.table(b.table); return parent === null || parent === undefined || !offered(t, parent); }).map((b) => b.field).concat(t.fields.filter((f) => !f.required && forTeam(t, f.name)).map((f) => f.name)) : [];
+    const choose = t.belongsTo.filter((b) => { const parent = p.table(b.table); return parent != null && parent.public !== "read" && offered(t, parent); });
+    const missing = [...t.fields.filter((f) => f.required).map((f) => f.name), ...(page.access === "guest" ? choose : t.belongsTo).map((b) => b.field)].filter((f) => !columns.includes(f));
     const fixed = [...columns.filter((c) => !hidden.includes(c)), ...missing];
     if (missing.length > 0) notes.push(`Added to the form, because every ${label(singular(t.name)).toLowerCase()} needs it: ${missing.join(", ")}.`);
     if (columns.some((c) => hidden.includes(c))) notes.push(`Not on the form, because visitors cannot know it: ${hidden.join(", ")}. Your team can fill it in.`);
+    if (page.access === "guest" && choose.length > 0) notes.push(`People choose the ${choose.map((b) => label(singular(b.table)).toLowerCase()).join(" and the ")} by name. Fill that list in the panel; until then the form does not ask.`);
     if (fixed.length === 0) throw new ScootError("form.empty", "This form would ask for nothing.", `Add a field to "${t.name}" first.`, { where: "columns", run: `vbs go table:${t.name}` });
     if (fixed.length > 8) throw new ScootError("form.long", `This form would ask ${fixed.length} questions; 8 is the most.`, missing.length > 0 ? `Ask only for what is needed: ${t.fields.filter((f) => f.required).map((f) => f.name).slice(0, 8).join(", ")}.` : "Leave some out.", { where: "columns" });
     content["columns"] = fixed;

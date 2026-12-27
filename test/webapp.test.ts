@@ -7,8 +7,9 @@ import { checkRecord, fromVisitor } from "../runtime/data.ts";
 import { wholeTexts } from "../src/schema.ts";
 import { doctor } from "../src/doctor.ts";
 import { Guide } from "../src/guide.ts";
-import { together } from "../src/guide/facts.ts";
-import { takenOn, takes } from "../src/guide/tables.ts";
+import { checkFacts, together } from "../src/guide/facts.ts";
+import { missingOn } from "../src/guide/missing.ts";
+import { offered, takenOn, takes } from "../src/guide/tables.ts";
 import { newProject } from "../src/new.ts";
 import type { TableSpec } from "../src/spec.ts";
 import { must, place } from "./help.ts";
@@ -125,7 +126,71 @@ test("a text that was stopped at its limit ends with a whole sentence", () => {
   const cut = "Visit us at Harbour Lane 12 in Ajman, near the harbour. We are open on Saturday and Sunday from 9:00 to 20:00".slice(0, 100);
   const short = "Open every day from 9:00 to 20:00";
   assert.deepEqual(wholeTexts(shape, { text: short, items: [{ text: cut }] }, "x"), { text: short, items: [{ text: "Visit us at Harbour Lane 12 in Ajman, near the harbour." }] });
-  assert.equal(code(() => wholeTexts(shape, { text: "a, ".repeat(40).slice(0, 100) }, "x")), "content.cut");
+  assert.deepEqual(wholeTexts(shape, { text: "Welcome at 17:00, building in small groups at 17:30, dinner at the long bench at 19:00, the last screw is in at 19:45".slice(0, 100) }, "x"), { text: "Welcome at 17:00, building in small groups at 17:30, dinner at the long bench at 19:00." });
+  assert.equal(code(() => wholeTexts(shape, { text: "a ".repeat(60).slice(0, 100) }, "x")), "content.cut");
+});
+
+const TIMES = "Oak Yard is a shared workshop in Ajman. Guests can send a class signup.\n\nClasses: First Stool is on Saturday at 10:00, AED 220, with Huda. Box Making is on Thursday at 18:00, AED 150, with Omar. Turn a Bowl is on Sunday at 11:00, AED 280, with Huda.\n\nCompanies can rent the yard. It takes 3 hours and costs AED 4500 with dinner.\n\nA page with news. On 10 April 2027 there is a flea market for tools.";
+function pages(t: TestContext): Guide {
+  const g = new Guide(newProject(place(t), "web", false));
+  must(g, TIMES);
+  for (const [name, description] of [["home", "A shared workshop in Ajman for people who like to build."], ["classes", "Learn to build with our teachers."], ["companies", "An evening for a whole team."], ["news", "What happens at the yard."]] as const) g.p.savePage({ name, path: name === "home" ? "/" : `/${name}`, title: name, description, access: "guest", menu: name, sections: [] } as unknown as Parameters<typeof g.p.savePage>[0]);
+  return g;
+}
+
+test("prices, dates and class times get to the page they belong to", (t) => {
+  const g = pages(t), of = (name: string): string[] => missingOn(g.p, g.p.page(name)!);
+  assert.equal(of("classes").length, 3); assert.match(of("companies")[0]!, /AED 4500/); assert.match(of("news")[0]!, /10 April 2027/); assert.equal(of("home").length, 0);
+  g.go("page:classes"); must(g, "hero, steps");
+  assert.match(g.go("section:classes/steps"), /does not say these yet[\s\S]*Box Making is on Thursday/);
+  const text = must(g, { title: "How a class goes", items: [{ title: "Pick a class", text: "Every class has one teacher." }, { title: "Build it", text: "You take home what you made." }] });
+  assert.match(text, /The section "classes" was added/);
+  const row = (title: string, day: string, time: string, who: string, place: string): object => ({ title, day, time, who, place });
+  g.go("section:classes/classes");
+  must(g, { title: "Every week in the yard", items: [row("First Stool", "Saturday", "10:00", "Huda", "AED 220"), row("First Stool", "Saturday", "10:00", "Huda", "AED 220"), row("Box Making", "Thursday", "18:00", "Omar", "AED 150"), row("Turn a Bowl", "Sunday", "11:00", "Huda", "AED 280")] });
+  assert.equal((g.p.content("classes", "classes")!["items"] as object[]).length, 3, "the same class twice is one too many");
+  assert.deepEqual(of("classes"), []);
+  assert.match(g.go("section:classes/classes"), /All of these belong into this list[\s\S]*First Stool[\s\S]*Box Making[\s\S]*Turn a Bowl/);
+  // A price that stands elsewhere on the page does not make up for a class that is gone.
+  must(g, { title: "Every week in the yard", items: [row("First Stool", "Saturday", "10:00", "Huda", "AED 220"), row("Box Making", "Thursday", "18:00", "Omar", "AED 150 to AED 280")] });
+  assert.deepEqual(of("classes").map((x) => x.slice(0, 11)), ["Turn a Bowl"]);
+  // A section that is left out hands its facts to another one, and each is added once.
+  g.go("page:companies"); must(g, "hero, steps");
+  g.go("section:companies/steps"); assert.match(must(g, "drop"), /The section "text" was added[\s\S]*AED 4500/);
+  g.go("section:companies/text"); assert.match(must(g, "drop"), /The section "features" was added/);
+  g.go("section:companies/features"); assert.doesNotMatch(must(g, "drop"), /was added/);
+});
+
+test("a section that brings a missing price is not refused as a repeat", (t) => {
+  const g = pages(t), items = [{ title: "Welcome", text: "Everyone arrives, washes hands and chooses wooden boards together." }, { title: "Building", text: "Everybody builds benches while teachers explain hammers and chisels." }];
+  g.go("page:companies"); must(g, "hero, steps, faq");
+  g.go("section:companies/steps"); must(g, { title: "How an evening goes", items });
+  const faq = (more: string) => ({ title: "Good to know", items: [{ question: "What happens first?", answer: items[0]!.text }, { question: "And after that?", answer: `${items[1]!.text}${more}` }] });
+  g.go("section:companies/faq"); assert.match(g.answer(JSON.stringify(faq(""))).text, /section\.repeat/);
+  must(g, faq(" It takes 3 hours and costs AED 4500 with dinner."));
+  assert.deepEqual(missingOn(g.p, g.p.page("companies")!), []);
+});
+
+test("an event is on a date the user gave", () => {
+  const say = (when: string) => code(() => checkFacts("The camp runs from 6 July 2027 to 17 July 2027.", "events", { title: "The camp", items: [{ when, title: "The camp starts" }] }, "events"));
+  assert.equal(say("7 July 2027"), "fact.unknown"); assert.equal(say("6 July 2027"), undefined); assert.equal(say("17 July 2027"), undefined);
+});
+
+test("two offers do not add up unless the user said so", () => {
+  const say = (notes: string) => code(() => checkFacts(notes, "text", { title: "Plans", body: "The plan is AED 180 a month, plus the AED 60 day pass." }, "text"));
+  assert.equal(say("The plan is AED 180 a month. A day pass is AED 60."), "price.plus");
+  assert.equal(say("The plan is AED 180 a month. You pay AED 60 on top for a day pass."), undefined);
+});
+
+test("people choose the class they sign up for, and only that", (t) => {
+  const g = yard(t), save = (name: string, says: string, belongsTo: string[]): TableSpec => { const spec = { name, says, fields: [{ name: "title", type: "string", required: true }, ...(belongsTo.length > 0 ? [{ name: "email", type: "email", required: true }] : [])], belongsTo: belongsTo.map((table) => ({ table, field: `${table.replace(/e?s$/, "")}_id` })), public: "nothing", employees: "edit" } as TableSpec; g.p.save(`context/db/${name}.json`, spec); return spec; };
+  const classes = save("classes", "A class with a teacher.", []), camps = save("camp_signups", "A child who comes to the camp.", ["classes"]), signups = save("class_signups", "A class signup with the name, email and which class.", ["classes"]);
+  assert.equal(offered(signups, classes), true); assert.equal(offered(camps, classes), false);
+  assert.equal(offered({ ...camps, says: "A signup of which member." }, { ...classes, name: "members" }), false, "never names of people");
+  g.go("page:classes"); must(g, "hero, form"); g.go("section:classes/form");
+  assert.match(must(g, { title: "Come and build", table: "class_signups", columns: ["title", "email"], button: "Sign up", thanks: "Thank you. We write back soon." }), /People choose the class by name/);
+  assert.deepEqual(g.p.content("classes", "form")!["columns"], ["title", "email", "class_id"]);
+  assert.equal(g.p.table("classes")!.public, "nothing", "the list itself stays closed");
 });
 
 test("a fresh site has no wrong spaces", (t) => {
