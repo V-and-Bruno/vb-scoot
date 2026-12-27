@@ -1,0 +1,12 @@
+---
+// The words of one part. Under "Cookies" stand the list of cookies and the switches of the visitor.
+import ConsentChoices from "@/views/components/site/ConsentChoices.scoot";
+const { item, site } = props;
+const here = /^cookies?$/i.test(item.title.trim());
+const { consent, cookies = [] } = site;
+---
+<>
+  {item.text.split(/\n\s*\n/).map((t, i) => <p key={i} class="mt-3 max-w-prose text-muted-foreground first:mt-0">{t}</p>)}
+  {here && cookies.length > 0 && <div class="mt-6 overflow-x-auto [contain:inline-size]" role="region" aria-label="All cookies" tabIndex={0}><table class="w-full min-w-md text-left text-small"><thead><tr class="border-b">{["Name", "From", "What for", "How long"].map((h) => <th key={h} scope="col" class="py-3 pr-4 font-semibold">{h}</th>)}</tr></thead><tbody>{cookies.map((c) => <tr key={c.name} class="border-b align-top"><th scope="row" class="py-3 pr-4 font-semibold">{c.name}</th><td class="py-3 pr-4">{c.who}</td><td class="py-3 pr-4">{c.why}</td><td class="py-3">{c.time}</td></tr>)}</tbody></table></div>}
+  {here && consent && <form data-consent-form class="mt-6 rounded-xl border bg-card p-6 text-card-foreground"><ConsentChoices consent={consent} id="page" /><div class="mt-6 flex flex-wrap items-center gap-4"><button type="submit" data-button class="inline-flex min-h-11 items-center rounded-md bg-primary px-6 font-semibold text-primary-foreground">{consent.words.save}</button><p role="status" data-consent-says></p></div><noscript><p>Without JavaScript nothing that needs your OK is loaded.</p></noscript></form>}
+</>

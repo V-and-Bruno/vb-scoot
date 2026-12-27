@@ -1,0 +1,8 @@
+---
+// The privacy page and the terms. Their words: src/data/legal. Their design: vbs set privacy, vbs set terms
+import PublicLayout from "@/views/layouts/PublicLayout.scoot";
+const { page } = props;
+---
+<PublicLayout page={page}>
+  {page.sections.map(({ id, Section, content }) => <section key={id} id={id} data-section={id} data-legal class="relative isolate py-16 md:py-24"><Section {...content} site={page.site} /></section>)}
+</PublicLayout>

@@ -1,0 +1,5 @@
+---
+const { title, intro, updated, center = false } = props;
+const day = updated ? new Date(`${updated}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : null;
+---
+<header class={`max-w-2xl ${center ? "mx-auto text-center" : ""}`}><span class={`mb-4 block h-1 w-8 rounded-full bg-second ${center ? "mx-auto" : ""}`} aria-hidden="true"></span><h1 data-title class="text-h1">{title}</h1>{intro && <p class="mt-4 text-lead text-muted-foreground">{intro}</p>}{day && <p class="mt-4 text-small text-muted-foreground">Last changed: <time dateTime={updated}>{day}</time></p>}</header>

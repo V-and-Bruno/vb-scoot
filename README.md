@@ -92,6 +92,7 @@ VB Scoot is made by V and Bruno, an engineering and design company. We build too
 - **Small touches:** 63 effects for titles, cards, buttons and pictures. Each is one choice for the whole site, so it never gets too much. People who ask their device for less movement get a still site.
 - **Fields of forms:** 13 drop-downs, 8 ways to pick one of a few and 7 checkboxes. Each look brings its own.
 - **Ready-made forms:** ten of them, from one field to six. Messages go to your email, to WhatsApp, to Web3Forms, to a form service you already use, or into your own database in a web app.
+- **Privacy, terms and cookies:** both pages are drafted from what your site really does, in five designs each. 24 cookie banners, for Europe or for the rest of the world. Nothing counts visitors before they say yes. You are responsible for the words, so you read and confirm both pages before the site goes online.
 - **A preview you can click:** press the scooter in the corner to try other colours, give a section another design, see the name of each section, name a click for your visitor reports, or add a picture right where one is missing.
 - **A web app, if you need one:** sign-in, records that belong to each other, forms, and up to three levels of access.
 - **A panel for your team** at `/admin`: records, people, a page editor with a live preview, redirects and maintenance mode. No code.

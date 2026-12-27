@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
+import type { Consent, Use } from "../catalog/consent.ts";
 import type { FormsTo } from "../catalog/forms.ts";
 
 // What a table, a page and the settings look like. Shared by the command line and the running app.
@@ -28,6 +29,10 @@ export interface Config {
   mode: "blank" | "static" | "web";
   stage: "development" | "production";
   url: string | null;
+  /** cookies: how visitors are asked, for what, with which banner (null: what goes with the look). See catalog/consent.ts */
+  consent: Consent; uses: Use[]; banner: string | null;
+  /** the design of the privacy page and of the terms; null: the site has none. See src/legal.ts */
+  privacy: string | null; terms: string | null;
   /** the language of the words, such as "en" or "ar" */ lang: string;
   look: string; palette: string; header: string; footer: string; background: string; motion: string;
   /** small animated touches, see catalog/effects.ts */

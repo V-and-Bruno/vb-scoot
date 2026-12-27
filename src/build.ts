@@ -5,9 +5,10 @@ import { cpSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build as bundle, context, type BuildContext, type BuildFailure, type BuildOptions, type Plugin } from "esbuild";
-import { SECTION_NAMES, designsOf, mayGoTo, sendingOf } from "../catalog/index.ts";
+import { SECTION_NAMES, designsOf, legalDesign, mayGoTo, sendingOf, type LegalName } from "../catalog/index.ts";
 import { adminCss, buildImages, ogImage, packageFile, siteCss } from "./assets.ts";
 import { accessProblems } from "./access.ts";
+import { draftFile, legalOf, legalPages, legalSite, mustBeRead, readWords, wordsFile } from "./legal.ts";
 import { ScootError, warning, type Problem } from "./errors.ts";
 import { chatButton, currencyOf } from "./facts.ts";
 import { HOME, hash, type Project } from "./project.ts";
@@ -33,6 +34,8 @@ export function generate(p: Project): Problem[] {
     make(`src/seo/generated/${camel(page.name)}SEO.ts`, `// ${NOTE}\nexport default ${JSON.stringify(seoOf(brand, page, contents, config.url, "Home", config.lang), null, 2)};\n`);
   }
   make("src/seo/brand/BRAND.ts", `// ${NOTE}\n/** The facts about this site. Everything that shows a name, an address or a phone number reads them here. */\nexport const BRAND = ${JSON.stringify({ ...brand, url: config.url }, null, 2)} as const;\n`);
+  // A draft that somebody changed is theirs. It stays, without a word about it.
+  for (const name of legalOf(p)) { const file = wordsFile(name); wanted.add(file); if (!p.isEdited(file)) said.push(p.make(file, draftFile(p, name))); }
   if (web) {
     inOrder(tables);
     make("src/db/schema.ts", schemaFile(tables));
@@ -119,12 +122,15 @@ async function run(p: Project, options: Parameters<typeof bundle>[0]): Promise<v
 
 export interface Result { pages: number; files: number; problems: Problem[]; web: boolean }
 /** Build the whole site into dist/. */
-export async function buildSite(p: Project): Promise<Result> {
+/** @param preview for looking at it on this computer: only there may the legal pages be unread */
+export async function buildSite(p: Project, preview = false): Promise<Result> {
   const problems = generate(p);
-  const { config, brand, pages, tables } = p;
-  if (pages.length === 0) throw new ScootError("page.none", "There are no pages yet.", "Answer the next question first.", { run: "vbs next" });
+  if (p.config.stage === "production" && !preview) mustBeRead(p);
+  const { config, brand, tables } = p, legal = legalPages(p), pages = [...p.pages, ...legal];
+  const contentOf = (page: string, id: string): Record<string, unknown> | null => (legal.some((x) => x.name === page) ? { ...readWords(p, page as LegalName) } : p.content(page, id));
+  if (pages.length === legal.length) throw new ScootError("page.none", "There are no pages yet.", "Answer the next question first.", { run: "vbs next" });
   if (!pages.some((x) => x.path === "/")) throw new ScootError("page.home", 'There is no page at "/".', "One page must be the home page.", { run: "vbs go pages" });
-  for (const page of pages) for (const s of page.sections) if (p.content(page.name, s.id) === null) throw new ScootError("content.none", `The section "${s.id}" on the page "${page.name}" has no words yet.`, "Write them.", { run: `vbs go section:${page.name}/${s.id}` });
+  for (const page of pages) for (const s of page.sections) if (contentOf(page.name, s.id) === null) throw new ScootError("content.none", `The section "${s.id}" on the page "${page.name}" has no words yet.`, "Write them.", { run: `vbs go section:${page.name}/${s.id}` });
   const web = config.mode === "web";
   // A project made with an older version does not have the newer kinds of sections yet.
   for (const s of SECTION_NAMES) if (!p.has(`src/views/sections/${s}.scoot`)) cpSync(join(HOME, "template/views/sections", `${s}.scoot`), p.path(`src/views/sections/${s}.scoot`));
@@ -153,13 +159,14 @@ export async function buildSite(p: Project): Promise<Result> {
   p.write(".vbs/entry.ts", `import { createSite } from "vb-scoot/site";
 ${used.map((s) => `import S_${s} from "@/views/sections/${s}.scoot";`).join("\n")}
 ${shown.map((d, i) => `import D${i} from ${JSON.stringify(fileOf(d))};`).join("\n")}
-${pages.map((x, i) => `import P${i} from "@/views/pages/${x.name}.scoot";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`).join("\n")}
+${pages.map((x, i) => (legal.includes(x) ? `import P${i} from ${JSON.stringify(join(HOME, "template/legal/page.scoot"))};\nimport S_${x.name} from ${JSON.stringify(join(HOME, "template/legal", x.name, `${legalDesign(x.name as LegalName, config[x.name as LegalName]!, config.look)}.scoot`))};\nconst E${i} = ${JSON.stringify(seoOf(brand, x, { [x.name]: contentOf(x.name, x.name)! }, config.url, "Home", config.lang))};` : `import P${i} from "@/views/pages/${x.name}.scoot";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`)).join("\n")}
 ${web ? 'import router from "@/routes";\nimport * as schema from "@/db/schema";' : "const router = null, schema = {};"}
 ${own ? 'import before from "@/middleware/custom";' : "const before = null;"}
 export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, chat: ${JSON.stringify(chatButton(p.notes, brand.phone))}, currency: ${JSON.stringify(currencyOf(p.notes))}, tables: ${JSON.stringify(web ? tables : [])}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},
-  sections: { ${used.map((s) => `${JSON.stringify(s)}: S_${s}`).join(", ")} },
+  sections: { ${[...used, ...legal.map((x) => x.name)].map((s) => `${JSON.stringify(s)}: S_${s}`).join(", ")} },
+  legal: ${JSON.stringify(legalSite(p))},
   designs: { ${shown.map((d, i) => `${JSON.stringify(d)}: D${i}`).join(", ")} },
-  pages: { ${pages.map((x, i) => `${JSON.stringify(x.name)}: { view: P${i}, seo: E${i}, spec: ${JSON.stringify(x)}, contents: ${JSON.stringify(Object.fromEntries(x.sections.map((s) => [s.id, p.content(x.name, s.id)])))} }`).join(",\n    ")} } } as any);
+  pages: { ${pages.map((x, i) => `${JSON.stringify(x.name)}: { view: P${i}, seo: E${i}, spec: ${JSON.stringify(x)}, contents: ${JSON.stringify(Object.fromEntries(x.sections.map((s) => [s.id, contentOf(x.name, s.id)])))} }`).join(",\n    ")} } } as any);
 ${web ? "export default site.server();" : ""}
 `);
   await run(p, { entryPoints: { index: p.path(".vbs/entry.ts") }, outdir: p.path(web ? "dist/server" : ".vbs/build"), platform: "neutral", mainFields: ["module", "main"], conditions: ["workerd", "worker", "node", "module", "import"], external: ["node:*", "cloudflare:*"], banner: { js: 'import { createRequire as __r } from "node:module"; const require = __r("file:///C:/x.js");' } });

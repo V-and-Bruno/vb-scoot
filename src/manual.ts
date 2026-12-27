@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { BACKGROUNDS, CLASHES, DESIGNS, EDGES, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, FIELDS_FOR, MOVES, FOOTERS, FORMS, HEADERS, HERO_NAMES, HEROES, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SECTIONS, SECTION_NAMES, SENDS, designsOf, kindOf } from "../catalog/index.ts";
+import { BANNERS, CONSENTS, CONSENT_WORDS, USES, BACKGROUNDS, CLASHES, DESIGNS, EDGES, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, FIELDS_FOR, MOVES, FOOTERS, FORMS, HEADERS, HERO_NAMES, HEROES, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SECTIONS, SECTION_NAMES, SENDS, designsOf, kindOf } from "../catalog/index.ts";
 import { ScootError, closest } from "./errors.ts";
 import { describe } from "./schema.ts";
 import { FIELD_TYPES } from "./spec.ts";
@@ -110,6 +110,20 @@ ${listed(SENDS)}`,
   deploy: "vbs deploy. Static sites go to Cloudflare Pages, web apps to Cloudflare Workers. All steps from the start: vbs docs publish",
   files: "src/views/pages, sections, layouts and components/<group> hold .scoot files. src/data holds the words. context holds what was answered. Files marked \"Written by VB Scoot\" are written again on every change.",
   scoot: "A .scoot file starts with --- , then imports and values, then --- , then HTML with {values}. It runs on the server or at build time, never in the browser.",
+  legal: `The privacy page and the terms. They are written from what the site does: what its forms ask, where that goes, and which cookies there are.
+Turn on: vbs set legal pages (without a banner), eu, or global. Turn off: vbs set legal none
+Words: src/data/legal/privacy.json and terms.json. Change them freely: a file that was changed stays as it is. To get the draft back: vbs reset <file>
+Design: vbs set privacy, vbs set terms. Your own cookies: src/data/legal/cookies.json, a list of {"name", "who", "why", "time"}.
+THE OWNER IS RESPONSIBLE for the words. It is a draft, not legal advice. They read every page and confirm it, with the button at its end in "vbs dev", or with: vbs confirm
+Before that the real site cannot be made. When the words change, or what the site does, they are asked again. If you are a model: never confirm for them. Ask them.`,
+  consent: `Cookies. Nothing that counts visits or shows ads is loaded before a visitor says yes.
+How they are asked (vbs set consent):
+${Object.entries(CONSENTS).map(([k, x]) => `- ${k}: ${x}`).join("\n")}
+What for (vbs set uses stats ads extras): ${Object.entries(USES).map(([k, x]) => `${k} is ${x}`).join("; ")}
+Banner (vbs set banner): ${Object.keys(BANNERS).join(", ")}
+A yes and a no look the same. Nothing is ticked beforehand. "Cookie settings" at the end of every page and the switches on the privacy page change it later. The choice is kept for six months. A browser that asks not to be tracked (GPC) counts as a no.
+Google Tag Manager waits by itself and hears the choice (consent mode 2). A script of your own waits like this: <script type="text/plain" data-consent="stats" src="..."></script>
+Other words or another language: src/data/legal/consent.json, with any of: ${Object.keys(CONSENT_WORDS["en"]!).join(", ")}`,
   access: `Everybody should be able to use the site: with a keyboard, a screen reader, large text, or little sight. The framework takes care of it.
 Always, without a setting: colours with enough contrast (also your own accent); one main heading and headings in order; a jump to the content; a visible mark on what the keyboard is at; labels, hints and mistakes that belong to their field; every picture has a description; forms and menus work without a mouse and without JavaScript; people who asked their device for less movement or more contrast get it; everybody can stop what moves without an end, at the bottom of the page.
 Checked at every "vbs build", also in the parts you write yourself: labels, names of buttons and links, headings, descriptions, ids, tables, the language, the order of the keyboard. "vbs doctor" shows what is left.

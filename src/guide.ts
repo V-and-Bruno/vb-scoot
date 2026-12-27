@@ -5,7 +5,7 @@ import { lettersBeside, type HeroName, BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEA
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { PICTURED, SHOWS, roomFor } from "./pictures.ts";
-import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
+import { decideDesign, missingForForms, setHero, setLegal, setting, LEGAL_CHOICES } from "./settings.ts";
 import { CALLS, WHATSAPP, chatOf, digest, join, replaceFact } from "./facts.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
@@ -87,7 +87,7 @@ export class Guide {
       const onePage = wantsOnePage(p.notes) && p.pages.length <= 1;
       out.push(this.#pictures(), ...(onePage ? [] : [this.#pages()]), ...(p.pages.length > 0 && (this.state.done.includes("details") || openQuestions(p).length > 0) ? [this.#details()] : []));
       for (const page of p.pages) out.push(this.#page(page), ...(page.sections.some((s) => s.section === "hero") ? [this.#hero(page)] : []), ...page.sections.map((s) => this.#section(page, s)));
-      out.push(this.#logo());
+      out.push(this.#legal(), this.#logo());
     }
     return out;
   }
@@ -488,19 +488,23 @@ export class Guide {
     const web = this.p.config.mode === "web";
     const layers = this.p.config.layers === 3 ? ["guest", "employee", "admin"] : ["guest", "admin"];
     return { id: "pages", title: "The pages", schema: () => listSchema("pages", { name: short(20, 3), title: short(60, 5), description: short(165, 50), ...(web ? { access: { type: "string", enum: layers } } : {}) }, 8, this.#later(this.p.pages)), ask: () => `${this.#wish("pages", this.p.pages.map((x) => x.name))}\n\nWhich pages does the site need? Take 1 to 8, and all the user named. The first must be "home".${web ? " The panel for signing in and working with records already exists: do not list it." : ""}\n${this.p.pages.length > 0 && !this.#later(this.p.pages) ? `Already there: ${this.p.pages.map((x) => x.name).join(", ")}. A page with the same name is replaced; the others stay.\n` : ""}\nAnswer with one JSON object that has one list called "pages". Each item has:\n- "name": one word\n- "title": at most 60 characters, for search engines\n- "description": 50 to 160 characters, for search engines${web ? `\n- "access": who can open it: ${layers.map((l) => `"${l}"`).join(", ")} ("guest" is everyone)` : ""}\n\nExample: {"pages": [{"name": "home", "title": "Blue Door Bakery in Ajman", "description": "Fresh sourdough every morning from a small family bakery in Ajman. Come by or order for tomorrow."${web ? ', "access": "guest"' : ""}}]}`, take: (a) => {
+      const later: string[] = [];
       const notes: string[] = [];
-      const made = this.#newOnes("pages", listOf(a, "pages").map((x, i): PageSpec => {
+      const made = this.#newOnes("pages", listOf(a, "pages").map((x, i): PageSpec | null => {
         if (!isObject(x)) throw new ScootError("answer.shape", "Each page must be an object.", 'Send {"name": …, "title": …, "description": …}.', { where: `pages[${i}]` });
         let name = snake(x["name"]).replaceAll("_", "-");
         if (["index", "homepage", "home-page", "main", "landing"].includes(name)) name = "home";
         if (!/^[a-z][a-z0-9-]*$/.test(name)) throw new ScootError("page.name", "A page has no name.", 'Give it a "name", such as "about".', { where: `pages[${i}]` });
+        // These two are written from what the site does, in a question of their own.
+        if (/^(?:privacy|terms|cookies?|legal|imprint)(?:-|$)/.test(name) && this.p.page(name) === undefined) { later.push(name); return null; }
         if (["admin", "api", "assets", "images", "login"].includes(name)) throw new ScootError("page.reserved", `A page cannot be called "${name}".`, web ? "The panel already exists at /admin. Leave this page out." : "Choose another name.", { where: `pages[${i}]` });
         const words = checkShape({ title: x["title"], description: x["description"] }, { title: { type: "text", max: 70 }, description: { type: "text", max: 170 } }, `pages[${i}]`, this.p.known);
         checkFacts(this.p.notes, "page", words, `pages[${i}]`);
         const access = web ? choose(x["access"] ?? "guest", layers, "choice", `pages[${i}].access`) as Layer : "guest";
         const old = this.p.page(name);
         return { name, path: name === "home" ? "/" : `/${name}`, title: String(words["title"]), description: String(words["description"]), access, menu: label(name.replaceAll("-", "_")), order: old?.order ?? (/^(?:contact|find-us)$/.test(name) ? 90 : Math.max(-1, ...this.p.pages.map((y) => y.order ?? 0).filter((n) => n < 90)) + 1 + i), ...(old?.short === true ? { short: true } : {}), brandOnly: old?.brandOnly ?? false, sections: old?.sections ?? [] };
-      }), this.p.pages.map((x) => x.name), notes);
+      }).filter((x) => x !== null), this.p.pages.map((x) => x.name), notes);
+      if (later.length > 0) notes.push(`Left out: ${later.join(", ")}. The privacy page and the terms come later, in their own question.`);
       const names = new Set([...this.p.pages.map((x) => x.name), ...made.map((x) => x.name)]);
       if (!names.has("home")) throw new ScootError("page.home", 'There is no page "home".', 'The first page must have the name "home".');
       if (names.size > 12) throw new ScootError("page.many", "That is more than 12 pages.", "Keep the ones the user really needs.");
@@ -749,6 +753,13 @@ export class Guide {
     const own = page.sections.findIndex((x) => x.id === s.id), at = own < 0 ? Math.min(2, page.sections.length) : own + 1;
     p.savePage({ ...page, sections: [...page.sections.slice(0, at), { id: section, section }, ...page.sections.slice(at)] });
     notes.push(`The section "${section}" was added to "${name}", because the page does not say yet: ${missing[0]!}`);
+  }
+  /** One question for the privacy page, the terms and the cookie banner. */
+  #legal(): Step {
+    const notes = this.p.notes, counts = this.p.config.gtm !== null || /\b(?:cookie|analytics|tag manager|google ads|track(?:ing)? (?:visit|people)|count(?:ing)? visit|retarget|pixel)/i.test(notes);
+    const europe = /\b(?:EU|GDPR|DSGVO|Europe(?:an)?|UK|United Kingdom|England|Scotland|Ireland|Germany|France|Spain|Italy|Netherlands|Belgium|Austria|Poland|Portugal|Sweden|Denmark|Finland|Norway|Greece|Switzerland|Czech|Hungary|Romania|Bulgaria|Croatia|Slovenia|Slovakia|Estonia|Latvia|Lithuania|Luxembourg|Malta|Cyprus)\b/.test(notes);
+    const first = counts ? (europe ? "eu" : "global") : "pages", all = [first, ...Object.keys(LEGAL_CHOICES).filter((k) => k !== first)];
+    return { id: "legal", title: "Privacy, terms and cookies", ask: () => `The framework writes a privacy page and terms from what this site does. Which fits?\n\n${all.map((k, i) => `${i + 1}. ${k}: ${LEGAL_CHOICES[k]}${i === 0 ? " (fits what the user said)" : ""}`).join("\n")}\n\nAnswer with one number or name.\nTell the user: they are responsible for the words on these pages, and must read and confirm them. You cannot do that for them.`, take: (a) => [setLegal(this.p, pick(a, all, "choice"))] };
   }
   #logo(): Step {
     return { id: "logo", title: "The logo", ask: () => `Ask the user: "Do you have a logo? Any picture file works: PNG, JPG, SVG or WebP. A square one is best for the small icon."\n\nIf yes, run: vbs logo <file>\nIf they have none, answer: none`, take: () => (this.p.has("src/assets/brand/logo.png") ? [] : ["The first letter of the name is the icon for now."]) };

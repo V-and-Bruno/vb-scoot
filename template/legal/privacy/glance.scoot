@@ -1,0 +1,14 @@
+---
+import Icon from "@/views/components/base/Icon.scoot";
+import Head from "../Head.scoot";
+import Words from "../Words.scoot";
+const { title, intro, updated, items, site } = props;
+// The first sentence of the parts people ask about most.
+const first = (x) => x.text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? x.text;
+const short = items.filter((x) => /send|use it|cookie|ask of/i.test(x.title)).slice(0, 4);
+const marks = ["mail", "heart", "shield", "check"];
+---
+<div class="wrap"><Head title={title} intro={intro} updated={updated} />
+  <section class="on-deep mt-12 rounded-xl p-6 md:mt-16 md:p-12"><h2 class="text-h2">In short</h2><ul class="mt-8 grid gap-8 md:grid-cols-2">{short.map((x, i) => <li key={i} class="flex gap-4"><span class="text-link"><Icon name={marks[i]} /></span><span class="text-lead">{first(x)}</span></li>)}</ul></section>
+  <div class="mt-16 grid gap-12">{items.map((x, i) => <section key={i} id={`part-${i + 1}`} class="grid min-w-0 gap-3 border-t pt-8 md:grid-cols-[16rem_1fr] md:gap-16"><h2 class="text-h3">{x.title}</h2><div class="min-w-0"><Words item={x} site={site} /></div></section>)}</div>
+</div>

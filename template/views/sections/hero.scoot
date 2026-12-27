@@ -6,7 +6,7 @@ import Media from "@/views/components/base/Media.scoot";
 import MessageForm from "@/views/components/base/MessageForm.scoot";
 import Art from "@/views/components/base/Art.scoot";
 // The top of a page. `design` is one of the designs in the catalogue; choose another with: vbs go hero:<page>
-const { id, small, title, text, action, second, points = [], image, image2, image3, design, background, seed, form, send } = props;
+const { id, small, title, text, action, second, points = [], image, image2, image3, design, background, seed, form, send, privacy } = props;
 const { place, tone, media, extra } = design;
 const images = [image, image2, image3];
 const over = place === "cover" || place === "bottom";
@@ -40,7 +40,7 @@ const Words = ({ center = middle }) => <div data-reveal class={center ? "mx-auto
       ) : place === "card" ? (
         <><div data-reveal><Media images={images} kind="wide" seed={seed} first /></div><div class="relative mx-auto -mt-16 max-w-3xl rounded-xl border bg-card p-8 shadow-xl"><Words center /></div></>
       ) : beside ? (
-        <div class="grid items-center gap-16 md:grid-cols-2"><div class={place === "flip" ? "min-w-0 md:order-2" : "min-w-0"}><Words /></div><div data-reveal class="min-w-0">{extra === "form" ? <div class="rounded-xl border bg-card p-6 text-card-foreground shadow-xl md:p-8"><p class="mb-6 text-h3">{action.label}</p><MessageForm id={`${id}-form`} form={form} send={send} thanks="Thank you. We will be in touch soon." /></div> : <Media images={images} kind={media} seed={seed} first />}</div></div>
+        <div class="grid items-center gap-16 md:grid-cols-2"><div class={place === "flip" ? "min-w-0 md:order-2" : "min-w-0"}><Words /></div><div data-reveal class="min-w-0">{extra === "form" ? <div class="rounded-xl border bg-card p-6 text-card-foreground shadow-xl md:p-8"><p class="mb-6 text-h3">{action.label}</p><MessageForm id={`${id}-form`} form={form} send={send} thanks="Thank you. We will be in touch soon." privacy={privacy} /></div> : <Media images={images} kind={media} seed={seed} first />}</div></div>
       ) : (
         <>{design.title === "line" && <span class="mb-8 block border-t-4 border-primary" aria-hidden="true"></span>}<Words />{place === "wide" && <div data-reveal class="mt-16"><Media images={images} kind={media === "plain" ? "wide" : media} seed={seed} first /></div>}{extra === "plan" && points.length > 0 && <ol class="mt-16 border-b">{points.map((p, i) => <li key={p} data-reveal class="flex items-baseline gap-6 border-t py-4"><span class="text-h3 text-link tabular-nums" aria-hidden="true">{i + 1}</span><span class="min-w-0 text-h3 break-words">{p}</span></li>)}</ol>}{extra === "cards" && points.length > 0 && <ul class="mt-16 grid gap-4 md:grid-cols-3">{points.slice(0, 3).map((p, i) => <li key={p} data-reveal data-card class="flex items-center gap-4 rounded-xl border bg-card p-6 text-left text-card-foreground"><span class="text-h2 text-link" aria-hidden="true">{i + 1}</span><span class="font-semibold">{p}</span></li>)}</ul>}</>
       )}

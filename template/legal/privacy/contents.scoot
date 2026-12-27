@@ -1,0 +1,9 @@
+---
+import Head from "../Head.scoot";
+import Words from "../Words.scoot";
+const { title, intro, updated, items, site } = props;
+---
+<div class="wrap"><Head title={title} intro={intro} updated={updated} />
+  <div class="mt-12 grid gap-8 md:mt-16 md:grid-cols-[16rem_1fr] md:gap-16"><nav aria-label="On this page" class="self-start rounded-xl border bg-card p-4 text-card-foreground md:sticky md:top-32"><ol class="grid">{items.map((x, i) => <li key={i}><a class="flex min-h-11 items-center rounded-md px-3 py-2 hover:bg-muted hover:underline" href={`#part-${i + 1}`}>{x.title}</a></li>)}</ol></nav>
+    <div class="grid min-w-0 gap-12">{items.map((x, i) => <section key={i} id={`part-${i + 1}`} class="min-w-0"><h2 class="mb-4 text-h3">{x.title}</h2><Words item={x} site={site} /></section>)}</div></div>
+</div>

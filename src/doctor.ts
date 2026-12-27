@@ -8,6 +8,7 @@ import { clashesOn, fitting, missingForForms } from "./settings.ts";
 import { stampOf } from "./build.ts";
 import { accentFor } from "./color.ts";
 import { error, ScootError, closest, tell, warning, type Problem } from "./errors.ts";
+import { legalProblems } from "./legal.ts";
 import type { Project } from "./project.ts";
 import { checkShape } from "./schema.ts";
 import { secretNames } from "./secrets.ts";
@@ -143,6 +144,7 @@ export function doctor(p: Project): Problem[] {
   for (const all of waiting.values()) { const x = all[0]!; out.push(warning("image.place", all.length === 1 ? `A picture is missing: ${x.says}.` : `${all.length} pictures are missing in "${x.section}" on the page "${x.page}".`, `Artwork is shown there now. Easiest: run "vbs dev" and press "Add a picture" right on the page.${all.length > 1 ? ` Places: ${all.map((y) => y.at).join(", ")}.` : ""}`, { where: `src/data/${x.page}/${x.section}.json`, run: `vbs image photo.jpg --at ${x.at}` })); }
   if (!p.has("src/assets/brand/logo.png")) out.push(warning("logo.none", "There is no logo yet. The first letter of the name is used.", "Ask the user for their logo. Any picture format works.", { run: "vbs logo <file>" }));
   for (const file of Object.keys(p.made)) if (p.isEdited(file)) out.push(warning("file.edited", `${file} was changed by hand. The framework no longer updates it.`, `Keep your version with "vbs own ${file}", or take the framework's version back.`, { where: file, run: `vbs reset ${file}` }));
+  out.push(...legalProblems(p));
   out.push(...seoProblems(p.brand, p.pages, config.url));
   const built = p.json<{ stamp?: string; stage?: string; access?: Problem[] } | null>(".vbs/built.json", null);
   if (built?.stamp === stampOf(p)) out.push(...(built.access ?? []));
