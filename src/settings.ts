@@ -2,8 +2,9 @@
 // Copyright 2026 V and Bruno LLC
 
 import { directionOf } from "./access.ts";
-import { BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, fieldsOf, DESIGNS, clash, clashes, designFor, suits, designsOf, fitOf, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Clash, type EffectKind, type FieldKind, type Fit, type Stands, type Mood, type Send } from "../catalog/index.ts";
+import { BANNERS, CONSENTS, LEGAL, LEGAL_NAMES, USES, bannerOf, legalDesign, type Consent, type Use, BACKGROUNDS, FOOTERS, HEADERS, HERO_NAMES, HEROES, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, fieldsOf, DESIGNS, clash, clashes, designFor, suits, designsOf, fitOf, LOOKS, MOODS, MOTIONS, PALETTES, PALETTE_NAMES, SENDS, palettesOf, sendingOf, type Clash, type EffectKind, type FieldKind, type Fit, type Stands, type Mood, type Send } from "../catalog/index.ts";
 import { accentFor, hex, rgb } from "./color.ts";
+import { RESPONSIBLE } from "./legal.ts";
 import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
 import type { Project } from "./project.ts";
@@ -38,6 +39,11 @@ export const SETTINGS: Record<string, Setting> = {
     p.setConfig({ lang: Intl.getCanonicalLocales(v.trim())[0]! });
     return directionOf(v.trim()) === "rtl" ? `${known} is read from right to left, and the pages say so. Look at every page once: some designs are drawn for left to right.` : undefined;
   } },
+  legal: { says: "the privacy page, the terms and the cookie banner, all at once", now: (c) => (c.privacy === null && c.terms === null ? "none" : c.consent === "none" ? "pages" : c.consent), options: () => LEGAL_CHOICES, set: (p, v) => setLegal(p, v) },
+  consent: { says: "how visitors are asked about cookies", now: (c) => c.consent, options: () => CONSENTS, set: (p, v) => { const consent = choose(v, Object.keys(CONSENTS) as Consent[], "way to ask"); p.setConfig({ consent, ...(consent !== "none" && p.config.privacy === null ? { privacy: "auto" } : {}) }); } },
+  uses: { says: "what visitors are asked for, besides what the site needs", now: (c) => c.uses.join(" "), example: `${Object.keys(USES).join(" ")} (one or more: ${Object.entries(USES).map(([k, x]) => `${k} is ${x}`).join("; ")})`, set: (p, v) => p.setConfig({ uses: (Object.keys(USES) as Use[]).filter((u) => v.split(/[\s,]+/).filter((x) => x !== "").map((x) => choose(x, Object.keys(USES), "use")).includes(u)) }) },
+  banner: { says: "the design of the cookie banner", now: (c) => bannerOf(c), options: () => ({ ...Object.fromEntries(Object.entries(BANNERS).map(([k, x]) => [k, x.says])), auto: "what goes with the look" }), set: (p, v) => { const next = choose(v, [...Object.keys(BANNERS), "auto"], "banner"); p.setConfig({ banner: next === "auto" ? null : next }); return p.config.consent === "none" ? "Saved. There is no banner yet: vbs set legal eu, or global." : undefined; } },
+  ...Object.fromEntries(LEGAL_NAMES.map((n): [string, Setting] => [n, { says: n === "privacy" ? "the page about privacy" : "the page with the terms", now: (c) => (c[n] === null ? "none" : legalDesign(n, c[n], c.look)), options: () => ({ ...LEGAL[n], auto: "what goes with the look", none: "no such page" }), set: (p, v) => { const next = choose(v, [...Object.keys(LEGAL[n]), "auto", "none"], "design"); p.setConfig({ [n]: next === "none" ? null : next }); } }])),
   url: { says: "the address of the real site", now: (c) => c.url ?? "none yet", example: "https://my-site.com", set: (p, v) => { if (!/^https:\/\/[\w-]+(\.[\w-]+)+\/?$/.test(v)) throw new ScootError("url.form", `${JSON.stringify(v)} is not the address of a site.`, "Write it like https://my-site.com"); p.setConfig({ url: v.replace(/\/$/, "") }); } },
   stage: { says: "development while you work, production for the real site", now: (c) => c.stage, options: () => ({ development: "for working on it", production: "for the real site" }), set: (p, v) => p.setConfig({ stage: choose(v, ["development", "production"] as const, "stage") }) },
   gtm: { says: "Google Tag Manager, to count visits and clicks", now: (c) => c.gtm ?? "none", example: "GTM-ABC1234, or none", set: (p, v) => { if (v !== "none" && !/^GTM-[A-Z0-9]{4,12}$/.test(v)) throw new ScootError("gtm.form", `${JSON.stringify(v)} is not a Google Tag Manager ID.`, "It looks like GTM-ABC1234. Find it at the top right in Tag Manager."); p.setConfig({ gtm: v === "none" ? null : v }); } },
@@ -46,6 +52,19 @@ export const SETTINGS: Record<string, Setting> = {
   auth: { says: "how signing in works", now: (c) => c.auth, options: () => ({ "better-auth": "sessions in the database", jwt: "a signed token" }), set: (p, v) => p.setConfig({ auth: choose(v, ["better-auth", "jwt"] as const, "way to sign in") }) },
   hash: { says: "how passwords are stored", now: (c) => c.hash, options: () => ({ scrypt: "about 90 ms for each sign-in", argon2id: "about 155 ms for each sign-in" }), set: (p, v) => { p.setConfig({ hash: choose(v, ["scrypt", "argon2id"] as const, "way to hash") }); return "Saved. Old passwords keep working."; } },
 };
+
+/** The answers to one question: who visits the site, and what has to be there for them. */
+export const LEGAL_CHOICES: Record<string, string> = {
+  pages: "a privacy page and terms, no banner: for a site that does not count visits and shows no ads",
+  eu: "the pages, and a banner for visitors from Europe: accept all, reject all, or choose",
+  global: "the pages, and a banner with accept and reject",
+  none: "neither: the user has pages of their own",
+};
+export function setLegal(p: Project, value: string): string {
+  const to = choose(value, Object.keys(LEGAL_CHOICES), "choice");
+  p.setConfig(to === "none" ? { consent: "none", privacy: null, terms: null } : { consent: to === "pages" ? "none" : (to as Consent), privacy: p.config.privacy ?? "auto", terms: p.config.terms ?? "auto" });
+  return to === "none" ? "Saved." : `Saved. ${RESPONSIBLE} The owner of the site has to read and confirm both pages before the real site can be made: with the button at the end of each page in "vbs dev".`;
+}
 
 const EMAIL = /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/;
 function setForms(p: Project, given: string): string {

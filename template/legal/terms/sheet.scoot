@@ -1,0 +1,8 @@
+---
+import Head from "../Head.scoot";
+import Words from "../Words.scoot";
+const { title, intro, updated, items, site } = props;
+---
+<div class="wrap"><div class="mx-auto max-w-3xl rounded-xl border border-t-8 border-t-primary bg-card p-6 text-card-foreground shadow-xl md:p-16"><Head title={title} intro={intro} updated={updated} />
+  {items.map((x, i) => <section key={i} id={`part-${i + 1}`} class="mt-10"><h2 class="mb-3 text-h3">{i + 1}. {x.title}</h2><Words item={x} site={site} /></section>)}
+</div></div>

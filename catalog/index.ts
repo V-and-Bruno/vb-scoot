@@ -12,6 +12,7 @@ export * from "./forms.ts";
 export * from "./heroes.ts";
 export * from "./designs/index.ts";
 export * from "./effects.ts";
+export * from "./consent.ts";
 export * from "./fields.ts";
 export * from "./anchors.ts";
 

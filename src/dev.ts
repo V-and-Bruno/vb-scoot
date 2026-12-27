@@ -8,6 +8,9 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { pathToFileURL } from "node:url";
+import type { LegalName } from "../catalog/index.ts";
+import { legalDesk, sameName } from "./legal-desk.ts";
+import { markRead } from "./legal.ts";
 import { buildSite, generate, stampOf, stayWarm, type Result } from "./build.ts";
 import { ScootError, tell } from "./errors.ts";
 import { hash, type Project } from "./project.ts";
@@ -108,7 +111,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
       seen = stampOf(p);
       if (p.config.mode !== "blank") generate(p);
       seen = stampOf(p);
-      const result = await buildSite(p);
+      const result = await buildSite(p, true);
       app?.close();
       app = result.web ? await openApp(p) : null;
       broken = null;
@@ -137,6 +140,17 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
     if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return send(res, 403, "text/plain", "Open the preview at http://localhost");
     if (url.pathname === "/__vbs/live") { res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store" }); res.write(`data: ${builds}\n\n`); live.add(res); res.on("close", () => live.delete(res)); return; }
     if (url.pathname === "/__vbs/toolbar.js") return send(res, 200, TYPES[".js"]!, toolbar());
+    if (url.pathname === "/__vbs/legal.js") return send(res, 200, TYPES[".js"]!, legalDesk(p));
+    if (url.pathname === "/__vbs/legal" && req.method === "POST") {
+      if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');
+      try {
+        const sent = JSON.parse((await read(req)).toString()) as Record<string, unknown>;
+        sameName(p, String(sent["signed"]));
+        markRead(p, String(sent["name"]) as LegalName, "preview", String(sent["stamp"]));
+        new History(p.root).save(`${String(sent["name"])} was read`);
+        return send(res, 200, TYPES[".json"]!, '{"ok":true}');
+      } catch (e) { return send(res, 400, TYPES[".json"]!, refused(e)); }
+    }
     if (url.pathname === "/__vbs/tries") return send(res, 200, TYPES[".json"]!, JSON.stringify({ tries: tries(p, url.searchParams.get("page") ?? ""), touches: touches(p), sections: rooms(p, url.searchParams.get("page") ?? ""), missing: missingPictures(p), undo: tried.length > 0 }));
     if (url.pathname === "/__vbs/set" && req.method === "POST") {
       if (req.headers.origin !== url.origin) return send(res, 403, TYPES[".json"]!, '{"error":"Not from here."}');

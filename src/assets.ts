@@ -175,7 +175,8 @@ function grounds(c: Colors): { page: string; deep: string; main: string } {
 }
 export function siteVars(p: Project): string {
   const l = LOOKS[p.config.look as LookName];
-  return `${grounds(colorsOf(p.config.palette, p.config.accent)).page} --radius: ${l.radius}; --font-body: "${l.font}"; --font-heading: "${l.heading}"; --weight: ${l.weight};`;
+  const c = colorsOf(p.config.palette, p.config.accent), white = textOn(c.main);
+  return `${grounds(c).page} --banner-deep: ${c.deep}; --banner-on-deep: ${c.onDeep}; --banner-deep-faint: ${c.deepFaint}; --banner-deep-link: ${c.deepLink}; --banner-main: ${c.main}; --banner-on-main: ${white}; --radius: ${l.radius}; --font-body: "${l.font}"; --font-heading: "${l.heading}"; --weight: ${l.weight};`;
 }
 /** Bands with colours of their own. */
 export function bandCss(p: Project): string {
@@ -191,9 +192,9 @@ export async function siteCss(p: Project, out: (file: string, data: Uint8Array) 
     return `@font-face { font-family: "${font}"; src: url("/assets/${id}.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }`;
   });
   const own = p.has("src/views/styles/custom.css") ? p.text("src/views/styles/custom.css") : "";
-  return tailwind(`${faces.join("\n")}\n:root { ${siteVars(p)} }\n${TOKENS}\n${bandCss(p)}\n${["parts", "lists", "media", "titles", "cards", "buttons", "photos", "extras", "more", "fields"].map((f) => readFileSync(join(HOME, "template/effects", `${f}.css`), "utf8")).join("\n")}
+  return tailwind(`${faces.join("\n")}\n:root { ${siteVars(p)} }\n${TOKENS}\n${bandCss(p)}\n${["parts", "lists", "media", "titles", "cards", "buttons", "photos", "extras", "more", "fields", "consent"].map((f) => readFileSync(join(HOME, "template/effects", `${f}.css`), "utf8")).join("\n")}
 ${p.config.extras === "fade" && p.config.motion !== "none" ? "@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }" : ""}
-${["animations", "backgrounds"].map((f) => p.has(`src/views/styles/${f}.css`) ? p.text(`src/views/styles/${f}.css`) : "").join("\n")}\n${own}`, [join(HOME, "template/designs"), p.path("src/views"), join(HOME, "runtime")]);
+${["animations", "backgrounds"].map((f) => p.has(`src/views/styles/${f}.css`) ? p.text(`src/views/styles/${f}.css`) : "").join("\n")}\n${own}`, [join(HOME, "template/designs"), join(HOME, "template/legal"), p.path("src/views"), join(HOME, "runtime")]);
 }
 /** The panel wears the colours and the type of VB Harness. */
 export async function adminCss(out: (file: string, data: Uint8Array) => void): Promise<string> {

@@ -30,6 +30,8 @@ export interface Site {
   sections: Record<string, ComponentType<any>>;
   /** "features/stack": designs other than the first of a section */
   designs?: Record<string, ComponentType<any>>;
+  /** the pages about privacy and terms, and the question about cookies: see src/legal.ts */
+  legal?: Json;
   images: Record<string, Image>; logo: Image | null;
   /** names the user gave to clicks: "home/hero/Join now" -> "join_now" */
   events: Record<string, string>;
@@ -42,6 +44,9 @@ export interface Site {
 export interface Rules { maintenance: boolean; message: string; redirects: { from: string; to: string }[]; blocked: string[] }
 const NO_RULES: Rules = { maintenance: false, message: "We are making some changes. Please come back soon.", redirects: [], blocked: [] };
 interface Placed { id: string; section: string; design?: string; content: Json }
+
+/** The privacy page and the terms are changed in their files and read by the owner again, not in the panel. */
+const isLegal = (spec: PageSpec): boolean => spec.sections.some((s) => s.section === "privacy" || s.section === "terms");
 
 const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
 export const eventKey = (page: string, section: string, name: string): string => `${page}/${section}/${name}`;
@@ -100,7 +105,7 @@ export function createSite(site: Site) {
     const ready = (kind: string): Json => {
       const f = formOf(kind);
       const send = sendingOf(config, site.brand, label(kind));
-      return { form: { kind, title: label(kind), button: f.button, fields: f.fields.map((x) => ({ ...x, size: sizeOfChoices((x.options ?? []).map((o) => ({ label: o }))), options: x.options?.map((o) => ({ value: o, label: o })) })) }, send: { ...send, action: send.to === "database" ? `/api/form/${page}/${item.id}` : send.action } };
+      return { privacy: site.legal?.["privacy"] ?? null, form: { kind, title: label(kind), button: f.button, fields: f.fields.map((x) => ({ ...x, size: sizeOfChoices((x.options ?? []).map((o) => ({ label: o }))), options: x.options?.map((o) => ({ value: o, label: o })) })) }, send: { ...send, action: send.to === "database" ? `/api/form/${page}/${item.id}` : send.action } };
     };
     if (item.section === "hero") {
       const free = HERO_NAMES.filter((n) => !("photo" in HEROES[n]) && !("extra" in HEROES[n]));
@@ -144,7 +149,7 @@ export function createSite(site: Site) {
       const options = mayRead(tables[parent]!.spec, person) || offered(spec, tables[parent]!.spec) ? await cruds[parent]!.list(db, { size: 100, may: (t) => mayRead(t, person) }) : { rows: [], names: {} };
       return { name: column, label: label(column), type: "choice", required: person !== null || tables[parent]!.spec.public !== "read", options: [...options.rows].sort((a, b) => Number(a.id) - Number(b.id)).map((row) => ({ value: String(row.id), label: titleOf(tables[parent]!.spec, row, options.names), detail: about(tables[parent]!.spec, row) })) };
     }))).map((x) => ({ ...x, size: sizeOfChoices([...(x.options ?? []), ...(x.required ? [] : [{ label: "Not sure" }])]) })).filter((x) => person !== null || x.type !== "choice" || (x.options ?? []).length > 0);
-    return { ...out, inputs, ways: site.pages[page]?.spec.access === "guest" ? ways() : [] };
+    return { ...out, inputs, privacy: person === null ? site.legal?.["privacy"] ?? null : null, ways: site.pages[page]?.spec.access === "guest" ? ways() : [] };
   }
 
   async function show(name: string, placed: Placed[] | null, db: Db | null, person: Person | null, preview = false): Promise<string> {
@@ -155,7 +160,7 @@ export function createSite(site: Site) {
     // A site with one page has a menu too: the parts of that page.
     const parts = open.length !== 1 ? [] : anchorsOf(open[0]!.spec.path, open[0] === page ? items : open[0]!.spec.sections.map((s) => ({ ...s, content: open[0]!.contents[s.id] ?? {} })));
     const menu = parts.length > 0 ? parts : open.map((p) => ({ label: p.spec.menu!, to: p.spec.path }));
-    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { lang: config.lang ?? "en", dir: directionOf(config.lang ?? "en"), name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]]).concat(Object.entries(fieldsOf(config)).map(([k, v]) => [`data-${k}`, v]))), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
+    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { lang: config.lang ?? "en", dir: directionOf(config.lang ?? "en"), name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, legal: site.legal?.["links"] ?? [], cookies: site.legal?.["cookies"] ?? [], consent: preview || page.spec.access !== "guest" ? null : site.legal?.["consent"] ?? null, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]]).concat(Object.entries(fieldsOf(config)).map(([k, v]) => [`data-${k}`, v]))), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
     return `<!doctype html>${renderToStaticMarkup(createElement(page.view, props))}`;
   }
 
@@ -257,7 +262,7 @@ export function createSite(site: Site) {
       const person = need(c, "employee");
       const db = c.get("db");
       const seen = site.tables.filter((t) => mayRead(t, person));
-      return c.json({ tables: await Promise.all(seen.map(async (t) => ({ ...t, total: (await cruds[t.name]!.list(db, { size: 1 })).total, edit: mayEdit(t, person) }))), pages: Object.values(site.pages).map(({ spec }) => ({ name: spec.name, title: spec.title, path: spec.path, access: spec.access })) });
+      return c.json({ tables: await Promise.all(seen.map(async (t) => ({ ...t, total: (await cruds[t.name]!.list(db, { size: 1 })).total, edit: mayEdit(t, person) }))), pages: Object.values(site.pages).filter((x) => !isLegal(x.spec)).map(({ spec }) => ({ name: spec.name, title: spec.title, path: spec.path, access: spec.access })) });
     });
     api.get("/docs", (c) => { need(c, "employee"); return c.json({ text: site.docs }); });
 
@@ -314,7 +319,7 @@ export function createSite(site: Site) {
       });
     };
     const current = async (db: Db, name: string): Promise<Placed[] | null> => (await settingsOf(db, [`page:${name}`])).get(`page:${name}`) ?? null;
-    const pageName = (c: Context): string => { const name = c.req.param("name") ?? ""; if (!Object.hasOwn(site.pages, name)) throw new Refused(404, "This page does not exist."); return name; };
+    const pageName = (c: Context): string => { const name = c.req.param("name") ?? ""; if (!Object.hasOwn(site.pages, name) || isLegal(site.pages[name]!.spec)) throw new Refused(404, "This page does not exist."); return name; };
     api.get("/pages/:name", async (c) => {
       need(c, "admin");
       const name = pageName(c);

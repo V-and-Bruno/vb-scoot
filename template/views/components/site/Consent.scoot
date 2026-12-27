@@ -1,0 +1,19 @@
+---
+import { Cookie, Shield, Lock, Eye, SlidersHorizontal } from "lucide-react";
+import ConsentChoices from "@/views/components/site/ConsentChoices.scoot";
+// The question about cookies. It floats above everything, takes no focus and blocks nothing: the page can be used without an answer.
+// Yes and no look the same on purpose. Design: vbs set banner. Who is asked and how: vbs set consent. Its words: vbs docs consent
+const { consent } = props;
+const { mode, place, shape, icon, draw, words, uses, privacy } = consent;
+const Mark = { cookie: Cookie, shield: Shield, lock: Lock, eye: Eye, sliders: SlidersHorizontal }[icon];
+const all = mode === "global" ? [words.accept, words.reject] : [words.acceptAll, words.rejectAll];
+const text = words.text.replace("{uses}", uses.map((u) => words.uses[u][0]).join(", "));
+---
+<section data-consent-banner hidden popover="manual" data-place={place} data-shape={shape} data-mode={mode} aria-labelledby="consent-title">
+  <div data-ask>
+    {Mark && <span data-ask-mark={draw} aria-hidden="true"><Mark /></span>}
+    <div data-ask-words><h2 id="consent-title">{words.title}</h2><p>{text}{privacy && <> <a href={privacy}>{words.privacy}</a></>}</p></div>
+    {mode !== "global" && <div data-ask-choose hidden={mode === "eu"}><ConsentChoices consent={consent} id="ask" /></div>}
+    <div data-ask-buttons><button type="button" data-answer="no">{all[1]}</button><button type="button" data-answer="yes">{all[0]}</button>{mode === "eu" && <button type="button" data-ask-more aria-expanded="false">{words.choose}</button>}{mode !== "global" && <button type="button" data-answer="some" hidden={mode === "eu"}>{words.save}</button>}</div>
+  </div>
+</section>

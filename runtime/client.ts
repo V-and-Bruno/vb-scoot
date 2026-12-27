@@ -4,6 +4,7 @@
 import { onView } from "@/helpers/hooks/onView";
 import { numberUp } from "@/helpers/hooks/numberUp";
 import { foldOut } from "@/helpers/hooks/foldOut";
+import { startConsent } from "./consent.ts";
 import { startEffects } from "./effects/index.ts";
 // The only script visitors load. Pages work without it.
 declare global { interface Window { dataLayer?: unknown[] } }
@@ -11,13 +12,17 @@ const script = document.currentScript as HTMLScriptElement | null;
 document.documentElement.classList.add("js");
 const report = (event: string, more: Record<string, unknown> = {}): void => { (window.dataLayer ??= []).push({ event, ...more }); };
 const gtm = script?.dataset["gtm"];
-if (gtm !== undefined && /^GTM-[A-Z0-9]+$/.test(gtm)) {
+// Nothing that counts is loaded before a visitor says yes. Without a question about it, it is not loaded at all.
+let counting = false;
+startConsent((uses) => {
+  if (counting || gtm === undefined || !/^GTM-[A-Z0-9]+$/.test(gtm) || !uses.some((x) => x === "stats" || x === "ads")) return;
+  counting = true;
   (window.dataLayer ??= []).push({ "gtm.start": Date.now(), event: "gtm.js" });
   const tag = document.createElement("script");
   tag.async = true;
   tag.src = `https://www.googletagmanager.com/gtm.js?id=${gtm}`;
   document.head.append(tag);
-}
+});
 onView();
 numberUp();
 startEffects();

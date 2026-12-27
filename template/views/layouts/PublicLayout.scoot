@@ -2,6 +2,7 @@
 import Base from "@/views/layouts/Base.scoot";
 import Header from "@/views/components/site/Header.scoot";
 import Background from "@/views/components/base/Background.scoot";
+import Consent from "@/views/components/site/Consent.scoot";
 import Footer from "@/views/components/site/Footer.scoot";
 // brand="only" shows just the logo: for pages with a single goal.
 const { page, brand = "full", children } = props;
@@ -9,6 +10,7 @@ const { page, brand = "full", children } = props;
 const calm = page.sections?.[0]?.id?.startsWith("hero") ? null : { waves: "glow", hills: "glow" }[page.site.background] ?? page.site.background;
 ---
 <Base page={page}>
+  {page.site.consent && <Consent consent={page.site.consent} />}
   <Header page={page} brand={brand} />
   <main id="main" tabIndex={-1} class="relative isolate outline-none">{calm && <div data-backdrop class="absolute inset-x-0 top-0 -z-10 h-[36rem] overflow-hidden mask-b-from-40%"><Background kind={calm} /></div>}{children}</main>
   <Footer page={page} brand={brand} />

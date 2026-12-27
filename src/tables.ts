@@ -3,6 +3,7 @@
 
 import { ScootError } from "./errors.ts";
 import { placeRows } from "./guide/rows.ts";
+import { legalPages } from "./legal.ts";
 import type { Project } from "./project.ts";
 import { camel, columnsOf, label, pascal, singular, snake, type FieldType, type TableSpec } from "./spec.ts";
 
@@ -132,7 +133,7 @@ export default class ${pascal(t.name)}Controller {
 `;
 }
 export function routesFile(p: Project): string {
-  const tables = p.tables, pages = p.pages;
+  const tables = p.tables, pages = [...p.pages, ...legalPages(p)];
   const name = (t: TableSpec): string => `${pascal(t.name)}Controller`;
   return `// ${NOTE}
 // Your own routes belong in src/routes.custom.ts.
@@ -164,7 +165,7 @@ export const pagesController = (p: Project): string => `// ${NOTE}
 import type { Ctx } from "vb-scoot/http";
 
 export default class PagesController {
-${p.pages.map((x) => `  ${camel(x.name)}({ page }: Ctx) { return page("${x.name}"); }`).join("\n")}
+${[...p.pages, ...legalPages(p)].map((x) => `  ${camel(x.name)}({ page }: Ctx) { return page("${x.name}"); }`).join("\n")}
 }
 `;
 export function pageFile(page: { name: string; title: string; access: string; brandOnly: boolean }): string {

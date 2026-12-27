@@ -53,5 +53,5 @@ export function make(dir: string, auth: 1 | 2): void {
   must(g, { title: "Ask us", table: "questions", columns: ["email", "loan_id"], button: "Send", thanks: "Thank you. We will answer soon." });
   must(g, "records");
   must(g, { title: "Loans", table: "loans", columns: ["reader", "book_id", "due_on"], style: "table" });
-  must(g, "none");
+  must(g, "none"); must(g, "none");
 }

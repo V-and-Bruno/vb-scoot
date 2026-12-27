@@ -4,7 +4,7 @@ import FormFields from "@/views/components/base/FormFields.scoot";
 import Icon from "@/views/components/base/Icon.scoot";
 import { Button } from "@/views/components/ui/button";
 // `inputs` and `ways` are filled in by the framework. Without JavaScript the form still works.
-const { id, title, text, table, inputs = [], ways = [], button, thanks, top, turn } = props;
+const { id, title, text, table, inputs = [], privacy, ways = [], button, thanks, top, turn } = props;
 const Title = top ? "h1" : "h2";
 // A form with nothing to say beside it stands in the middle, not next to an empty half.
 const beside = text !== undefined || ways.length > 0;
@@ -16,6 +16,7 @@ const beside = text !== undefined || ways.length > 0;
     <FormFields id={id} inputs={inputs} />
     <p hidden aria-hidden="true"><label>Leave this empty <input name="website_url" tabIndex={-1} autoComplete="off" /></label></p>
     <div><Button type="submit" data-button size="lg" class="h-12 px-6" data-event={`submit_${table}`}>{button}</Button></div>
+    {privacy && <p class="text-small text-muted-foreground">What we do with what you send: <a class="underline underline-offset-4" href={privacy}>Privacy</a></p>}
     <p data-says role="status" class="empty:hidden"></p>
   </form></div>
 </Band>

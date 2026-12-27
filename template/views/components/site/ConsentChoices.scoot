@@ -1,0 +1,9 @@
+---
+// One switch for each use. Nothing is switched on before a visitor does it.
+const { consent, id } = props;
+const { words, uses } = consent;
+---
+<ul data-use-list>
+  <li><span><b>{words.needed}</b><small>{words.neededText}</small></span><i>{words.always}</i></li>
+  {uses.map((u) => <li key={u}><label htmlFor={`${id}-${u}`}><b>{words.uses[u][0]}</b><small id={`${id}-${u}-says`}>{words.uses[u][1]}</small></label><input id={`${id}-${u}`} type="checkbox" role="switch" data-use={u} aria-describedby={`${id}-${u}-says`} /></li>)}
+</ul>
