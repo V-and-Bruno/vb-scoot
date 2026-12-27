@@ -300,7 +300,9 @@ export class Guide {
   /** The lists visitors may see on this page. A page about courses never shows the bikes. */
   #fitting(page: PageSpec): TableSpec[] {
     const open = this.p.tables.filter((t) => t.public === "read"), said = spokenOf(this.p, `${page.name} ${page.title} ${page.description}`), inbox = takenOn(this.p, page.name, page.description);
-    return page.name === "home" ? open : open.filter((t) => said.includes(t.name) || inbox?.belongsTo.some((b) => b.table === t.name));
+    // A page with a list of its own name is about that one, even when it mentions a bike.
+    const own = this.p.tables.find((t) => t.name === page.name.replaceAll("-", "_"));
+    return page.name === "home" ? open : open.filter((t) => (own === undefined ? said.includes(t.name) : t.name === own.name) || inbox?.belongsTo.some((b) => b.table === t.name));
   }
   /** Sections that make a good page of this kind, from what the user really said. A model may take them as they are. */
   #plan(page: PageSpec, can: string[]): string[] {
