@@ -4,6 +4,10 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 
 ## 0.6.3
 
+- Each page card in the panel has a three-dot menu to change the page's name, title or address. The old address forwards to the new one.
+- The panel has a new guidebook under "How it works", with drawings, a copy-as-prompt button and a printable handbook. It opens after the first sign-in.
+- Pages in the panel show a small picture of each page, and "Add a section" shows sections in groups with a drawing of each.
+- A site with five or more pages is asked whether some go together under one name in the menu.
 - The stars background twinkles all over, not only a few of its stars.
 - A scooter in colour drives through the terminal while `npm create vb-scoot` downloads. Small or plain terminals get plain lines.
 - Ctrl+C during the download leaves no half-made folder behind.

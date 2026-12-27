@@ -96,7 +96,7 @@ export class Guide {
     }
     if (p.config.mode !== "blank") {
       const onePage = wantsOnePage(p.notes) && p.pages.length <= 1;
-      out.push(this.#pictures(), ...(onePage ? [] : [this.#pages()]), ...(p.pages.length > 0 && (this.state.done.includes("details") || openQuestions(p).length > 0) ? [this.#details()] : []));
+      out.push(this.#pictures(), ...(onePage ? [] : [this.#pages()]), ...(!onePage && (p.pages.length >= 5 || this.state.done.includes("menu")) ? [this.#menu()] : []), ...(p.pages.length > 0 && (this.state.done.includes("details") || openQuestions(p).length > 0) ? [this.#details()] : []));
       for (const page of p.pages) out.push(this.#page(page), ...(page.sections.some((s) => s.section === "hero") ? [this.#hero(page)] : []), ...page.sections.map((s) => this.#section(page, s)));
       out.push(this.#legal(), this.#logo());
     }
@@ -523,7 +523,7 @@ export class Guide {
         checkFacts(this.p.notes, "page", words, `pages[${i}]`);
         const access = web ? choose(x["access"] ?? "guest", layers, "choice", `pages[${i}].access`) as Layer : "guest";
         const old = this.p.page(name);
-        return { name, path: name === "home" ? "/" : `/${name}`, title: String(words["title"]), description: String(words["description"]), access, menu: label(name.replaceAll("-", "_")), order: old?.order ?? (/^(?:contact|find-us)$/.test(name) ? 90 : Math.max(-1, ...this.p.pages.map((y) => y.order ?? 0).filter((n) => n < 90)) + 1 + i), ...(old?.short === true ? { short: true } : {}), brandOnly: old?.brandOnly ?? false, sections: old?.sections ?? [] };
+        return { ...(old?.group === undefined ? {} : { group: old.group }), name, path: name === "home" ? "/" : `/${name}`, title: String(words["title"]), description: String(words["description"]), access, menu: label(name.replaceAll("-", "_")), order: old?.order ?? (/^(?:contact|find-us)$/.test(name) ? 90 : Math.max(-1, ...this.p.pages.map((y) => y.order ?? 0).filter((n) => n < 90)) + 1 + i), ...(old?.short === true ? { short: true } : {}), brandOnly: old?.brandOnly ?? false, sections: old?.sections ?? [] };
       }).filter((x) => x !== null), this.p.pages.map((x) => x.name), notes);
       if (later.length > 0) notes.push(`Left out: ${later.join(", ")}. The privacy page and the terms come later, in their own question.`);
       const names = new Set([...this.p.pages.map((x) => x.name), ...made.map((x) => x.name)]);
@@ -532,6 +532,24 @@ export class Guide {
       if (new Set(made.map((x) => x.name)).size < made.length) throw new ScootError("page.same", "Two pages have the same name.", "Give each its own name.");
       for (const page of made) this.p.savePage(page);
       return notes;
+    } };
+  }
+  /** Many pages make a crowded bar, so some can sit together under one name. */
+  #menu(): Step {
+    const shown = (): PageSpec[] => this.p.pages.filter((x) => x.menu !== null && x.name !== "home");
+    return { id: "nav", title: "The menu", schema: () => ({ type: "object", properties: { groups: { type: "array", maxItems: 4, items: { type: "object", properties: { name: { type: "string", maxLength: 20 }, pages: { type: "array", minItems: 2, items: { type: "string", enum: shown().map((x) => x.name) } } }, required: ["name", "pages"] } } }, required: ["groups"] }), ask: () => `The menu has ${shown().length + 1} pages in a row. Some can sit together under one name that opens a list, such as "Services" with the pages for each service.\n\nPages: ${shown().map((x) => x.name).join(", ")}\n\nAsk the user if they want this. Answer with JSON:\n{"groups": [{"name": "Services", "pages": ["booking", "faq"]}]}\nOr keep every page in the row with: none`, take: (a) => {
+      const all = /^\W*(?:none|no|keep)\W*$/i.test(a) ? [] : listOf(a, "groups");
+      const under = new Map<string, string>();
+      for (const [i, g] of all.entries()) {
+        const name = isObject(g) ? String(g["name"] ?? "").trim() : "", pages = isObject(g) && Array.isArray(g["pages"]) ? g["pages"].map(String) : [];
+        if (name === "" || name.length > 20 || pages.length < 2) throw new ScootError("menu.group", "A group needs a short name and at least two pages.", 'Send {"groups": [{"name": …, "pages": [ …, … ]}]}, or: none', { where: `groups[${i}]` });
+        for (const page of pages) {
+          if (!shown().some((x) => x.name === page) || under.has(page)) throw new ScootError("menu.page", `"${page}" is not a page that can go here.`, `Use each of these once at most: ${shown().map((x) => x.name).join(", ")}`, { where: `groups[${i}]` });
+          under.set(page, name);
+        }
+      }
+      for (const { group: _, ...page } of this.p.pages) this.p.savePage(under.has(page.name) ? { ...page, group: under.get(page.name)! } : page);
+      return [];
     } };
   }
   /** Sections that say the same thing twice belong on one page only: a page with that name gets it first. */

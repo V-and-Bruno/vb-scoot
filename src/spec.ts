@@ -43,7 +43,7 @@ export interface TableSpec {
 }
 /** Every table there is: the ones in use, and the ones that were put away. */
 export interface Kept { tables: TableSpec[]; away: TableSpec[] }
-export interface PageSpec { name: string; path: string; title: string; description: string; access: Layer; menu: string | null; /** its place in the menu, as the user named the pages */ order?: number; /** the user wants this page to say little */ short?: boolean; brandOnly: boolean; sections: { id: string; section: string; /** the design of a hero */ design?: string }[] }
+export interface PageSpec { name: string; path: string; title: string; description: string; access: Layer; menu: string | null; /** the name in the menu that opens a list with this page in it */ group?: string; /** its place in the menu, as the user named the pages */ order?: number; /** the user wants this page to say little */ short?: boolean; brandOnly: boolean; sections: { id: string; section: string; /** the design of a hero */ design?: string }[] }
 export interface Config {
   mode: "blank" | "static" | "web";
   stage: "development" | "production";

@@ -16,12 +16,14 @@ import { Field, Head, Refusal, Show } from "./parts";
 import { Records } from "./records";
 import { People } from "./people";
 import { PageEditor } from "./editor";
+import { PageMenu } from "./page-menu";
+import { Guide } from "./guide";
 import { Messages } from "./messages";
 import { Rules } from "./rules";
 import { Tables } from "./tables";
 
 export interface Me { person: { id: string; name: string; email: string; role: "admin" | "employee"; mustChange: boolean } | null; site: string; stage: string; messages: boolean; layers: 2 | 3; logo: { src: string } | null }
-export interface Overview { tables: (TableSpec & { total: number; edit: boolean })[]; pages: { name: string; title: string; path: string; access: string }[] }
+export interface Overview { tables: (TableSpec & { total: number; edit: boolean })[]; pages: { name: string; label: string; title: string; path: string; fixed: boolean; access: string }[] }
 
 function Door({ me, title, text, children }: { me: Me; title: string; text: string; children: ReactNode }) {
   return <main className="flex min-h-svh items-center justify-center p-4"><Card className="relative w-full max-w-sm overflow-hidden"><span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-blend" /><CardHeader>{me.logo && <img src={me.logo.src} alt="" className="mb-4 h-8 w-auto self-start" />}<CardTitle><h1 className="text-xl">{title}</h1></CardTitle><CardDescription>{text}</CardDescription></CardHeader><CardContent>{children}</CardContent></Card></main>;
@@ -89,12 +91,12 @@ export function Start({ me, data }: { me: Me; data: Overview }) {
       )}
     </ul></>;
 }
-function Docs() {
-  const [state, again] = useLoad<{ text: string }>("/admin/api/docs");
-  return <><Head title="How this site works" text="Written again every time the site is built." /><Show state={state} again={again}>{({ text }) => <article className="grid max-w-3xl gap-3">{text.split("\n").filter((l) => l.trim() !== "" && !l.startsWith("# ")).map((l, i) => l.startsWith("|") ? (/^\|[-|]+$/.test(l) ? null : <p key={i} className="grid grid-cols-3 gap-4 border-b pb-2 text-sm">{l.split("|").slice(1, -1).map((c, j) => <span key={j}>{c.trim()}</span>)}</p>) : l.startsWith("## ") ? <h2 key={i} className="mt-6 text-xl font-bold">{l.slice(3)}</h2> : l.startsWith("### ") ? <h3 key={i} className="mt-2 font-semibold">{l.slice(4)}</h3> : <p key={i} className={/^(?:-|\d+\.) /.test(l) ? "pl-4 text-muted-foreground" : "text-muted-foreground"}>{l.replace(/^- /, "").split(/(\*\*[^*]+\*\*|`[^`]+`)/).map((x, j) => x.startsWith("**") ? <strong key={j} className="text-foreground">{x.slice(2, -2)}</strong> : x.startsWith("`") ? <code key={j}>{x.slice(1, -1)}</code> : x)}</p>)}</article>}</Show></>;
-}
-function Pages({ data }: { data: Overview }) {
-  return <><Head title="Pages" text="Pick a page to change its words and sections." /><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.pages.map((p) => <li key={p.name}><a href={`/admin/pages/${p.name}`} onClick={link}><Card className="transition-colors hover:border-primary"><CardHeader><CardTitle>{p.title}</CardTitle><CardDescription>{p.path}{p.access !== "guest" && ` · only for ${p.access === "admin" ? "admins" : "employees"}`}</CardDescription></CardHeader></Card></a></li>)}</ul></>;
+/** Each page as a small live picture of itself. */
+function Pages({ data, changed }: { data: Overview; changed: () => void }) {
+  return <><Head title="Pages" text="Pick a page to change its words and sections. Add more to the pages that feel empty." /><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{data.pages.map((p) => <li key={p.name} className="relative"><PageMenu page={p} changed={changed} /><a href={`/admin/pages/${p.name}`} onClick={link}><Card className="gap-0 overflow-hidden py-0 transition-colors hover:border-primary">
+    <div aria-hidden="true" className="relative aspect-4/3 overflow-hidden border-b bg-white"><iframe title="" tabIndex={-1} loading="lazy" sandbox="allow-same-origin" src={p.path} className="pointer-events-none absolute top-0 left-0 h-[400%] w-[400%] origin-top-left scale-25" /></div>
+    <CardHeader className="py-4 pr-12"><CardTitle className="leading-snug capitalize">{p.label || p.name.replaceAll("-", " ")}</CardTitle><CardDescription>{p.path}{p.access !== "guest" && ` · only for ${p.access === "admin" ? "admins" : "employees"}`}</CardDescription></CardHeader>
+  </Card></a></li>)}</ul></>;
 }
 
 export function PanelShell({ me, path, overview, reloadOverview, changed }: { me: Me; path: string; overview: ReturnType<typeof useLoad<Overview>>[0]; reloadOverview: () => void; changed: () => void }) {
@@ -102,7 +104,7 @@ export function PanelShell({ me, path, overview, reloadOverview, changed }: { me
   const [, , area = "", name = ""] = path.split("/");
   const Item = ({ to, icon: Icon, children }: { to: string; icon: typeof House; children: ReactNode }) => <SidebarMenuItem><SidebarMenuButton asChild isActive={to === "/admin" ? path === to : path.startsWith(to)}><a href={to} onClick={link}><Icon /><span>{children}</span></a></SidebarMenuButton></SidebarMenuItem>;
   const editing = area === "pages" && name !== "";
-  return <SidebarProvider><Sidebar><SidebarHeader className="p-4 font-semibold">{me.site}</SidebarHeader>
+  return <SidebarProvider><Sidebar className="print:hidden"><SidebarHeader className="p-4 font-semibold">{me.site}</SidebarHeader>
     <SidebarContent>
       <SidebarGroup><SidebarGroupContent><SidebarMenu><Item to="/admin" icon={House}>Start</Item>{me.messages && <Item to="/admin/messages" icon={Mail}>Messages</Item>}</SidebarMenu></SidebarGroupContent></SidebarGroup>
       {overview.is === "ready" && (overview.data.tables.length > 0 || admin) && <SidebarGroup><SidebarGroupLabel>Records</SidebarGroupLabel><SidebarGroupContent><SidebarMenu>{overview.data.tables.map((t) => <Item key={t.name} to={`/admin/records/${t.name}`} icon={Database}>{nameOf(t)}</Item>)}{admin && <Item to="/admin/tables" icon={Plus}>Add or change tables</Item>}</SidebarMenu></SidebarGroupContent></SidebarGroup>}
@@ -110,10 +112,11 @@ export function PanelShell({ me, path, overview, reloadOverview, changed }: { me
     </SidebarContent>
     <SidebarFooter><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild><a href="/" target="_blank" rel="noreferrer"><ExternalLink /><span>Open the site</span></a></SidebarMenuButton></SidebarMenuItem><SidebarMenuItem><SidebarMenuButton onClick={async () => { await call("/admin/api/logout", "POST", {}); go("/admin"); changed(); }}><LogOut /><span>Sign out</span></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarFooter>
   </Sidebar><SidebarInset className="min-w-0"><div className="border-b p-2 md:hidden"><SidebarTrigger /></div><div className={editing ? "" : "mx-auto w-full max-w-6xl p-4 md:p-8"}>
-    {area === "docs" ? <Docs /> : area === "messages" ? <Messages admin={admin} /> : area === "people" && admin ? <People me={me} /> : area === "rules" && admin ? <Rules /> : area === "tables" && admin ? <Tables target={name} onChanged={reloadOverview} /> : <Show state={overview} again={reloadOverview}>{(data) => {
+    {area === "messages" ? <Messages admin={admin} /> : area === "people" && admin ? <People me={me} /> : area === "rules" && admin ? <Rules /> : area === "tables" && admin ? <Tables target={name} onChanged={reloadOverview} /> : <Show state={overview} again={reloadOverview}>{(data) => {
       const table = data.tables.find((t) => t.name === name);
+      if (area === "docs") return <Guide me={me} data={data} />;
       if (area === "records" && table !== undefined) return <Records key={name} table={table} tables={data.tables} changed={reloadOverview} admin={admin} />;
-      if (area === "pages" && admin) return name === "" ? <Pages data={data} /> : <PageEditor key={name} name={name} />;
+      if (area === "pages" && admin) return name === "" ? <Pages data={data} changed={reloadOverview} /> : <PageEditor key={name} name={name} />;
       return <Start me={me} data={data} />;
     }}</Show>}
   </div></SidebarInset></SidebarProvider>;
@@ -129,7 +132,7 @@ function App() {
   if (me.is !== "ready") return <main className="mx-auto max-w-sm p-8"><Show state={me} again={again}>{() => null}</Show></main>;
   // Exactly one of three rooms, decided by the server's answer alone.
   if (me.data.person === null) return <SignIn me={me.data} done={again} />;
-  if (me.data.person.mustChange) return <NewPassword me={me.data} done={again} />;
+  if (me.data.person.mustChange) return <NewPassword me={me.data} done={() => { go("/admin/docs"); again(); }} />;
   return <Panel me={me.data} changed={again} />;
 }
 if (typeof document !== "undefined") {

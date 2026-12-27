@@ -5,7 +5,6 @@ import { ArrowDown, ArrowLeft, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/views/components/ui/button";
 import { Checkbox } from "@/views/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/views/components/ui/dropdown-menu";
 import { Label } from "@/views/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/views/components/ui/select";
 import { DESIGNS, clash, designsOf, fitOf, suits } from "../../catalog/designs/index.ts";
@@ -15,6 +14,7 @@ import { label, type PageSpec } from "../../src/spec.ts";
 import { call, go, useDo, useLoad } from "./api";
 import { Field, Refusal, Show } from "./parts";
 import { Sure } from "./sure";
+import { Picker } from "./picker";
 
 interface Placed { id: string; section: string; content: Json }
 interface Snippet { name: string; section: string; content: Json }
@@ -87,7 +87,7 @@ function Editor({ data, again }: { data: Data; again: () => void }) {
     <aside className="flex min-h-0 flex-col border-r"><div className="flex items-center gap-2 border-b p-4"><Button variant="ghost" size="icon" aria-label={current ? "Back to the sections" : "Back to the pages"} onClick={() => (current ? pick(null) : go("/admin/pages"))}><ArrowLeft /></Button><h1 className="truncate font-semibold">{current ? titleOf(current.section) : data.page.title}</h1></div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {current === undefined ? <><ol className="grid grid-cols-1 gap-2">{sections.map((s, i) => <li key={s.id} className="flex items-center gap-1 rounded-md border bg-card p-1"><button className="min-w-0 flex-1 cursor-pointer truncate p-2 text-left" onClick={() => pick(s.id)}><span className="block font-medium">{titleOf(s.section)}</span><span className="block truncate text-sm text-muted-foreground">{String(s.content["title"] ?? "")}</span></button><Button variant="ghost" size="icon" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp /></Button><Button variant="ghost" size="icon" aria-label="Move down" disabled={i === sections.length - 1} onClick={() => move(i, 1)}><ArrowDown /></Button></li>)}</ol>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" className="mt-4 w-full"><Plus /> Add a section</Button></DropdownMenuTrigger><DropdownMenuContent className="max-h-96 w-80">{snippets.length > 0 && <><DropdownMenuLabel>Your snippets</DropdownMenuLabel>{snippets.map((s, i) => <DropdownMenuItem key={i} onSelect={() => add(s.section, s.content)}>{s.name}</DropdownMenuItem>)}<DropdownMenuLabel>Sections</DropdownMenuLabel></>}{Object.entries(data.kinds).filter(([k, x]) => (!needsPicture(x.shape) || data.images.length > 0) && (!["records", "form"].includes(k) || Object.keys(data.tables).length > 0)).map(([k, x]) => <DropdownMenuItem key={k} onSelect={() => add(k, sample(x.shape, data))}><span><span className="block font-medium">{titleOf(k)}</span><span className="block text-sm text-muted-foreground">{x.says}</span></span></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+          <Picker snippets={snippets.map((x) => ({ section: x.section, title: x.name, says: titleOf(x.section), add: () => add(x.section, x.content) }))} choices={Object.entries(data.kinds).filter(([k, x]) => (!needsPicture(x.shape) || data.images.length > 0) && (!["records", "form"].includes(k) || Object.keys(data.tables).length > 0)).map(([k, x]) => ({ section: k, title: titleOf(k), says: x.says, add: () => add(k, sample(x.shape, data)) }))} />
           {data.changed && <Sure ask="Go back to the first version?" text="Changes made here in the panel are removed from this page." yes="Go back" run={async () => { await call(at, "DELETE"); again(); }}><Button variant="ghost" className="mt-2 w-full">Go back to the first version</Button></Sure>}</>
         : <><Design sections={sections} id={current.id} data={data} set={(style) => change(current.id, { ...current.content, style })} /><Form shape={wordsOf(current.section, data.kinds[current.section]!.shape)} value={current.content} set={(v) => change(current.id, v)} data={data} path={current.id} />
           <div className="mt-8 grid gap-2 border-t pt-4"><Button variant="outline" onClick={() => void run(async () => { const next = [...snippets, { name: String(current.content["title"] ?? titleOf(current.section)), section: current.section, content: current.content }]; await call("/admin/api/snippets", "PUT", { snippets: next }); setSnippets(next); toast.success("Saved as a snippet"); })}>Save as a snippet</Button><Button variant="ghost" disabled={sections.length === 1} onClick={() => { setSections(sections.filter((s) => s.id !== current.id)); pick(null); }}><Trash2 /> Remove this section</Button></div></>}
