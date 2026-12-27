@@ -229,3 +229,15 @@ test("the road only goes forward, also when an answer brings new questions", (t)
     far = g.far; step = at();
   }
 });
+
+test("five pages bring the question about the menu, and a group is kept", (t) => {
+  const g = new Guide(newProject(place(t), "static", false));
+  must(g, NOTES); must(g, { name: "Blue Shelf", tagline: "Books", description: "A library in Ajman." }); must(g, "1"); must(g, "1"); must(g, "1");
+  for (const name of ["home", "books", "events", "join", "visit"]) g.p.savePage({ name, path: name === "home" ? "/" : `/${name}`, title: name, description: "A page of the library.", access: "guest", menu: name, brandOnly: false, sections: [] });
+  const nav = g.steps.find((s) => s.id === "nav")!;
+  assert.throws(() => nav.take('{"groups":[{"name":"More","pages":["home","join"]}]}'), /not a page that can go here/);
+  nav.take('{"groups":[{"name":"More","pages":["join","visit"]}]}');
+  assert.equal(g.p.page("visit")!.group, "More");
+  nav.take("none");
+  assert.equal(g.p.page("visit")!.group, undefined);
+});

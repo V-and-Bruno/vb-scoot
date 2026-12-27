@@ -81,6 +81,7 @@ Sign in first for everything visitors may not do: POST /admin/api/login with {"e
 Send the header "content-type: application/json", and "origin" with the address of the site.
 The names of all lists: vbs where. Their fields: vbs docs table, or context/db/<list>.json. In a browser, the same is at /admin under Records.
 The password belongs to the user: never ask for it and never print it. People who may sign in are added at /admin under People.`,
+  nav: 'Pages can sit under one name in the menu, which opens a list. Answer: {"groups": [{"name": "Services", "pages": ["booking", "faq"]}]}, or: none. Later: vbs go nav',
   pages: 'Each page has a name, a title (at most 60 characters) and a description (50 to 160). "home" is the first. The panel at /admin already exists.',
   page: "Choose 2 to 7 sections from the numbered list. Start with hero, end with cta or contact. Leave out sections that need facts the user did not give. A section you take away keeps its words: choose it again and they are back.",
   section: `Fill in the fields exactly as listed. Help for one kind: vbs docs <name>. Kinds: ${SECTION_NAMES.join(", ")}. If it does not fit: vbs answer drop`,
@@ -181,7 +182,7 @@ export const tokens = (text: string): number => Math.ceil(text.length / 3.6);
 export const ABOUT: Record<string, Record<string, string>> = {
   "Start here": { start: "how it works", commands: "every command", limits: "what this is not for", details: "the questions about what is still missing", step: "one question at a time", files: "what is in which folder", mode: "only pages, or an app with lists" },
   "What you say": { about: "what the user told you", brand: "name and tagline", contact: "phone, email, chat", seo: "search engines and link previews" },
-  "Pages": { pages: "which pages there are", page: "what one page holds", section: "one part of a page", forms: "where a form goes", hero: "the top of a page" },
+  "Pages": { pages: "which pages there are", nav: "pages under one name in the menu", page: "what one page holds", section: "one part of a page", forms: "where a form goes", hero: "the top of a page" },
   "Pictures": { pictures: "add one and put it in its place", images: "what happens to the files", logo: "the logo and icons" },
   "The look": { look: "fonts and corners", palette: "colours", accent: "the second colour", mood: "colours that move", header: "the top bar", footer: "the bottom", background: "behind the page", motion: "movement", design: "another design for a section", fit: "what looks good together", effects: "small touches", fields: "form fields", spacing: "spaces and text sizes", settings: "everything you can set" },
   "Lists of an app": { tables: "which lists there are", table: "the fields of a list", link: "a list that belongs to another", see: "who can see a list", layers: "guests, team, admin", auth: "how people sign in", api: "read, add, change and remove rows", routes: "a route of your own", scoot: "how a .scoot file is built" },

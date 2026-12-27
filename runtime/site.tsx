@@ -22,6 +22,8 @@ import type { Ctx, Router } from "./http.ts";
 import * as own from "./tables.ts";
 
 export interface Image { src: string; srcset: string; width: number; height: number; alt: string }
+/** What the admin changed about a page in the panel: its name in the menu, its title for search, its address. */
+export interface PageMeta { label?: string; title?: string; path?: string }
 export interface Seo { title: string; description: string; url: string | null; image: string | null; noindex: boolean; schema: unknown }
 export interface Site {
   config: Config; brand: Brand;
@@ -166,16 +168,28 @@ export function createSite(site: Site) {
   async function show(name: string, placed: Placed[] | null, db: Db | null, person: Person | null, preview = false): Promise<string> {
     const page = site.pages[name]!;
     const { away } = at(db);
+    const metas = db === null ? {} : await metasOf(db);
+    const meta = metas[name] ?? {};
+    const path = meta.path ?? page.spec.path;
+    const canonical = page.seo.url !== null && meta.path !== undefined ? page.seo.url.replace(/[^/]*\/\/[^/]+.*$/, (url) => new URL(meta.path!, url).href) : page.seo.url;
+    const seo = { ...page.seo, title: meta.title ?? page.seo.title, url: canonical };
     // What shows a list that was put away is hidden with it, and comes back with it.
     const items = fitted(placed ?? page.spec.sections.map((s) => ({ ...s, content: page.contents[s.id] ?? {} })), db, person === null).filter((s) => !away.some((t) => t.name === s.content["table"]));
     const sections = await Promise.all(items.map(async (item, i) => ({ id: item.id, Section: site.designs?.[`${item.section}/${String(item.content["style"] ?? "")}`] ?? site.sections[item.section]!, top: i === 0, content: { ...(await fill(name, item, db, person)), turn: i } })));
     const open = Object.values(site.pages).filter((p) => p.spec.menu !== null && allowed(p.spec.access, person));
     // A site with one page has a menu too: the parts of that page.
-    const parts = open.length !== 1 ? [] : anchorsOf(open[0]!.spec.path, open[0] === page ? items : open[0]!.spec.sections.map((s) => ({ ...s, content: open[0]!.contents[s.id] ?? {} })));
-    const menu = parts.length > 0 ? parts : open.map((p) => ({ label: p.spec.menu!, to: p.spec.path }));
-    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { lang: config.lang ?? "en", dir: directionOf(config.lang ?? "en"), name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, legal: site.legal?.["links"] ?? [], cookies: site.legal?.["cookies"] ?? [], consent: preview || page.spec.access !== "guest" ? null : site.legal?.["consent"] ?? null, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]]).concat(Object.entries(fieldsOf(config)).map(([k, v]) => [`data-${k}`, v]))), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
+    const parts = open.length !== 1 ? [] : anchorsOf(metas[open[0]!.spec.name]?.path ?? open[0]!.spec.path, open[0] === page ? items : open[0]!.spec.sections.map((s) => ({ ...s, content: open[0]!.contents[s.id] ?? {} })));
+    const menu = parts.length > 0 ? parts : open.map((p) => ({ label: metas[p.spec.name]?.label ?? p.spec.menu!, to: metas[p.spec.name]?.path ?? p.spec.path, ...(p.spec.group === undefined ? {} : { group: p.spec.group }) }));
+    const props = { page: { name, path, person, user: person, seo, sections, site: { lang: config.lang ?? "en", dir: directionOf(config.lang ?? "en"), name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, legal: site.legal?.["links"] ?? [], cookies: site.legal?.["cookies"] ?? [], consent: preview || page.spec.access !== "guest" ? null : site.legal?.["consent"] ?? null, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]]).concat(Object.entries(fieldsOf(config)).map(([k, v]) => [`data-${k}`, v]))), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
     return `<!doctype html>${renderToStaticMarkup(createElement(page.view, props))}`;
   }
+
+  const metasOf = async (db: Db): Promise<Record<string, PageMeta>> => {
+    const row = (await db.select().from(own.settings).where(inArray(own.settings.key, ["pages"])))[0];
+    return row === undefined ? {} : JSON.parse(row.value) as Record<string, PageMeta>;
+  };
+  /** Requests that were already sent on to the page's own address, so they are not sent back. */
+  const moved = new WeakSet<Request>();
 
   const allowed = (layer: Layer, person: Person | null): boolean => LAYERS.indexOf(person?.role ?? "guest") >= LAYERS.indexOf(layer);
   const mayRead = (t: TableSpec, p: Person | null): boolean => mayReadAs(t, p?.role);
@@ -219,6 +233,18 @@ export function createSite(site: Site) {
       if (rules.blocked.includes(address(c))) return c.text("This address is blocked.", 403);
       const to = rules.redirects.find((r) => r.from === pathname)?.to;
       if (to !== undefined && !inside) return c.redirect(to + search, 301);
+      // A page that was given a new address answers there, and its old one points to it.
+      if (!inside && !moved.has(c.req.raw) && (c.req.method === "GET" || c.req.method === "HEAD")) {
+        const all = Object.entries(await metasOf(db));
+        const here = all.find(([, m]) => m.path === pathname)?.[0];
+        if (here !== undefined && site.pages[here] !== undefined) {
+          const inner = new Request(new URL(site.pages[here]!.spec.path + search, c.req.url), c.req.raw);
+          moved.add(inner);
+          return app.fetch(inner, c.env);
+        }
+        const gone = all.find(([n, m]) => m.path !== undefined && site.pages[n]?.spec.path === pathname)?.[1].path;
+        if (gone !== undefined) return c.redirect(gone + search, 302);
+      }
       const own = await site.before?.(c);
       if (own !== undefined) return own;
       const person = await whoIs(c, db, config);
@@ -277,7 +303,8 @@ export function createSite(site: Site) {
       const db = c.get("db");
       const seen = at(db).specs.filter((t) => mayRead(t, person));
       const counts = await totals(c.env["DB"], seen.map((t) => t.name));
-      return c.json({ tables: seen.map((t) => ({ ...t, total: counts[t.name] ?? 0, edit: mayEdit(t, person) })), pages: Object.values(site.pages).filter((x) => !isLegal(x.spec)).map(({ spec }) => ({ name: spec.name, title: spec.title, path: spec.path, access: spec.access })) });
+      const metas = await metasOf(db);
+      return c.json({ tables: seen.map((t) => ({ ...t, total: counts[t.name] ?? 0, edit: mayEdit(t, person) })), pages: Object.values(site.pages).filter((x) => !isLegal(x.spec)).map(({ spec, seo }) => ({ name: spec.name, label: metas[spec.name]?.label ?? spec.menu ?? "", title: metas[spec.name]?.title ?? seo.title, path: metas[spec.name]?.path ?? spec.path, fixed: spec.path === "/", access: spec.access })) });
     });
     api.get("/docs", (c) => { need(c, "employee"); return c.json({ text: site.docs }); });
 
@@ -343,6 +370,33 @@ export function createSite(site: Site) {
       return c.json({ page: page.spec, changed: changed !== null, sections: fitted(changed ?? page.spec.sections.map(({ design, ...s }) => ({ ...s, content: { ...(design === undefined ? {} : { style: design }), ...page.contents[s.id] } })), c.get("db"), page.spec.access === "guest").filter((s) => !at(c.get("db")).away.some((t) => t.name === s.content["table"])), kinds: SECTIONS, images: Object.entries(site.images).map(([key, image]) => ({ name: key, src: image.src })), tables: known(c.get("db")).tables, labels: Object.fromEntries(at(c.get("db")).specs.map((t) => [t.name, { name: nameOf(t), columns: Object.fromEntries(columnsOf(t).map((x) => [x, columnName(t, x, at(c.get("db")).specs)])) }])), paths: known(c.get("db")).paths, snippets: (await settingsOf(c.get("db"), ["snippets"])).get("snippets") ?? [] });
     });
     api.post("/pages/:name/preview", async (c) => { const me = need(c, "admin"); const name = pageName(c); return c.html(await show(name, placedOf(c.get("db"), (await bodyOf(c))["sections"]), c.get("db"), me, true)); });
+    api.put("/pages/:name/meta", async (c) => {
+      need(c, "admin");
+      const name = pageName(c), db = c.get("db"), body = await bodyOf(c), spec = site.pages[name]!.spec, all = await metasOf(db);
+      const meta: PageMeta = { ...all[name] };
+      for (const [key, most] of [["label", 40], ["title", 70]] as const) {
+        if (body[key] === undefined) continue;
+        const text = String(body[key]).trim();
+        if (text.length > most) throw new Refused(400, `Keep it to ${most} characters.`, { [key]: "Too long." });
+        if (text === "") delete meta[key]; else meta[key] = text;
+      }
+      if (body["path"] !== undefined) {
+        const to = String(body["path"]).trim().toLowerCase();
+        const no = (why: string) => new Refused(400, why, { path: why });
+        if (to === "" || to === spec.path) delete meta.path;
+        else {
+          if (spec.path === "/") throw no("The home page stays at /.");
+          if (!/^(\/[a-z0-9]+(-[a-z0-9]+)*)+$/.test(to) || /^\/(admin|api|images|assets)(\/|$)/.test(to)) throw no("Write it like /our-work: small letters, numbers and dashes.");
+          if (Object.values(site.pages).some((p) => p.spec.name !== name && p.spec.path === to) || Object.entries(all).some(([n, m]) => n !== name && m.path === to) || (site.router?.routes ?? []).some((r) => r.path === to && to !== spec.path)) throw no("Something else already has this address.");
+          const rules = (await db.select().from(own.settings).where(inArray(own.settings.key, ["rules"])))[0];
+          if (rules !== undefined && (JSON.parse(rules.value) as Rules).redirects.some((r) => r.from === to)) throw no("This address is redirected under Rules. Remove that redirect first.");
+          meta.path = to;
+        }
+      }
+      const next = { ...all, [name]: meta };
+      await db.insert(own.settings).values({ key: "pages", value: JSON.stringify(next) }).onConflictDoUpdate({ target: own.settings.key, set: { value: JSON.stringify(next) } });
+      return c.json({ ok: true });
+    });
     api.put("/pages/:name", async (c) => { need(c, "admin"); const name = pageName(c); await keep(c.get("db"), `page:${name}`, placedOf(c.get("db"), (await bodyOf(c))["sections"])); return c.json({ ok: true }); });
     api.delete("/pages/:name", async (c) => { need(c, "admin"); await c.get("db").delete(own.settings).where(eq(own.settings.key, `page:${pageName(c)}`)); return c.json({ ok: true }); });
     api.put("/snippets", async (c) => {

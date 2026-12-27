@@ -15,7 +15,7 @@ const { site } = page;
   </summary>
   <div data-drawer class={`absolute inset-x-0 top-full bg-background text-foreground shadow-xl ${floating ? "mt-2 rounded-xl border" : "border-b"}`}>
     <div class={`grid gap-6 py-6 ${floating ? "px-4" : "wrap"}`}>
-      <nav class="grid" aria-label="Menu">{site.menu.map((item) => <a key={item.to} href={item.to} class="flex min-h-11 items-center justify-between border-b py-3 text-h3 aria-[current]:text-link" aria-current={item.to === page.path ? "page" : undefined}>{item.label}<span aria-hidden="true">→</span></a>)}</nav>
+      <nav class="grid" aria-label="Menu">{site.menu.map((item) => <a key={item.to} href={item.to} class="flex min-h-11 items-center justify-between border-b py-3 text-h3 aria-[current]:text-link" aria-current={item.to === page.path ? "page" : undefined}><span>{item.group && <span class="mr-2 text-small text-muted-foreground">{item.group}</span>}{item.label}</span><span aria-hidden="true">→</span></a>)}</nav>
       <div class="flex flex-wrap items-center gap-4"><Action link={site.contact} />{site.phone && <a class="flex min-h-11 items-center gap-2" href={site.phone.to} data-event="click_menu_phone"><Icon name="phone" />{site.phone.label}</a>}</div>
     </div>
   </div>

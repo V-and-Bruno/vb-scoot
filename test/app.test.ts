@@ -99,6 +99,25 @@ for (const auth of [1, 2] as const) test(`a web app from the first question to t
     assert.equal((await admin(`/admin/api/people/${noor.id}`, "PUT", { password: "set by the admin" })).status, 200);
     assert.equal((await staff("/api/loans")).status, 401, "a new password ends the old sign-in");
   });
+  await t.test("a page can be renamed and moved from its card", async () => {
+    const pages = (await admin("/admin/api/overview")).json().pages;
+    const moving = pages.find((x: any) => !x.fixed);
+    assert.ok(moving, "the site under test needs a second open page");
+    const meta = `/admin/api/pages/${moving.name}/meta`;
+    assert.equal((await visitor(meta, "PUT", { label: "No" })).status, 401);
+    assert.equal((await admin(meta, "PUT", { path: "/admin/x" })).status, 400);
+    assert.equal((await admin(meta, "PUT", { path: "Not A Path" })).status, 400);
+    assert.equal((await admin("/admin/api/pages/home/meta", "PUT", { path: "/start" })).status, 400);
+    assert.equal((await admin(meta, "PUT", { label: "Our crew", title: "Meet the crew" })).status, 200);
+    assert.equal((await admin(meta, "PUT", { path: "/our-crew" })).status, 200);
+    const there = await admin("/our-crew");
+    assert.equal(there.status, 200);
+    assert.ok(there.text.includes("<title>Meet the crew</title>") && (moving.label === "" || there.text.includes("Our crew")));
+    assert.equal((await admin(moving.path)).status, 302);
+    assert.equal((await admin(meta, "PUT", { path: "", label: "", title: "" })).status, 200);
+    assert.equal((await admin(moving.path)).status, 200);
+    assert.equal((await admin("/our-crew")).status, 404);
+  });
   await t.test("the page editor and the rules", async () => {
     const page = (await admin("/admin/api/pages/home")).json();
     page.sections[0].content.title = "Read more <b>";
