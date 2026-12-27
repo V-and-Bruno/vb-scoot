@@ -66,7 +66,8 @@ test("every hero, header and footer can be built, with and without pictures", as
     assert.ok(!/undefined|\[object Object\]/.test(html.replace(/<script[\s\S]*?<\/script>/g, "")));
     assert.match(html, /data-menu|<header/);
   }
-  assert.deepEqual(doctor(p).filter((x) => x.level === "error"), []);
+  // Every top on one page: that is the one thing wrong here, and the doctor says so.
+  assert.deepEqual(doctor(p).filter((x) => x.level === "error").map((x) => x.code), ["access.top"]);
   await addImage(p, await picture(join(dirname(p.root), "a.png")), "a wall of old books", "books");
   assert.match(putPicture(p, "home/cinema", "books"), /the picture in "Cinema" on the page "home"/);
   await buildSite(p);

@@ -30,6 +30,7 @@ export class ScootError extends Error {
 }
 
 export const warning = (code: string, what: string, fix: string, more: Partial<Pick<Problem, "where" | "why" | "run">> = {}): Problem => ({ level: "warning", code, what, fix, ...more });
+export const error = (code: string, what: string, fix: string, more: Partial<Pick<Problem, "where" | "why" | "run">> = {}): Problem => ({ level: "error", code, what, fix, ...more });
 
 /** The text both people and models read. */
 export function tell(p: Problem): string {

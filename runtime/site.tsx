@@ -10,6 +10,7 @@ import { csrf } from "hono/csrf";
 import { EFFECT_KINDS, fieldsOf, sizeOfChoices, SECTIONS, SECTION_NAMES, anchorsOf, kindOf, mayGoTo, HEROES, HERO_NAMES, colorsOf, formOf, heroOf, sendingOf, type SectionName } from "../catalog/index.ts";
 import { checkShape, isObject, type Json, type Known } from "../src/schema.ts";
 import { ScootError } from "../src/errors.ts";
+import { directionOf } from "../src/access.ts";
 import { LAYERS, columnsOf, label, type Brand, type Config, type Layer, type PageSpec, type TableSpec } from "../src/spec.ts";
 import { addPerson, address, checkPassword, otherAdmins, setPassword, signIn, signOut, tooMany, whoIs, type Db, type Person } from "./auth.ts";
 import { askerOf, mayRead as mayReadAs, offered, titleOf } from "../src/guide/tables.ts";
@@ -132,7 +133,8 @@ export function createSite(site: Site) {
       if (t.public !== "read") return undefined;
       const of = (name: RegExp, types: string[]): unknown => { const f = t.fields.find((x) => name.test(x.name) && types.includes(x.type)); return f === undefined || row[f.name] === null || row[f.name] === "" ? undefined : row[f.name]; };
       const day = of(/^(?:week)?day$|^date$|_day$/, ["choice", "string"]), time = of(/time|^starts?$/, ["string", "choice"]), price = of(MONEY, ["decimal", "integer"]);
-      return [[day === undefined ? "" : label(String(day)), time ?? ""].filter((x) => x !== "").join(" "), price === undefined ? "" : money(Number(price))].filter((x) => x !== "").join(", ") || undefined;
+      const unit = /_per_([a-z_]+)$/.exec(t.fields.find((x) => MONEY.test(x.name) && (x.type === "decimal" || x.type === "integer"))?.name ?? "")?.[1], per = unit === undefined ? "" : ` per ${unit.replaceAll("_", " ")}`;
+      return [[day === undefined ? "" : label(String(day)), time ?? ""].filter((x) => x !== "").join(" "), price === undefined ? "" : `${money(Number(price))}${per}`].filter((x) => x !== "").join(", ") || undefined;
     };
     const inputs = (await Promise.all(columns.filter((c) => person !== null || spec.belongsTo.every((b) => b.field !== c || offered(spec, tables[b.table]!.spec))).map(async (column) => {
       const f = spec.fields.find((x) => x.name === column);
@@ -153,7 +155,7 @@ export function createSite(site: Site) {
     // A site with one page has a menu too: the parts of that page.
     const parts = open.length !== 1 ? [] : anchorsOf(open[0]!.spec.path, open[0] === page ? items : open[0]!.spec.sections.map((s) => ({ ...s, content: open[0]!.contents[s.id] ?? {} })));
     const menu = parts.length > 0 ? parts : open.map((p) => ({ label: p.spec.menu!, to: p.spec.path }));
-    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]]).concat(Object.entries(fieldsOf(config)).map(([k, v]) => [`data-${k}`, v]))), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
+    const props = { page: { name, path: page.spec.path, person, user: person, seo: page.seo, sections, site: { lang: config.lang ?? "en", dir: directionOf(config.lang ?? "en"), name: site.brand.name, tagline: site.brand.tagline, email: site.brand.email, phone: phoneLink, address: site.brand.address, contact, header: config.header, footer: config.footer, background: config.background, year: new Date().getFullYear(), logo: site.logo, menu, motion: preview ? "none" : config.motion, effects: Object.fromEntries(EFFECT_KINDS.map((k) => [`data-${k}`, preview ? "none" : config[k]]).concat(Object.entries(fieldsOf(config)).map(([k, v]) => [`data-${k}`, v]))), look: config.look, ground: colorsOf(config.palette, config.accent).ground, css: site.files.css, js: site.files.js, gtm: config.stage === "production" ? config.gtm : null, dev: config.stage === "development" && !preview } } };
     return `<!doctype html>${renderToStaticMarkup(createElement(page.view, props))}`;
   }
 

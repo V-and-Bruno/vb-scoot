@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { BACKGROUNDS, EFFECTS, EFFECT_KINDS, FIELDS, FIELD_KINDS, fieldsOf, FOOTERS, HEADERS, LOOKS, MOTIONS, PALETTES, SECTIONS, colorsOf, heroOf, kindOf, sendingOf, type SectionName } from "../catalog/index.ts";
-import { missingPictures } from "./pictures.ts";
+import { SHOWS, missingPictures, pictureFields, roomFor } from "./pictures.ts";
 import { clashesOn, fitting, missingForForms } from "./settings.ts";
 import { stampOf } from "./build.ts";
 import { accentFor } from "./color.ts";
-import { ScootError, closest, tell, warning, type Problem } from "./errors.ts";
+import { error, ScootError, closest, tell, warning, type Problem } from "./errors.ts";
 import type { Project } from "./project.ts";
 import { checkShape } from "./schema.ts";
 import { secretNames } from "./secrets.ts";
@@ -20,7 +20,6 @@ import { isThin, openQuestions } from "./guide/ask.ts";
 import { PEOPLE } from "./guide/tables.ts";
 
 const STEPS = new Set(["0", "px", "auto", "1", "2", "3", "4", "5", "6", "7", "8", "16", "24", "32"]);
-const error = (code: string, what: string, fix: string, more: Partial<Problem> = {}): Problem => ({ level: "error", code, what, fix, ...more });
 
 /** Look at everything and report every problem with its way out. Nothing is changed. */
 export function doctor(p: Project): Problem[] {
@@ -138,19 +137,22 @@ export function doctor(p: Project): Problem[] {
   const asked = p.pages.every((x) => x.sections.length > 0) ? openQuestions(p) : [];
   if (asked.length > 0) out.push(warning("details.open", `Visitors will want to know: ${asked.slice(0, 3).map((x) => x.ask).join(" ")}${asked.length > 3 ? ` And ${asked.length - 3} more.` : ""}`, "Ask the user, and send the answers. Then write the pages again that use them.", { run: "vbs go details" }));
   for (const x of p.pages.filter((y) => isThin(p, y))) out.push(warning("page.thin", `The page "${x.name}" says very little.`, `Add a section that tells visitors something. If it should stay short: vbs set short:${x.name} yes`, { where: `src/data/${x.name}`, run: `vbs go page:${x.name}` }));
+  const bare = p.pages.filter((x) => roomFor(p, x) > 0 && !pictureFields(p).some((y) => y.page === x.name) && !x.sections.some((y) => SHOWS.has(y.section)));
+  if (bare.length > 0) out.push(warning("page.plain", `${bare.length === 1 ? `The page "${bare[0]!.name}" is` : `${bare.length} pages (${bare.map((x) => x.name).join(", ")}) are`} only words. ${bare.length === 1 ? "It has" : "Each has"} room for ${bare.length === 1 && roomFor(p, bare[0]!) === 2 ? "one or two pictures" : "a picture"}.`, 'Add "split" (a text next to a picture) to the sections. Until there is a photo, artwork in the colours of the site is shown.', { where: `src/data/${bare[0]!.name}`, run: `vbs go page:${bare[0]!.name}` }));
   const waiting = Map.groupBy(missingPictures(p), (x) => `${x.page}/${x.section}`);
   for (const all of waiting.values()) { const x = all[0]!; out.push(warning("image.place", all.length === 1 ? `A picture is missing: ${x.says}.` : `${all.length} pictures are missing in "${x.section}" on the page "${x.page}".`, `Artwork is shown there now. Easiest: run "vbs dev" and press "Add a picture" right on the page.${all.length > 1 ? ` Places: ${all.map((y) => y.at).join(", ")}.` : ""}`, { where: `src/data/${x.page}/${x.section}.json`, run: `vbs image photo.jpg --at ${x.at}` })); }
   if (!p.has("src/assets/brand/logo.png")) out.push(warning("logo.none", "There is no logo yet. The first letter of the name is used.", "Ask the user for their logo. Any picture format works.", { run: "vbs logo <file>" }));
   for (const file of Object.keys(p.made)) if (p.isEdited(file)) out.push(warning("file.edited", `${file} was changed by hand. The framework no longer updates it.`, `Keep your version with "vbs own ${file}", or take the framework's version back.`, { where: file, run: `vbs reset ${file}` }));
   out.push(...seoProblems(p.brand, p.pages, config.url));
-  const built = p.json<{ stamp?: string; stage?: string } | null>(".vbs/built.json", null);
+  const built = p.json<{ stamp?: string; stage?: string; access?: Problem[] } | null>(".vbs/built.json", null);
+  if (built?.stamp === stampOf(p)) out.push(...(built.access ?? []));
   if (p.pages.length > 0 && (built === null || built.stamp !== stampOf(p))) out.push(warning("build.old", built === null ? "The site was never built." : "The site changed since the last build.", "Build it.", { run: "vbs build" }));
   return out.sort((a, b) => a.level.localeCompare(b.level));
 }
 
 /** A question for a stronger model, with everything it needs and nothing it may not see. */
 export function doctorPrompt(p: Project, problems: Problem[]): string {
-  const files = [...new Set(problems.map((x) => x.where?.split(/[ :]/)[0]).filter((f): f is string => f !== undefined && p.has(f) && !f.startsWith(".")))].slice(0, 8);
+  const files = [...new Set(problems.map((x) => x.where?.split(/[ :]/)[0]).filter((f): f is string => f !== undefined && p.has(f) && statSync(p.path(f)).isFile() && !f.startsWith(".")))].slice(0, 8);
   return `A website made with VB Scoot has problems that the usual commands did not solve. VB Scoot writes most of the code itself: people change settings with commands, not files. Files marked "Written by VB Scoot" must not be edited.
 
 Kind of site: ${p.config.mode}. Pages: ${p.pages.map((x) => `${x.name} (${x.path})`).join(", ") || "none"}. Tables: ${p.tables.map((t) => t.name).join(", ") || "none"}.

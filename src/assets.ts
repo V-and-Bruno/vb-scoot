@@ -117,17 +117,22 @@ export async function buildImages(p: Project, out: (file: string, data: string |
 }
 const letterIcon = (name: string, accent: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${accent}"/><text x="32" y="45" font-family="Inter" font-weight="700" font-size="38" text-anchor="middle" fill="${textOn(accent)}">${text([...name.trim()][0]?.toUpperCase() ?? "?")}</text></svg>`;
 
-/** The picture shown when someone shares a page. */
-export function ogImage(p: Project, page: PageSpec, brand: Brand): Buffer {
+/** The name of the business stands above the title already, so "Rent a bike - Oak Yard Ajman" says only "Rent a bike". */
+const shortTitle = (title: string, brand: string): string => { const parts = title.split(/\s+[-–—|]\s+/).filter((x) => !x.toLowerCase().includes(brand.toLowerCase())); return parts.length > 0 ? parts.join(" – ") : title; };
+/** The picture shown when someone shares a page: its own photo when it has one, else shapes in the colours of the site. A file you put at public/images/og/<page>.png is used as it is. */
+export async function ogImage(p: Project, page: PageSpec, brand: Brand): Promise<Buffer> {
+  const own = `public/images/og/${page.name}.png`;
+  if (p.has(own)) return readFileSync(p.path(own));
   const { deep: ground, onDeep: ink, deepFaint: faint, second, main: accent } = colorsOf(p.config.palette, p.config.accent);
-  const words = page.title.split(/\s+/);
-  const size = page.title.length > 60 ? 60 : 76;
+  const photo = page.sections.map((s) => /"image\d?":"([^"]+)"/.exec(JSON.stringify(p.content(page.name, s.id) ?? {}))?.[1]).map((name) => (name === undefined ? undefined : p.images[name]?.file)).find((file) => file !== undefined && p.has(file));
+  const beside = photo === undefined ? null : (await sharp(readFileSync(p.path(photo))).resize({ width: 480, height: 630, fit: "cover", position: "attention" }).flatten({ background: ground }).jpeg({ quality: 85 }).toBuffer()).toString("base64");
+  const title = shortTitle(page.title, brand.name), room = beside === null ? 760 : 590, size = title.length > 60 ? 48 : title.length > 34 || beside !== null ? 58 : 76;
   const lines: string[] = [];
-  for (const w of words) { const last = lines.at(-1); if (last !== undefined && (last.length + w.length + 1) * size * 0.56 <= 1040) lines[lines.length - 1] = `${last} ${w}`; else lines.push(w); }
-  const shown = lines.slice(0, 4);
-  const top = 330 - ((shown.length - 1) * size * 1.15) / 2;
+  for (const w of title.split(/\s+/)) { const last = lines.at(-1); if (last !== undefined && (last.length + w.length + 1) * size * 0.56 <= room) lines[lines.length - 1] = `${last} ${w}`; else lines.push(w); }
+  const shown = lines.slice(0, 5), top = 340 - ((shown.length - 1) * size * 1.15) / 2, tagline = brand.tagline.length * 14 > room ? `${brand.tagline.slice(0, Math.floor(room / 14)).replace(/\s+\S*$/, "")} …` : brand.tagline;
   const logo = p.has("src/assets/brand/icon.png") ? `<image x="80" y="64" width="72" height="72" href="data:image/png;base64,${readFileSync(p.path("src/assets/brand/icon.png")).toString("base64")}"/>` : "";
-  return draw(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${ground}"/><circle cx="1120" cy="60" r="260" fill="${accent}"/><circle cx="1010" cy="620" r="120" fill="${second}"/><rect y="614" width="1200" height="16" fill="${second}"/>${logo}<text x="${logo === "" ? 80 : 172}" y="112" font-family="Inter" font-weight="700" font-size="34" fill="${ink}">${text(brand.name)}</text>${shown.map((l, i) => `<text x="80" y="${top + i * size * 1.15}" font-family="Inter" font-weight="700" font-size="${size}" fill="${ink}">${text(l)}</text>`).join("")}<text x="80" y="556" font-family="Inter" font-size="28" fill="${faint}">${text(brand.tagline.slice(0, 70))}</text></svg>`, 1200);
+  const side = beside === null ? `<circle cx="1120" cy="60" r="230" fill="${accent}"/><circle cx="1010" cy="620" r="120" fill="${second}"/>` : `<image x="720" y="0" width="480" height="630" href="data:image/jpeg;base64,${beside}"/><rect x="712" width="8" height="630" fill="${second}"/>`;
+  return draw(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${ground}"/>${side}<rect y="614" width="1200" height="16" fill="${second}"/>${logo}<text x="${logo === "" ? 80 : 172}" y="112" font-family="Inter" font-weight="700" font-size="34" fill="${ink}">${text(brand.name)}</text>${shown.map((l, i) => `<text x="80" y="${top + i * size * 1.15}" font-family="Inter" font-weight="700" font-size="${size}" fill="${ink}">${text(l)}</text>`).join("")}<text x="80" y="556" font-family="Inter" font-size="28" fill="${faint}">${text(tagline)}</text></svg>`, 1200);
 }
 
 // ---- styles ----
@@ -148,7 +153,7 @@ const TOKENS = `@theme inline {
 @utility text-h3 { font: 600 1.25rem / 1.3 var(--font-heading), system-ui, sans-serif; }
 @utility text-lead { font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem); line-height: 1.6; text-wrap: pretty; }
 @utility text-small { font-size: 0.875rem; line-height: 1.5; }
-@layer base { * { border-color: var(--border); } html { scroll-behavior: smooth; scroll-padding-top: 4rem; } html[data-header="floating"] { scroll-padding-top: 5.5rem; } @media (width >= 48rem) { html[data-header="center"] { scroll-padding-top: 7rem; } } body { background: var(--background); color: var(--foreground); font-family: var(--font-body), system-ui, sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; } :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; } summary::-webkit-details-marker { display: none; } @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } } }`;
+@layer base { * { border-color: var(--border); } html { scroll-behavior: smooth; scroll-padding-top: 4rem; } html[data-header="floating"] { scroll-padding-top: 5.5rem; } @media (width >= 48rem) { html[data-header="center"] { scroll-padding-top: 7rem; } } body { background: var(--background); color: var(--foreground); font-family: var(--font-body), system-ui, sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; } :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; } summary::-webkit-details-marker { display: none; } [data-wrong] { font-size: 0.9375rem; font-weight: 600; color: var(--destructive); } [aria-invalid="true"]:not([type="radio"], [type="checkbox"]) { border-color: var(--destructive); } @media (prefers-contrast: more) { :root { --muted-foreground: var(--foreground); --border: var(--input); } :focus-visible { outline-width: 4px; } a { text-decoration: underline; } } @media (forced-colors: active) { [data-button], button { border: 1px solid ButtonText; } [data-fx], [data-backdrop] { display: none; } } @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } } }`;
 const IMPORTS = '@import "tailwindcss" source(none);\n@import "tw-animate-css";\n@custom-variant dark (&:is(.dark *));\n';
 
 async function tailwind(css: string, folders: string[]): Promise<string> {

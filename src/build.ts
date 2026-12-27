@@ -7,7 +7,8 @@ import { pathToFileURL } from "node:url";
 import { build as bundle, context, type BuildContext, type BuildFailure, type BuildOptions, type Plugin } from "esbuild";
 import { SECTION_NAMES, designsOf, mayGoTo, sendingOf } from "../catalog/index.ts";
 import { adminCss, buildImages, ogImage, packageFile, siteCss } from "./assets.ts";
-import { ScootError, type Problem } from "./errors.ts";
+import { accessProblems } from "./access.ts";
+import { ScootError, warning, type Problem } from "./errors.ts";
 import { chatButton, currencyOf } from "./facts.ts";
 import { HOME, hash, type Project } from "./project.ts";
 import { llms, robots, seoOf, sitemap } from "./seo.ts";
@@ -29,7 +30,7 @@ export function generate(p: Project): Problem[] {
   for (const page of pages) {
     make(`src/views/pages/${page.name}.scoot`, pageFile(page));
     const contents = Object.fromEntries(page.sections.map((s) => [s.id, p.content(page.name, s.id) ?? {}]));
-    make(`src/seo/generated/${camel(page.name)}SEO.ts`, `// ${NOTE}\nexport default ${JSON.stringify(seoOf(brand, page, contents, config.url, "Home"), null, 2)};\n`);
+    make(`src/seo/generated/${camel(page.name)}SEO.ts`, `// ${NOTE}\nexport default ${JSON.stringify(seoOf(brand, page, contents, config.url, "Home", config.lang), null, 2)};\n`);
   }
   make("src/seo/brand/BRAND.ts", `// ${NOTE}\n/** The facts about this site. Everything that shows a name, an address or a phone number reads them here. */\nexport const BRAND = ${JSON.stringify({ ...brand, url: config.url }, null, 2)} as const;\n`);
   if (web) {
@@ -134,7 +135,7 @@ export async function buildSite(p: Project): Promise<Result> {
   const named = (name: string, ext: string, data: string): string => { const file = `assets/${name}-${hash(data)}.${ext}`; out(file, data); return `/${file}`; };
 
   const [{ images, logo }, css] = await Promise.all([buildImages(p, out), siteCss(p, out)]);
-  for (const page of pages) out(`images/og/${page.name}.png`, ogImage(p, page, brand));
+  for (const page of pages) out(`images/og/${page.name}.png`, await ogImage(p, page, brand));
   await Promise.all([
     run(p, { entryPoints: { site: join(HOME, "runtime/client.ts") }, outdir: p.path(".vbs/build"), platform: "browser", format: "iife" }),
     web ? run(p, { entryPoints: { admin: join(HOME, "runtime/admin/main.tsx") }, outdir: p.path(".vbs/build"), platform: "browser" }) : null,
@@ -165,15 +166,23 @@ ${web ? "export default site.server();" : ""}
   if (!web) {
     const { site } = (await import(`${pathToFileURL(p.path(".vbs/build/index.js")).href}?v=${hash(p.text(".vbs/build/index.js"))}`)) as { site: { show(name: string): Promise<string> } };
     for (const page of pages) out(page.path === "/" ? "index.html" : `${page.path.slice(1)}/index.html`, await site.show(page.name));
-    if (!p.has("public/404.html")) out("404.html", (await site.show(pages[0]!.name)).replace(/<main id="main">[\s\S]*<\/main>/, '<main id="main" class="flex min-h-96 flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">This page took another road</h1><a class="underline" href="/">Back to the start</a></main>').replace("</title>", '</title><meta name="robots" content="noindex">'));
+    if (!p.has("public/404.html")) out("404.html", (await site.show(pages[0]!.name)).replace(/<main id="main"[^>]*>[\s\S]*<\/main>/, '<main id="main" tabindex="-1" class="flex min-h-96 flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">This page took another road</h1><a class="underline" href="/">Back to the start</a></main>').replace("</title>", '</title><meta name="robots" content="noindex">'));
     const outside = mayGoTo(sendingOf(config, brand));
     const open = config.gtm !== null && config.stage === "production";
     out("_headers", `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Content-Security-Policy: default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'${outside.form}; img-src 'self' data:${open ? " https:" : ""}; style-src 'self' 'unsafe-inline'; script-src 'self'${open ? " 'unsafe-inline' https:" : ""}; connect-src 'self'${outside.connect}${open ? " https:; frame-src https:" : ""}\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`);
   } else out("_headers", "/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");
+  // Every finished page is read once the way a screen reader does, also the parts people wrote themselves.
+  const access: Problem[] = [];
+  try {
+    const made = p.path(web ? "dist/server/index.js" : ".vbs/build/index.js");
+    const { site } = (await import(`${pathToFileURL(made).href}?v=${hash(readFileSync(made))}`)) as { site: { show(name: string, placed: null, db: null, person: null): Promise<string> } };
+    for (const page of pages) access.push(...accessProblems(await site.show(page.name, null, null, null), page.name));
+  } catch (e) { access.push(warning("access.unread", `The finished pages could not be checked for people with a disability: ${e instanceof Error ? e.message.split("\n")[0] : "unknown reason"}`, "Open them with \"vbs dev\" and look whether they work.", { run: "vbs docs access" })); }
+  problems.push(...access);
   out("robots.txt", robots(config.url, web));
   out("llms.txt", llms(brand, pages, config.url));
   if (config.url !== null) out("sitemap.xml", sitemap(pages, config.url));
-  p.write(".vbs/built.json", JSON.stringify({ stamp: stampOf(p), stage: config.stage }));
+  p.write(".vbs/built.json", JSON.stringify({ stamp: stampOf(p), stage: config.stage, access }));
   return { pages: pages.length, files, problems, web };
 }
 /** Changes whenever something that goes into the site changes. */
