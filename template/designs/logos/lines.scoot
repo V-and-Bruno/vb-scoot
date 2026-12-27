@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, items, top, turn } = props;
+---
+<Band id={id} title={title} top={top} turn={turn}>
+  <ul class={`grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border ${items.length % 4 === 0 ? "md:grid-cols-4" : "md:grid-cols-3"}`}>{items.map((item, i) => <li key={i} data-reveal class="flex h-32 items-center justify-center bg-white p-6"><img src={item.image.src} srcSet={item.image.srcset} sizes="12rem" width={item.image.width} height={item.image.height} alt={item.image.alt} loading="lazy" decoding="async" class="max-h-full w-auto max-w-full object-contain" /></li>)}{Array.from({ length: (items.length % 4 === 0 ? 0 : (3 - (items.length % 3)) % 3) }, (_, i) => <li key={`e${i}`} aria-hidden="true" class="hidden bg-white md:block"></li>)}{items.length % 2 === 1 && <li aria-hidden="true" class="bg-white md:hidden"></li>}</ul>
+</Band>

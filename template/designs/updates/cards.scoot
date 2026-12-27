@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Pill from "@/views/components/base/Pill.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid items-start gap-4 md:grid-cols-2">{items.map((item, i) => <li key={i} data-reveal data-card class="min-w-0 rounded-xl border bg-card p-6 text-card-foreground md:p-8"><p class="mb-4 flex flex-wrap items-center justify-between gap-3"><span class="text-muted-foreground">{item.when}</span><Pill tone="main">{item.version}</Pill></p><h3 class="mb-4 text-h3 break-words">{item.title}</h3><Points points={item.points} /></li>)}</ul>
+</Band>

@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import More from "@/views/components/base/More.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, points, action, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div data-reveal class="grid gap-6 border-l-8 border-second pl-6 md:grid-cols-[1fr_2fr] md:gap-16 md:pl-8"><Title data-title class="text-h2">{title}</Title><div class="min-w-0"><p class="text-lead">{text}</p><Points points={points} class="mt-6 grid gap-3" /><More link={action} /></div></div>
+</Band>

@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, names, small, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ul class="flex flex-wrap justify-center gap-x-8 gap-y-4">{names.map((n) => <li key={n} data-reveal class="flex items-center gap-3 text-h3"><span class="text-link"><Icon name="check" /></span>{n}</li>)}</ul>{small && <p class="mt-8 text-center text-muted-foreground">{small}</p>}
+</Band>

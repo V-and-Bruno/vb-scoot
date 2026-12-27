@@ -1,0 +1,8 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Order from "@/views/components/base/Order.scoot";
+const { id, title, text, groups, order, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  {groups.map((g, n) => <div key={n} data-reveal class="mb-8 last:mb-0"><h3 class="border-b-2 border-primary pb-2 text-h3 break-words">{g.name}</h3><ul class="divide-y">{g.items.map((item, i) => <li key={i} class="flex items-baseline justify-between gap-6 py-3"><div class="min-w-0"><p class="font-semibold break-words">{item.name}</p>{item.text && <p class="text-small text-muted-foreground">{item.text}</p>}</div>{item.price && <p class="shrink-0 font-semibold text-link tabular-nums">{item.price}</p>}</li>)}</ul></div>)}<Order link={order} />
+</Side>

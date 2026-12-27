@@ -1,0 +1,6 @@
+---
+import Action from "@/views/components/base/Action.scoot";
+// The way to order, right below what there is to order. The framework fills it in when the business takes orders in a chat.
+const { link } = props;
+---
+{link && <div class="mt-8 flex justify-center md:mt-16"><Action link={link} /></div>}

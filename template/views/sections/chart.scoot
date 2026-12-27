@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Bar from "@/views/components/base/Bar.scoot";
+const { id, title, text, items, small, top, turn } = props;
+const n = (x) => Number(String(x).replace(/,/g, "").match(/\d+(?:\.\d+)?/)?.[0] ?? 0);
+const most = Math.max(...items.map((x) => n(x.value)), 1);
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <dl class="mx-auto grid max-w-4xl gap-6">{items.map((item, i) => <div key={i} data-reveal><div class="mb-2 flex items-baseline justify-between gap-6"><dt class="min-w-0 font-semibold break-words">{item.label}</dt><dd class="text-h3 text-link tabular-nums">{item.value}</dd></div><Bar share={(n(item.value) / most) * 100} /></div>)}</dl>{small && <p class="mt-8 text-center text-small text-muted-foreground">{small}</p>}
+</Band>

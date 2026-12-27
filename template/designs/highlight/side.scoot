@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, text, small, top, turn } = props;
+const Title = top ? "h1" : "h2";
+const Text = top ? "h1" : "p";
+---
+<Band id={id} turn={turn}>
+  <div data-reveal class="grid gap-6 md:grid-cols-[1fr_3fr] md:gap-16"><p class="border-t-4 border-second pt-4 font-semibold text-link">{small}</p><Text data-title class="min-w-0 text-h1 break-words">{text}</Text></div>
+</Band>

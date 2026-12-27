@@ -42,6 +42,9 @@ interface Placed { id: string; section: string; design?: string; content: Json }
 const slug = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
 export const eventKey = (page: string, section: string, name: string): string => `${page}/${section}/${name}`;
 
+/** One address, or several with a slash between them, each with its map. */
+const spots = (address: unknown): { label: string; to: string }[] => (typeof address === "string" ? address.split(" / ") : []).map((label) => ({ label, to: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}` }));
+
 export function createSite(site: Site) {
   const { config } = site;
   const tables: Record<string, Table> = Object.fromEntries(site.tables.map((spec) => [spec.name, { spec, table: site.schema[spec.name], all: () => tables }]));
@@ -53,7 +56,14 @@ export function createSite(site: Site) {
   const ways = (): Json[] => [
     ...(phoneLink === null ? [] : [{ icon: site.chat ? "chat" : "phone", ...phoneLink }]),
     ...(site.brand.email === null ? [] : [{ icon: "mail", label: site.brand.email, to: `mailto:${site.brand.email}` }]),
-    ...(site.brand.address === null ? [] : [{ icon: "map", label: site.brand.address, to: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.brand.address)}` }]),
+    ...spots(site.brand.address).map(({ label, to }) => ({ icon: "map", label, to })),
+  ];
+  /** What a contact section shows: [name, words, link, icon]. Where the chat is the way to order, the number opens it. */
+  const reach = (c: Json): [string, unknown, string | null, string][] => [
+    ...(c["email"] === undefined ? [] : [["Email", c["email"], `mailto:${String(c["email"])}`, "mail"] as [string, unknown, string, string]]),
+    ...(c["phone"] === undefined ? [] : [[site.chat ? "WhatsApp" : "Phone", c["phone"], site.chat?.to ?? `tel:${String(c["phone"]).replace(/[^+\d]/g, "")}`, site.chat ? "chat" : "phone"] as [string, unknown, string, string]]),
+    ...spots(c["address"]).map(({ label, to }): [string, unknown, string, string] => ["Address", label, to, "map"]),
+    ...(c["hours"] === undefined ? [] : [["Hours", c["hours"], null, "clock"] as [string, unknown, null, string]]),
   ];
   /** The one button of the header and the footer: the best place to get in touch. */
   const contact = ((): Json | null => {
@@ -89,6 +99,8 @@ export function createSite(site: Site) {
       return { ...out, design, ...(design.extra === "form" ? ready("callback") : {}) };
     }
     if (item.section === "message") return { ...out, ...ready(String(item.content["form"])), ways: ways() };
+    if (item.section === "contact") return { ...out, ways: reach(item.content) };
+    if (item.section === "menu") return { ...out, order: site.chat ? { ...site.chat, event: "click_order" } : null };
     const name = item.content["table"];
     if (typeof name !== "string") return out;
     const spec = tables[name]?.spec;

@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, points, action, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ul class="mx-auto flex max-w-4xl flex-wrap justify-center gap-3">{points.map((p, i) => <li key={i} data-reveal class="flex max-w-full items-center gap-3 rounded-full border bg-card px-6 py-3 font-semibold"><span class="text-link"><Icon name="check" /></span><span class="min-w-0 break-words">{p}</span></li>)}</ul>{action && <div class="mt-8 text-center"><Action link={action} /></div>}
+</Band>

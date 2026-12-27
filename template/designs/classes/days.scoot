@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Meta from "@/views/components/base/Meta.scoot";
+const { id, title, text, items, top, turn } = props;
+// The same day is said once, with everything that happens on it.
+const days = [...new Set(items.map((x) => x.day))];
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <div class={`grid items-start gap-4 sm:grid-cols-2 ${days.length > 2 ? "lg:grid-cols-3" : ""}`}>{days.map((day) => <div key={day} data-reveal class="min-w-0 overflow-hidden rounded-xl border bg-card"><h3 class="bg-primary px-6 py-4 text-h3 break-words text-primary-foreground">{day}</h3><ul class="divide-y px-6">{items.filter((x) => x.day === day).map((item, i) => <li key={i} class="py-4"><p class="text-small font-semibold text-link tabular-nums">{item.time}</p><p class="font-semibold break-words">{item.title}</p><Meta facts={[["people", item.who], ["map", item.place]]} class="mt-1" /></li>)}</ul></div>)}</div>
+</Band>

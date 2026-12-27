@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Sheet from "@/views/components/base/Sheet.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <Sheet><ol class="divide-y">{items.map((item, i) => <li key={i} class="grid grid-cols-[2rem_1fr] gap-4 py-6 first:pt-0 last:pb-0"><span class="text-h3 text-link" aria-hidden="true">{i + 1}</span><div class="min-w-0"><h3 class="font-semibold break-words">{item.title}</h3>{item.text && <p class="mt-1 text-muted-foreground">{item.text}</p>}</div></li>)}</ol></Sheet>
+</Band>

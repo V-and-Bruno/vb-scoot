@@ -1,0 +1,5 @@
+---
+// A round number in front of a step.
+const { n, tone = "main" } = props;
+---
+<span class={`flex size-12 shrink-0 items-center justify-center rounded-full text-h3 tabular-nums ${tone === "main" ? "bg-primary text-primary-foreground" : "border-2 border-primary text-link"}`} aria-hidden="true">{n}</span>
