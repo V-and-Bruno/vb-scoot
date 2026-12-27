@@ -92,7 +92,7 @@ export function stayWarm(on: boolean): void {
 async function bundled(options: BuildOptions): Promise<void> {
   if (warm === null) { await bundle(options); return; }
   const key = JSON.stringify([options, options.plugins?.map((x) => x.name)]);
-  if (!warm.has(key)) warm.set(key, context(options));
+  if (!warm.has(key)) warm.set(key, context(options).catch((e) => { warm?.delete(key); throw e; }));
   await (await warm.get(key)!).rebuild();
 }
 async function run(p: Project, options: Parameters<typeof bundle>[0]): Promise<void> {

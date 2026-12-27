@@ -163,7 +163,7 @@ export async function dev(p: Project, port: number, say: (text: string) => void)
       const temp = join(tmpdir(), `vbs-${randomUUID()}${/\.[a-z]{3,4}$/i.exec(file)?.[0] ?? ".jpg"}`);
       try {
         writeFileSync(temp, await read(req, 30e6));
-        putPicture(p, at, await addImage(p, temp, alt, alt));
+        putPicture(p, at, await addImage(p, temp, alt));
         return send(res, 200, TYPES[".json"]!, '{"ok":true}');
       } catch (e) { return send(res, 400, TYPES[".json"]!, JSON.stringify({ error: e instanceof ScootError ? `${e.problem.what} ${e.problem.fix}` : "This picture did not work. It can be at most 30 MB." })); } finally { rmSync(temp, { force: true }); }
     }

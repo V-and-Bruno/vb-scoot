@@ -103,9 +103,14 @@ function Preview({ at, sections, picked }: { at: string; sections: Placed[]; pic
     const timer = setTimeout(() => call<string>(`${at}/preview`, "POST", { sections }).then((html) => here && set({ html, why: null }), (e: Error) => here && set((old) => ({ ...old, why: e.message }))), 350);
     return () => { here = false; clearTimeout(timer); };
   }, [at, sections]);
-  const show = () => { const doc = frame.current?.contentDocument; doc?.querySelectorAll("a").forEach((a) => a.addEventListener("click", (e) => e.preventDefault())); if (picked) doc?.getElementById(picked)?.scrollIntoView({ block: "center" }); };
-  useEffect(show, [picked]);
-  return <section aria-label="Preview" className="relative min-h-96 bg-white">{shown.why && <p role="status" className="absolute inset-x-4 top-4 z-10 rounded-md border bg-card p-4 text-card-foreground shadow-lg">{shown.why}</p>}<iframe ref={frame} title="Preview" className="size-full" srcDoc={shown.html} onLoad={show} /></section>;
+  const scrollPicked = () => { if (picked) frame.current?.contentDocument?.getElementById(picked)?.scrollIntoView({ block: "center" }); };
+  const onFrameLoad = () => {
+    const doc = frame.current?.contentDocument;
+    doc?.addEventListener("click", (e) => { if ((e.target as Element | null)?.closest("a")) e.preventDefault(); });
+    scrollPicked();
+  };
+  useEffect(scrollPicked, [picked]);
+  return <section aria-label="Preview" className="relative min-h-96 bg-white">{shown.why && <p role="status" className="absolute inset-x-4 top-4 z-10 rounded-md border bg-card p-4 text-card-foreground shadow-lg">{shown.why}</p>}<iframe ref={frame} title="Preview" sandbox="allow-same-origin" className="size-full" srcDoc={shown.html} onLoad={onFrameLoad} /></section>;
 }
 
 function Form({ shape, value, set, data, path }: { shape: Shape; value: Json; set: (v: Json) => void; data: Data; path: string }) {

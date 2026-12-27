@@ -37,7 +37,7 @@ export function checkRecord(spec: TableSpec, input: Record<string, unknown>, par
     out[f.name] = text;
     if (f.type === "email" && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(text)) wrong[f.name] = "Write an email address, like sam@mail.com.";
     else if (f.type === "phone" && !/^\+?[\d ()-]{5,24}$/.test(text)) wrong[f.name] = "Write a phone number, like +971 50 123 4567.";
-    else if (f.type === "date" && (!/^\d{4}-\d\d-\d\d$/.test(text) || new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) !== text)) wrong[f.name] = "Write a date like 2026-12-31.";
+    else if (f.type === "date") { const d = /^\d{4}-\d\d-\d\d$/.test(text) ? new Date(`${text}T00:00:00Z`) : null; if (d === null || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== text) wrong[f.name] = "Write a date like 2026-12-31."; }
     else if (f.type === "choice" && !f.values!.includes(text)) wrong[f.name] = `Choose one of: ${f.values!.join(", ")}.`;
     else if (text.length > (f.type === "text" ? 10_000 : 300)) wrong[f.name] = "This is too long.";
   }

@@ -122,39 +122,6 @@ export const PARTS: Record<string, Part> = {
       scrollTo({ top: el.getBoundingClientRect().top + scrollY + before - parseFloat(getComputedStyle(cards[i]!).top || "0"), behavior: calm ? "auto" : "smooth" });
     });
   },
-  tabs(el) {
-    const parts = [...el.querySelectorAll<HTMLElement>(":scope > [data-tab]")];
-    if (parts.length < 2) return;
-    const list = document.createElement("div"), id = `tabs-${(made += 1)}`;
-    set(list, { role: "tablist", "aria-label": nameOf(el) });
-    const show = (n: number, focus = false): void => tabs.forEach((t, i) => {
-      const on = i === n;
-      t.setAttribute("aria-selected", String(on));
-      t.tabIndex = on ? 0 : -1;
-      parts[i]!.inert = !on;
-      parts[i]!.toggleAttribute("data-shown", on);
-      if (on && focus) t.focus();
-    });
-    const tabs = parts.map((p, i) => {
-      const t = document.createElement("button");
-      t.type = "button"; t.id = `${id}-${i}`; t.textContent = p.dataset["tab"]!;
-      p.id ||= `${id}-${i}-part`;
-      set(t, { role: "tab", "aria-controls": p.id });
-      set(p, { role: "tabpanel", "aria-labelledby": t.id, tabindex: "0" });
-      t.addEventListener("click", () => show(i));
-      return t;
-    });
-    list.append(...tabs);
-    list.addEventListener("keydown", (e) => {
-      const now = tabs.indexOf(document.activeElement as HTMLButtonElement), to = ({ ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: tabs.length - 1 } as Record<string, number>)[e.key];
-      if (now < 0 || to === undefined) return;
-      e.preventDefault();
-      show((to + tabs.length) % tabs.length, true);
-    });
-    el.prepend(list);
-    el.dataset["on"] = "";
-    show(0);
-  },
   fade(el, calm) {
     const found = trackOf(el);
     if (found === null || found[1].length < 2) return;
@@ -183,14 +150,5 @@ export const PARTS: Record<string, Part> = {
     el.append(b);
     el.dataset["on"] = "";
     show();
-  },
-  wipe(el) {
-    if (el.children.length !== 2) return;
-    const line = document.createElement("input"), move = (): void => el.style.setProperty("--at", `${line.value}%`);
-    set(line, { type: "range", "aria-label": "Move the line between the two pictures" });
-    line.addEventListener("input", move);
-    el.append(line);
-    el.dataset["on"] = "";
-    move();
   },
 };
