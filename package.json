@@ -1,6 +1,6 @@
 {
   "name": "vb-scoot",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "A strict, batteries-included web framework for Cloudflare that small local AI models can drive: they answer small questions, the framework writes the code.",
   "license": "Apache-2.0",
   "author": "V and Bruno LLC (https://vandbruno.net/)",
@@ -8,6 +8,9 @@
     "type": "git",
     "url": "git+https://github.com/V-and-Bruno/vb-scoot.git"
   },
+  "homepage": "https://github.com/V-and-Bruno/vb-scoot#readme",
+  "bugs": "https://github.com/V-and-Bruno/vb-scoot/issues",
+  "keywords": ["website", "framework", "cloudflare", "local-ai", "local-llm", "static-site", "web-app", "website-builder", "vb-scoot"],
   "type": "module",
   "engines": {
     "node": ">=22.18"
