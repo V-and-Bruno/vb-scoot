@@ -57,8 +57,7 @@ ${Object.entries(MOODS).map(([m, says]) => `- ${m} (${says}): ${PALETTE_NAMES.fi
 What one looks like: vbs set palette`,
   mood: listed(MOODS),
   header: listed(HEADERS), footer: listed(FOOTERS), background: listed(BACKGROUNDS), motion: listed(MOTIONS),
-  hero: `The top of a page. Change it: vbs set hero:home cinema
-${HERO_NAMES.map((n) => `- ${n}: ${HEROES[n].says}`).join("\n")}`,
+  hero: `The top of a page (${HERO_NAMES.length} designs). Change it: vbs set hero:home cinema. See all descriptions: vbs set hero:home\nNames: ${HERO_NAMES.join(", ")}`,
   design: `One section, many designs. A design is how a section is arranged and how it moves. It never changes the words, so you can swap at any time.
 You need not choose: a new section gets a design that fits its words and its neighbours.
 - vbs set design: every section and the design it has now
@@ -101,7 +100,13 @@ ${listed(SENDS)}`,
   step: "Go to any question again: vbs where shows the numbers, vbs go <number> opens one. A new answer replaces the old one.",
 };
 
-export const ITEMS: Record<string, string> = { ...TOPICS, ...Object.fromEntries(SECTION_NAMES.map((s) => [s, `Section "${s}": ${kindOf(s).says}.${kindOf(s).web ? " Only in web apps." : ""}${kindOf(s).facts ? " Only with facts from the user." : ""}\n${describe(SECTIONS[s].shape)}${designsOf(s).length < 2 ? "" : `\nIts designs (vbs docs design):\n${listed(DESIGNS[s]!)}`}`])) };
+export const ITEMS: Record<string, string> = {
+  ...TOPICS,
+  ...Object.fromEntries(SECTION_NAMES.map((s) => {
+    const sectionDoc = `Section "${s}": ${kindOf(s).says}.${kindOf(s).web ? " Only in web apps." : ""}${kindOf(s).facts ? " Only with facts from the user." : ""}\n${describe(SECTIONS[s].shape)}${designsOf(s).length < 2 ? "" : `\nIts designs (vbs docs design):\n${listed(DESIGNS[s]!)}`}`;
+    return [s, Object.hasOwn(TOPICS, s) ? `${TOPICS[s]}\n\n${sectionDoc}` : sectionDoc];
+  })),
+};
 export const tokens = (text: string): number => Math.ceil(text.length / 3.6);
 
 /** Other words people use for the same thing. */

@@ -33,7 +33,13 @@ const ENOUGH = 2800, PLENTY = 5000;
 /** A button that is about ordering. */
 const ORDER = /\b(?:order|buy|chat|whats\s?app)\b/i;
 const pricesIn = (notes: string): number => notes.match(/[$€£₹]\s?\d|\d\s?(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR|dirhams?|dollars?|euros?|pounds?)\b)/gi)?.length ?? 0;
-const EMAIL_IN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/, PHONE_IN = /\+?\d[\d ()-]{6,}\d/;
+const EMAIL_IN = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/, PHONE_IN = /\+?\d[\d ()-]{6,}\d/g, DATE_OR_YEAR = /\b(?:\d{4}-\d{2}-\d{2}|(?:19|20)\d{2}\s*-\s*(?:19|20)\d{2})\b/g;
+function phoneIn(text: string): string | null {
+  for (const m of text.replace(DATE_OR_YEAR, "; ").matchAll(PHONE_IN)) {
+    if (m[0].replace(/\D/g, "").length >= 7) return m[0].trim();
+  }
+  return null;
+}
 const CORRECT = 'vbs correct "<old words>" "<right words>"';
 
 export class Guide {
@@ -172,7 +178,7 @@ export class Guide {
       const brand = checkShape(readAnswer(a), shape, "brand", this.p.known);
       if (!this.p.notes.toLowerCase().includes(String(brand["name"]).toLowerCase())) throw new ScootError("fact.unknown", `The user never mentioned the name ${JSON.stringify(brand["name"])}.`, "Use the name exactly as the user wrote it, or ask them.", { where: "brand.name" });
       checkFacts(this.p.notes, "brand", brand, "brand");
-      this.p.save("src/data/brand.json", { ...brand, email: brand["email"] ?? EMAIL_IN.exec(this.p.notes)?.[0] ?? null, phone: brand["phone"] ?? PHONE_IN.exec(this.p.notes)?.[0] ?? null, address: typeof brand["address"] === "string" ? apart(this.p.notes, brand["address"]) : null });
+      this.p.save("src/data/brand.json", { ...brand, email: brand["email"] ?? EMAIL_IN.exec(this.p.notes)?.[0] ?? null, phone: brand["phone"] ?? phoneIn(this.p.notes), address: typeof brand["address"] === "string" ? apart(this.p.notes, brand["address"]) : null });
       if (wantsOnePage(this.p.notes) && this.p.pages.length === 0) {
         const name = String(brand["name"]), tagline = String(brand["tagline"]), desc = String(brand["description"]);
         const title = `${name} — ${tagline}`.length <= 60 ? `${name} — ${tagline}` : name;
@@ -189,7 +195,7 @@ export class Guide {
   #contact(): Step {
     return { id: "contact", title: "How visitors reach you", ask: () => `Nobody can order or ask a question yet: there is no phone, WhatsApp or email.\nAsk the user and wait for the answer:\n"How should visitors reach you or order? Give me your WhatsApp number with its country code, your phone number or your email."\n\nThen send their answer. Never write a number or an address that they did not give.\nIf they want none, or do not have it yet, answer: none`, take: (a) => {
       if (/^\W*(?:none|no|later|skip|done)\W*$/i.test(a)) return ["Visitors cannot reach the business yet. Tell the user. They can add it at any time: vbs go contact"];
-      const email = EMAIL_IN.exec(a)?.[0] ?? null, phone = PHONE_IN.exec(a)?.[0].trim() ?? null;
+      const email = EMAIL_IN.exec(a)?.[0] ?? null, phone = phoneIn(a);
       if (email === null && phone === null) throw new ScootError("contact.none", "There is no phone number and no email address in this answer.", "Send the number or address the user gave. If they gave none, answer: none");
       const { notes } = join(this.p.notes, a, true);
       if (phone !== null && !phone.startsWith("+") && WHATSAPP.test(notes)) throw new ScootError("contact.code", `WhatsApp needs the country code, and ${phone} has none.`, "Ask the user for the whole number. It starts with + and the code of the country.");

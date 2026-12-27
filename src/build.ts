@@ -91,9 +91,13 @@ export function stayWarm(on: boolean): void {
 }
 async function bundled(options: BuildOptions): Promise<void> {
   if (warm === null) { await bundle(options); return; }
+  const cache = warm;
   const key = JSON.stringify([options, options.plugins?.map((x) => x.name)]);
-  if (!warm.has(key)) warm.set(key, context(options));
-  await (await warm.get(key)!).rebuild();
+  if (!cache.has(key)) {
+    const pending = context(options).catch((e) => { if (cache.get(key) === pending) cache.delete(key); throw e; });
+    cache.set(key, pending);
+  }
+  await (await cache.get(key)!).rebuild();
 }
 async function run(p: Project, options: Parameters<typeof bundle>[0]): Promise<void> {
   const nodePaths: string[] = [];

@@ -155,7 +155,7 @@ export function createSite(site: Site) {
     };
 
     /** A page with one thing to say and one way on. */
-    const sign = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500, title: string, back: string, text = "") => c.html(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>${escape(title)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">${escape(title)}</h1>${text === "" ? "" : `<p class="text-lead">${escape(text)}</p>`}<a class="underline" href="/">${escape(back)}</a></main></html>`, status);
+    const sign = (c: Context, status: 400 | 401 | 403 | 404 | 409 | 429 | 500, title: string, back: string, text = "") => c.html(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escape(title)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh flex-col items-center justify-center gap-4 p-8 text-center"><h1 class="text-h1">${escape(title)}</h1>${text === "" ? "" : `<p class="text-lead">${escape(text)}</p>`}<a class="underline" href="/">${escape(back)}</a></main></html>`, status);
     app.onError((error, c) => {
       // A person who opens a page gets a page; a program gets JSON.
       if (c.req.method === "GET" && c.req.header("accept")?.includes("text/html") && !/^\/(admin\/)?api\//.test(new URL(c.req.url).pathname) && !("getResponse" in error)) {
@@ -184,7 +184,7 @@ export function createSite(site: Site) {
       if (own !== undefined) return own;
       const person = await whoIs(c, db, config);
       c.set("person", person);
-      if (rules.maintenance && !inside && person?.role !== "admin") return c.html(`<!doctype html><meta name="viewport" content="width=device-width"><title>${escape(site.brand.name)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh items-center justify-center p-8 text-center text-lead">${escape(rules.message)}</main>`, 503, { "retry-after": "3600" });
+      if (rules.maintenance && !inside && person?.role !== "admin") return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${escape(site.brand.name)}</title><link rel="stylesheet" href="${site.files.css}"><main class="flex min-h-svh items-center justify-center p-8 text-center text-lead">${escape(rules.message)}</main>`, 503, { "retry-after": "3600" });
       await next();
       const gtm = !inside && config.gtm !== null;
       // A tag manager adds scripts of its own, so pages with one are more open. The admin panel never is.
@@ -213,7 +213,9 @@ export function createSite(site: Site) {
     api.get("/me", (c) => c.json({ person: c.get("person"), site: site.brand.name, stage: config.stage, messages: sendingOf(config, site.brand).to === "database" && Object.values(site.pages).some((p) => p.spec.sections.some((s) => s.section === "message" || s.section === "hero")), layers: config.layers, logo: site.logo }));
     api.post("/login", async (c) => {
       const body = await bodyOf(c);
-      const problem = await signIn(c, c.get("db"), config, String(body["email"] ?? ""), String(body["password"] ?? ""));
+      const email = String(body["email"] ?? ""), pass = String(body["password"] ?? "");
+      if (email.length > 254 || pass.length > 200) return c.json({ error: "The email or the password is not right." }, 401);
+      const problem = await signIn(c, c.get("db"), config, email, pass);
       return problem === null ? c.json({ ok: true }) : c.json({ error: problem }, 401);
     });
     api.post("/logout", async (c) => { await signOut(c, c.get("db"), config); return c.json({ ok: true }); });
@@ -223,7 +225,8 @@ export function createSite(site: Site) {
       const body = await bodyOf(c);
       const db = c.get("db");
       if (await tooMany(db, `password:${person.id}`, 8, 15)) throw new Refused(429, "Too many tries. Wait 15 minutes.");
-      if (!(await checkPassword(db, person.id, String(body["old"] ?? "")))) throw new Refused(400, "The current password is not right.", { old: "Not right." });
+      const old = String(body["old"] ?? "");
+      if (old.length > 200 || !(await checkPassword(db, person.id, old))) throw new Refused(400, "The current password is not right.", { old: "Not right." });
       const password = goodPassword(body["password"]);
       if (password === body["old"]) throw new Refused(400, "Choose a different password.");
       await setPassword(c, db, config, person.id, password, false);
@@ -277,8 +280,8 @@ export function createSite(site: Site) {
     });
 
     // ---- pages: the content editor ----
-    const placedOf = (name: string, value: unknown): Placed[] => {
-      if (!Array.isArray(value) || value.length === 0 || value.length > 20) throw new Refused(400, "A page needs 1 to 20 sections.");
+    const placedOf = (name: string, value: unknown, max = 20): Placed[] => {
+      if (!Array.isArray(value) || value.length === 0 || value.length > max) throw new Refused(400, `A page needs 1 to ${max} sections.`);
       const ids = new Set<string>();
       return value.map((item) => {
         if (!isObject(item)) throw new Refused(400, "A section is missing.");
@@ -307,7 +310,7 @@ export function createSite(site: Site) {
       const list = (await bodyOf(c))["snippets"];
       if (!Array.isArray(list) || list.length > 50) throw new Refused(400, "At most 50 snippets.");
       const names = list.map((s) => String(s?.name ?? "").trim().slice(0, 60));
-      const checked = placedOf("snippet", list.map((s, i) => ({ ...s, id: `s-${i}` })).concat(list.length === 0 ? [{ id: "x", section: "text", content: { title: "x", body: "x" } }] : []));
+      const checked = placedOf("snippet", list.map((s, i) => ({ ...s, id: `s-${i}` })).concat(list.length === 0 ? [{ id: "x", section: "text", content: { title: "x", body: "x" } }] : []), 50);
       await keep(c.get("db"), "snippets", list.map((_, i) => ({ name: names[i] || "Snippet", section: checked[i]!.section, content: checked[i]!.content })));
       return c.json({ ok: true });
     });
@@ -333,8 +336,9 @@ export function createSite(site: Site) {
     });
     // ---- what visitors sent with the ready-made forms ----
     api.get("/messages", async (c) => { need(c, "employee"); return c.json((await c.get("db").select().from(own.messages).orderBy(desc(own.messages.at)).limit(200)).map((m) => ({ ...m, content: JSON.parse(m.content) }))); });
-    api.put("/messages/:id", async (c) => { need(c, "employee"); await c.get("db").update(own.messages).set({ done: (await bodyOf(c))["done"] === true }).where(eq(own.messages.id, Number(c.req.param("id")))); return c.json({ ok: true }); });
-    api.delete("/messages/:id", async (c) => { need(c, "admin"); await c.get("db").delete(own.messages).where(eq(own.messages.id, Number(c.req.param("id")))); return c.json({ ok: true }); });
+    const idParam = (c: Context): number => { const raw = c.req.param("id") ?? ""; const n = /^\d+$/.test(raw) ? Number(raw) : NaN; if (!Number.isSafeInteger(n) || n <= 0) throw new Refused(400, "That number is not valid."); return n; };
+    api.put("/messages/:id", async (c) => { need(c, "employee"); await c.get("db").update(own.messages).set({ done: (await bodyOf(c))["done"] === true }).where(eq(own.messages.id, idParam(c))); return c.json({ ok: true }); });
+    api.delete("/messages/:id", async (c) => { need(c, "admin"); await c.get("db").delete(own.messages).where(eq(own.messages.id, idParam(c))); return c.json({ ok: true }); });
     api.notFound((c) => c.json({ error: "There is nothing here." }, 404));
     app.route("/admin/api", api);
     const panel = (c: Context) => c.html(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escape(site.brand.name)} panel</title><link rel="icon" href="/images/brand/favicon.png"><link rel="stylesheet" href="${site.files.adminCss}"><script src="${site.files.adminJs}" type="module"></script></head><body><div id="root"></div></body></html>`);

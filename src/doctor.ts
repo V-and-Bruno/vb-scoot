@@ -49,7 +49,7 @@ export function doctor(p: Project): Problem[] {
     }
     attempt(() => { compileScoot(p.text(file), file); });
   }
-  const homes: [RegExp, string][] = [[/\.(?:tsx?)$/, "src/helpers/ or src/lib/"], [/\.css$/, "src/views/styles/"], [/\.(?:png|jpe?g|webp|avif|gif|svg)$/i, "src/assets/image/ (made small by itself) or public/images/ (kept as it is)"], [/\.json$/, "src/data/<page>/"], [/\.sql$/, "src/db/migrations/"]];
+  const homes: [RegExp, string][] = [[/\.(?:tsx?)$/, "src/helpers/ or src/lib/"], [/\.css$/, "src/views/styles/"], [/\.(?:png|jpe?g|webp|avif|gif|svg)$/i, "src/assets/images/ (made small by itself) or public/images/ (kept as it is)"], [/\.json$/, "src/data/<page>/"], [/\.sql$/, "src/db/migrations/"]];
   const KNOWN = /^src\/(?:routes(?:\.custom)?\.ts$|views\/.+\.scoot$|views\/components\/.+\.(?:tsx|ts)$|views\/styles\/.+\.css$|(?:controllers|middleware|helpers|lib|seo|db)\/.+\.ts$|helpers\/.+\.tsx$|db\/migrations\/.+\.sql$|db\/tables\.json$|data\/.+\.json$|assets\/)/;
   for (const file of p.files("src")) {
     if (KNOWN.test(file) || file.endsWith(".scoot") || /(?:^|\/)\.gitkeep$/.test(file)) continue;

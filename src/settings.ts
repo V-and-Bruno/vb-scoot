@@ -77,7 +77,7 @@ export function setting(p: Project, given: string, value: string): string {
     const [at = "", ...rest] = value.trim().split(/\s+/);
     if (name === "design" && at.includes("/")) return rest.length === 0 ? settingHelp(p, at) : setDesign(p, at, rest.join(" "));
     const first = placesOf(p).find((x) => (name === "design" ? namesOf(x.section).includes(at) : x.section === "hero"));
-    throw new ScootError("design.which", name === "hero" ? "Every page has its own top, so the page is missing." : "Every section has its own design, so the section is missing.", name === "hero" ? "Write the page after hero, with a colon." : "Write the page and the section after design. See them all: vbs set design", { run: first === undefined ? "vbs set design" : name === "hero" ? `vbs set hero:${first.page} ${at}` : `vbs set design:${first.at} ${at}` });
+    throw new ScootError("design.which", name === "hero" ? "Every page has its own top, so the page is missing." : "Every section has its own design, so the section is missing.", name === "hero" ? "Write the page after hero, with a colon." : "Write the page and the section after design. See them all: vbs set design", { run: first === undefined ? "vbs set design" : name === "hero" ? (rest.length > 0 ? `vbs set hero:${at} ${rest.join(" ")}` : `vbs set hero:${first.page} ${at}`) : `vbs set design:${first.at} ${at}` });
   }
   if (name.startsWith("design:")) return setDesign(p, name.slice(7), value);
   return SETTINGS[choose(name, Object.keys(SETTINGS), "setting")]!.set(p, value) ?? "Saved.";
