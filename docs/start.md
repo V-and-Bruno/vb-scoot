@@ -20,7 +20,7 @@ Build your own website on your own computer with clicks only. No coding, no term
 
 ![Step 2: Press the big Start button on the VB Harness welcome screen](media/start/step-2.svg)
 
-Press **Start**. VB Harness connects your local model for you.
+Press **Start**. VB Harness connects your local model for you. We recommend a 9B model, or a mixture-of-experts (MoE) model of about 15B. Smaller ones work too, but check every page.
 
 ### 3. Click Make a website
 
