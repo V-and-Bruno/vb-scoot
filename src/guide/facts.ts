@@ -122,3 +122,33 @@ export function ownPrices(notes: string, content: Json): string[] {
   }
   return off.length === 0 ? [] : [`The user gave no price for ${off.join(", ")}, so none is shown. Ask them, then change it.`];
 }
+
+const DAY = /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day/gi;
+const TIME = /\b\d{1,2}:\d\d\b/g;
+/** The day, the time and the person of a thing are the ones the user said about it, not about something else. */
+export function together(notes: string, content: Json, at: string): void {
+  const sentences = notes.split(/(?<=[\p{L}\d)][.!?])\s+|\n/u);
+  const lists = [content["items"], ...((Array.isArray(content["groups"]) ? content["groups"] : []) as Json[]).map((g) => g["items"])].filter(Array.isArray) as Json[][];
+  for (const [i, item] of lists.flat().entries()) {
+    const name = String(item["title"] ?? item["name"] ?? "").trim();
+    if (name.length < 5) continue;
+    const said = sentences.filter((x) => x.toLowerCase().includes(name.toLowerCase())).join(" ");
+    if (said === "") continue;
+    const mine = ["day", "time", "when"].map((k) => item[k]).filter((x): x is string => typeof x === "string").join(" "), who = typeof item["who"] === "string" ? item["who"] : "";
+    const wrong = [DAY, TIME].some((kind) => { const told = (said.match(kind) ?? []).map((x) => x.toLowerCase()); return told.length > 0 && (mine.match(kind) ?? []).some((x) => !told.includes(x.toLowerCase())); });
+    const names = who.match(/\p{Lu}\p{L}{2,}/gu) ?? [], stranger = names.length > 0 && !names.some((n) => said.includes(n)) && names.some((n) => notes.includes(n)) && /\bwith \p{Lu}|\bby \p{Lu}/u.test(said);
+    if (wrong || stranger) throw new ScootError("fact.mixed", `${JSON.stringify([mine, stranger ? who : ""].filter(Boolean).join(", "))} does not belong to "${name}".`, `The user said: ${said.slice(0, 300)}`, { where: `${at}.items[${i}]` });
+  }
+}
+
+const LETTERS = [["Han", /chinese|japanese|mandarin/i], ["Hiragana", /japanese/i], ["Katakana", /japanese/i], ["Hangul", /korean/i], ["Cyrillic", /russian|ukrainian|bulgarian|serbian|kazakh/i], ["Arabic", /arabic|urdu|persian|farsi/i], ["Hebrew", /hebrew/i], ["Thai", /thai/i], ["Devanagari", /hindi|nepali|marathi/i]] as const;
+/** Some models slip into another alphabet in the middle of a sentence. Nobody asked for it, so it is not taken. */
+const foreign = (notes: string): RegExp[] => LETTERS.map(([script, language]) => ({ letters: new RegExp(`\\p{Script=${script}}+`, "u"), language })).filter(({ letters, language }) => !letters.test(notes) && !language.test(notes)).map((x) => x.letters);
+/** The same for notes that only the project sees: the strange word is simply taken out. */
+export const plainLetters = (notes: string, answer: string): string => foreign(notes).reduce((text, letters) => text.replace(new RegExp(`\\s*${letters.source}`, "gu"), ""), answer);
+export function oneAlphabet(notes: string, answer: string): void {
+  for (const letters of foreign(notes)) {
+    const found = letters.exec(answer)?.[0];
+    if (found !== undefined) throw new ScootError("text.alphabet", `${JSON.stringify(found)} is in another alphabet.`, "Write everything in the language of the user.");
+  }
+}

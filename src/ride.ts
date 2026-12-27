@@ -60,7 +60,8 @@ export async function rideAlong(guide: Guide, ride: Ride, tries: number, tellSte
       const result = guide.answer(answer);
       done = result.ok;
       tellStep(step.title, turn, done, answer, result.text);
-      if (!done) { retries += 1; messages = [...question, { role: "assistant", content: answer }, { role: "user", content: `${result.text}\n\nSend the whole corrected answer.` }]; }
+      if (!done) { retries += 1; // Seeing its own words again, a model writes them again.
+        messages = /section\.repeat/.test(result.text) ? [...question.slice(0, -1), { role: "user", content: `${question.at(-1)!.content}\n\n${result.text.match(/^What:.*$/m)?.[0] ?? ""}\n${result.text.match(/^Next:.*$/m)?.[0] ?? ""}` }] : /text\.alphabet/.test(result.text) ? [...question.slice(0, -1), { role: "user", content: `${question.at(-1)!.content}\n\nUse only the letters of the user's own language.` }] : [...question, { role: "assistant", content: answer }, { role: "user", content: `${result.text}\n\nSend the whole corrected answer.` }]; }
     }
     if (!done) {
       // A section that will not work is left out: a smaller site is better than none.

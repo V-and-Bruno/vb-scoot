@@ -3,6 +3,7 @@
 
 import { and, asc, count, desc, eq, inArray, like, or, type SQL } from "drizzle-orm";
 import type { Db } from "./auth.ts";
+import { forTeam } from "../src/guide/tables.ts";
 import { columnsOf, label, nameColumn, singular, type TableSpec } from "../src/spec.ts";
 
 /** A mistake the person can fix: it says which field and what to do. */
@@ -13,6 +14,12 @@ export class Refused extends Error {
 }
 export type Row = Record<string, unknown> & { id: number };
 export interface Table { spec: TableSpec; table: any; all: () => Record<string, Table> }
+
+/** Only the team says that a booking is confirmed or paid. What a visitor sends for it does not count. */
+export function fromVisitor(spec: TableSpec, input: Record<string, unknown>): Record<string, unknown> {
+  const team = spec.fields.filter((f) => !f.required && f.type !== "string" && f.type !== "text" && forTeam(spec, f.name)).map((f) => f.name);
+  return Object.fromEntries(Object.entries(input).filter(([name]) => !team.includes(name)));
+}
 
 /** Check a record against its table. `partial` is for an edit: only the fields that were sent. */
 export function checkRecord(spec: TableSpec, input: Record<string, unknown>, partial = false, visitor = false): Record<string, unknown> {
@@ -86,7 +93,7 @@ export const crud = (t: Table) => {
     },
     get,
     async add(db: Db, input: Record<string, unknown>, visitor = false): Promise<Row> {
-      const values = checkRecord(spec, input, false, visitor);
+      const values = checkRecord(spec, visitor ? fromVisitor(spec, input) : input, false, visitor);
       // A visitor may only point at records that everyone can read. The team fills in the rest.
       if (visitor) for (const b of spec.belongsTo) if (t.all()[b.table]!.spec.public !== "read") values[b.field] = null;
       await checkParents(db, t, values);

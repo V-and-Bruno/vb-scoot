@@ -42,12 +42,14 @@ export function chatButton(notes: string, phone: string | null): { label: string
   const to = chatOf(notes, phone);
   return to === null || CALLS.test(notes) ? null : { label: /\border/i.test(notes) ? "Order on WhatsApp" : "Chat on WhatsApp", to };
 }
-/** The notes in at most `max` characters: how to reach the business first, then prices and hours, then what this question wants, then the rest. */
+/** The notes in at most `max` characters: how to reach the business first, then what this question wants, then prices and hours, then the rest. */
 export function digest(notes: string, max: number, want?: RegExp): string {
   const text = notes.trim();
   if (text.length <= max) return text;
   const all = pieces(text), last = all.at(-1)!.block;
-  const rank = (x: Piece, i: number): number => (i === 0 || CONTACT.test(x.text) ? 0 : TERMS.test(x.text) ? 1 : want?.test(x.text) ? 2 : /\d/.test(x.text) || (x.block === last && last > 0) ? 3 : 4);
+  // What stands in the same line as the wanted words is about the same thing, when the line is a thought of its own.
+  const near = new Set(want === undefined ? [] : all.filter((x) => want.test(x.text)).map((x) => x.line).filter((line) => all.filter((x) => x.line === line).length <= 12));
+  const rank = (x: Piece, i: number): number => (i === 0 || CONTACT.test(x.text) ? 0 : want?.test(x.text) ? 1 : near.has(x.line) ? 1.5 : TERMS.test(x.text) ? 2 : /\d/.test(x.text) || (x.block === last && last > 0) ? 3 : 4);
   const kept = new Set<number>();
   let room = max - 4;
   for (const { i, size } of all.map((x, i) => ({ i, size: x.text.length + 3, by: rank(x, i) })).sort((a, b) => a.by - b.by || a.i - b.i)) if (size <= room) { kept.add(i); room -= size; }

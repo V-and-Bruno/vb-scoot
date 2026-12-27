@@ -11,9 +11,9 @@ const single = site.menu.some((item) => item.to.includes("#"));
 const full = brand !== "only" && (single || site.menu.length > 1);
 const button = ["button", "dark", "floating", "main", "pill", "strip", "split"].includes(kind);
 const row = single && button ? site.menu.filter((item) => item.to !== site.contact?.to) : site.menu;
-// Long menus need a wider window; until then the menu button takes their place.
+// Long menus need a wider window; until then the menu button takes their place. A very long one always stays behind the button.
 const size = [site.name, ...row.map((item) => item.label)].join("1234").length + (button ? 16 : 0);
-const at = size <= 56 ? { nav: "md:flex", box: "md:block", stack: "md:flex-col", wait: "md:hidden", three: "md:grid md:grid-cols-[1fr_auto_1fr]" } : size <= 84 ? { nav: "lg:flex", box: "lg:block", stack: "lg:flex-col", wait: "lg:hidden", three: "lg:grid lg:grid-cols-[1fr_auto_1fr]" } : { nav: "xl:flex", box: "xl:block", stack: "xl:flex-col", wait: "xl:hidden", three: "xl:grid xl:grid-cols-[1fr_auto_1fr]" };
+const at = size <= 56 ? { nav: "md:flex", box: "md:block", stack: "md:flex-col", wait: "md:hidden", three: "md:grid md:grid-cols-[1fr_auto_1fr]" } : size <= 84 ? { nav: "lg:flex", box: "lg:block", stack: "lg:flex-col", wait: "lg:hidden", three: "lg:grid lg:grid-cols-[1fr_auto_1fr]" } : size > 124 ? { nav: "", box: "", stack: "", wait: "", three: "" } : { nav: "xl:flex", box: "xl:block", stack: "xl:flex-col", wait: "xl:hidden", three: "xl:grid xl:grid-cols-[1fr_auto_1fr]" };
 const Links = ({ extra = "" }) => <nav aria-label={single ? "On this page" : "Pages"} class={`hidden items-center gap-1 ${at.nav} ${extra}`}>{row.map((item) => <a key={item.to} href={item.to} class="rounded-md px-3 py-2 whitespace-nowrap transition-colors hover:bg-muted aria-[current]:font-semibold aria-[current]:text-link" aria-current={item.to === page.path ? "page" : undefined}>{item.label}</a>)}</nav>;
 ---
 <>

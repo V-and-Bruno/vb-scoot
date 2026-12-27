@@ -115,6 +115,18 @@ function checkField(v: unknown, f: Field, at: string, known: Known): unknown {
   return text;
 }
 
+/** A model that may write 140 characters is stopped at the 140th, also in the middle of a word. Such a text ends with its last whole sentence, or is written again. */
+export function wholeTexts(shape: Record<string, Field>, content: Json, at: string): Json {
+  const whole = (v: unknown, f: Field, where: string): unknown => {
+    if (f.type === "list" && Array.isArray(v)) return v.map((x, i) => (isObject(x) ? wholeTexts(f.of, x, `${where}.${i + 1}`) : x));
+    if ((f.type !== "text" && f.type !== "long") || typeof v !== "string" || f.max < 80 || v.length < f.max - 1 || /[.!?…)"”]$/.test(v)) return v;
+    const end = Math.max(...[...v.matchAll(/[.!?](?=\s)/g)].map((m) => m.index + 1), 0);
+    if (end < f.max / 3) throw new ScootError("content.cut", `This text stops in the middle: ${JSON.stringify(v.slice(-40))}.`, `Write one or two short sentences, at most ${Math.round(f.max * 0.8)} characters.`, { where });
+    return v.slice(0, end);
+  };
+  return Object.fromEntries(Object.entries(content).map(([k, v]) => [k, shape[k] === undefined ? v : whole(v, shape[k], `${at}.${k}`)]));
+}
+
 /** @returns a field in words */
 export function says(f: Field): string {
   const what = ((): string => {
