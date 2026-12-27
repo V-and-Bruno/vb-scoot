@@ -36,6 +36,8 @@ npx vbs ride --model http://localhost:8080
 
 That is any model server on this computer that speaks the OpenAI format, such as llama.cpp. See the result with `npx vbs dev`.
 
+**Which model?** We recommend a 9B model, or a mixture-of-experts (MoE) model of about 15B. A 4B model can finish a site too, but the result changes more from run to run, so check every page.
+
 > **Prefer clicking to typing?** Use [VB Harness](https://github.com/V-and-Bruno/vb-harness-for-agentic-building), our free app for local models. We recommend it for VB Scoot.
 
 ## Why a framework
@@ -52,7 +54,7 @@ They do help. But the model still writes the code, so every run is still a roll 
 
 So VB Scoot takes the dice away. The model picks a number or writes a sentence. The framework checks it, then writes the code, and **the same answers always give the same code**. The words can still differ from run to run. The site around them holds.
 
-That is why a 4B model on a laptop is enough. An answer either fits and you move on, or it is refused and nothing changes.
+That is why even a 4B model on a laptop can finish a site. An answer either fits and you move on, or it is refused and nothing changes.
 
 **Scoot forward or Scoot away.**
 
@@ -62,7 +64,7 @@ Small models write broken code, forget what you said, and make things up. So her
 
 | A small model… | VB Scoot… |
 |---|---|
-| forgets | asks one small question at a time, each under 1,600 tokens |
+| forgets | asks one small question at a time, each about 1,600 tokens or less, a long price list a little more |
 | writes broken code | takes a number or a few words, and writes the code itself |
 | makes up facts | refuses phone numbers, prices, names and quotes you never gave |
 | breaks things | changes nothing until an answer passes every check |
