@@ -1,0 +1,7 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ul class="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">{items.map((item, i) => <li key={i} data-reveal class="max-w-full"><a class="text-h1 break-words decoration-primary decoration-4 underline-offset-8 hover:underline" href={/^https:\/\//.test(item.url) ? item.url : undefined} target="_blank" rel="noopener noreferrer" data-event={`click_${item.name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`}>{item.name}</a></li>)}</ul>
+</Band>

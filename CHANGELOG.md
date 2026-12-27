@@ -4,6 +4,12 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 
 ## 0.4.0
 
+- **Twice as much to choose from:** 84 kinds of sections (42 before), 259 designs, 72 page tops, 12 headers, 10 footers, 21 backgrounds, 60 icons and 27 shared parts. New kinds are for hotels, courses, shops, workshops, clinics, events, clubs and software, for example rooms, a class timetable, a recipe, a price per delivery area, or a plan for the day. The guide still shows a short list that fits what you said, so the questions stay short.
+- A business with two addresses shows both, each with its own link to the map.
+- "From" before a price must be in your words. A smallest order or a delivery charge is never shown as the price of a thing.
+- The number in the contact section opens the WhatsApp chat when you order by chat, and a menu ends with a button to order.
+- `vbs doctor` warns when two sections of a page say the same thing, and when a price you gave is nowhere on the site.
+- Fixed: the dark frame around a film had no colour.
 - **A way to order.** When nobody gave a phone, WhatsApp or email, the guide asks how visitors should reach the business. The WhatsApp link can now be used on every section, and `vbs doctor` warns when a site has no way to get in touch. A model that rides alone is never asked for the number.
 - **Long descriptions are read whole.** A model that writes a section now sees up to 2,800 characters of what you said, and 5,000 for a price list. It used to see 1,300, so the end of a long menu was left out. A menu can have 8 groups in place of 4.
 - "The single home page" means one page.

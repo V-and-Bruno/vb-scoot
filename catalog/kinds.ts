@@ -2,6 +2,7 @@
 // Copyright 2026 V and Bruno LLC
 
 import type { SectionKind } from "./index.ts";
+import { LIKELY_TRADES, TRADES } from "./trades.ts";
 
 // Newer kinds of sections. Same rules as in index.ts: `says` is what a model reads when it chooses, `facts` marks what must
 // come from the user. Every one of them has an entry in LIKELY as well, so the list a model chooses from stays short.
@@ -28,6 +29,7 @@ export const KINDS = {
   area: { says: "the towns or districts you deliver to or work in", facts: true, shape: { title, text: intro, names: { type: "words", min: 2, max: 20, each: 40 }, action } },
   specs: { says: "a table of sizes, measures or technical details", facts: true, shape: { title, text: intro, heads: { type: "words", min: 2, max: 5, each: 24, hint: "the names of the columns" }, rows: { type: "list", min: 1, max: 12, of: { cells: { type: "words", min: 2, max: 5, each: 40, hint: "one for each column" } } } } },
   download: { says: "files to download, such as a price list as PDF", facts: true, shape: { title, text: intro, items: { type: "list", min: 1, max: 5, of: { title: { type: "text", max: 60 }, text: { type: "text", max: 120, optional: true }, file: { type: "text", max: 120, hint: "a file in the folder public, such as /prices.pdf" } } } } },
+  ...TRADES,
 } as const satisfies Record<string, SectionKind>;
 export type KindName = keyof typeof KINDS;
 
@@ -52,6 +54,7 @@ export const LIKELY: Record<KindName, RegExp | null> = {
   area: /\bdeliver(?:s|y|ies)?\b|\bdistricts?\b|\bneighbou?rhoods?\b|\bservice area\b|\bwe (?:cover|come to|serve|work in)\b/gi,
   specs: /\bsizes?\b|\bdimensions?\b|\bspecifications?\b|\bspecs\b|\bmeasure(?:s|ments?)\b|\d\s?(?:cm|mm|kg|ml|kw|watts?|litres?|liters?)\b/gi,
   download: null,
+  ...LIKELY_TRADES,
 };
 /** So many of the newer kinds are offered at once, no more. */
 export const MOST = 6;

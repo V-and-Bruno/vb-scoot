@@ -14,6 +14,7 @@ import { secretNames } from "./secrets.ts";
 import { seoProblems } from "./seo.ts";
 import { compileScoot } from "./scoot-file.ts";
 import { Guide } from "./guide.ts";
+import { lostPrices, repeats } from "./repeats.ts";
 import { inOrder } from "./tables.ts";
 
 const STEPS = new Set(["0", "px", "auto", "1", "2", "3", "4", "5", "6", "7", "8", "16", "24", "32"]);
@@ -81,6 +82,7 @@ export function doctor(p: Project): Problem[] {
       const now = p.content(page.name, id)?.["style"], better = fitting(p, page.name, id).find((n) => n !== now);
       out.push(warning("design.clash", `"${c.upper}" and "${c.lower}" on the page "${page.name}" do not go together: ${c.why}.`, better === undefined ? "Put another section between them." : `Give "${id}" a design that goes with "${other}".`, { where, run: better === undefined ? `vbs go page:${page.name}` : `vbs set design:${page.name}/${id} ${better}` }));
     }
+    for (const r of repeats(p, page)) out.push(warning("section.repeat", `"${r.id}" on the page "${page.name}" says almost nothing that "${r.of}" does not say already.`, "Take it off the page, or write something new there.", { where, run: `vbs go page:${page.name}` }));
     for (const s of page.sections) {
       const at = `src/data/${page.name}/${s.id}.json`;
       const go = `vbs go section:${page.name}/${s.id}`;
@@ -127,6 +129,8 @@ export function doctor(p: Project): Problem[] {
   if (!sending.ready && p.pages.some((x) => x.sections.some((s) => s.section === "message" || heroOf(s.design ?? "").extra === "form"))) out.push(error("forms.nowhere", "There is a form, but what people send would go nowhere.", p.brand.email !== null && sending.to !== "email" ? `Easiest: send it to ${p.brand.email}. Or: ${missingForForms(sending.to)}` : missingForForms(sending.to), { where: "vbs.json", run: p.brand.email !== null ? "vbs set forms email" : "vbs set forms" }));
   const reachable = p.brand.email !== null || p.brand.phone !== null || p.pages.some((x) => x.sections.some((s) => s.section === "form" || s.section === "message" || heroOf(s.design ?? "").extra === "form" || /"(?:mailto:|tel:|https:)/.test(JSON.stringify(p.content(x.name, s.id)))));
   if (config.mode === "static" && p.pages.length > 0 && !reachable) out.push(warning("contact.none", "Visitors cannot order or ask a question: the site shows no phone, WhatsApp, email or form.", "Ask the user how people should reach them, then add it.", { run: "vbs go contact" }));
+  const lost = p.pages.some((x) => x.sections.length > 0) && p.pages.every((x) => x.sections.every((s) => p.content(x.name, s.id) !== null)) && config.mode === "static" ? lostPrices(p) : [];
+  if (lost.length > 0) out.push(warning("price.lost", `The user gave ${lost.length === 1 ? "a price" : `${lost.length} prices`} that the site does not show: ${lost.slice(0, 3).map((x) => JSON.stringify(x.length > 90 ? `${x.slice(0, 90)}…` : x)).join(", ")}${lost.length > 3 ? " and more" : ""}.`, "Add what visitors need to know before they order.", { where: "context/notes.md", run: `vbs go page:${p.pages[0]!.name}` }));
   const waiting = Map.groupBy(missingPictures(p), (x) => `${x.page}/${x.section}`);
   for (const all of waiting.values()) { const x = all[0]!; out.push(warning("image.place", all.length === 1 ? `A picture is missing: ${x.says}.` : `${all.length} pictures are missing in "${x.section}" on the page "${x.page}".`, `Artwork is shown there now. Easiest: run "vbs dev" and press "Add a picture" right on the page.${all.length > 1 ? ` Places: ${all.map((y) => y.at).join(", ")}.` : ""}`, { where: `src/data/${x.page}/${x.section}.json`, run: `vbs image photo.jpg --at ${x.at}` })); }
   if (!p.has("src/assets/brand/logo.png")) out.push(warning("logo.none", "There is no logo yet. The first letter of the name is used.", "Ask the user for their logo. Any picture format works.", { run: "vbs logo <file>" }));

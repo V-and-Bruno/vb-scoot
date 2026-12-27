@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Bar from "@/views/components/base/Bar.scoot";
+const { id, title, text, items, top, turn } = props;
+const n = (x) => Number(String(x).replace(/,/g, "").match(/\d+(?:\.\d+)?/)?.[0] ?? 0);
+const share = (item) => (n(item.goal) > 0 ? Math.min(100, Math.round((n(item.now) / n(item.goal)) * 100)) : 0);
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <ul class="mx-auto grid max-w-4xl gap-8">{items.map((item, i) => <li key={i} data-reveal class="min-w-0 rounded-xl border bg-card p-6 text-card-foreground md:p-8"><div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><h3 class="text-h3 break-words">{item.title}</h3><p class="tabular-nums"><strong class="text-h3 text-link">{item.now}</strong> <span class="text-muted-foreground">of {item.goal}</span></p></div><Bar share={share(item)} />{item.text && <p class="mt-4 text-muted-foreground">{item.text}</p>}</li>)}</ul>
+</Band>

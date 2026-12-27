@@ -1,0 +1,6 @@
+---
+import Icon from "@/views/components/base/Icon.scoot";
+// A place that opens on the map.
+const { place, class: extra = "" } = props;
+---
+{place && <a class={`inline-flex items-start gap-2 underline underline-offset-4 ${extra}`} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`} data-event="click_map"><span class="mt-0.5"><Icon name="map" /></span><span class="min-w-0 break-words">{place}</span></a>}

@@ -1,0 +1,5 @@
+---
+// A few small words in a rounded label.
+const { children, tone = "soft" } = props;
+---
+{children && <span class={`inline-flex max-w-full items-center rounded-full px-3 py-1 text-small font-semibold break-words ${tone === "main" ? "bg-primary text-primary-foreground" : tone === "second" ? "bg-second text-second-foreground" : "bg-primary/12 text-link"}`}>{children}</span>}

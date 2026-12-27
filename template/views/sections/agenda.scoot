@@ -1,0 +1,8 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Meta from "@/views/components/base/Meta.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <ol class="border-b">{items.map((item, i) => <li key={i} data-reveal class="grid gap-x-8 gap-y-2 border-t py-6 sm:grid-cols-[8rem_1fr]"><p class="text-h3 text-link tabular-nums">{item.time}</p><div class="min-w-0"><h3 class="text-h3 break-words">{item.title}</h3>{item.text && <p class="mt-1 text-muted-foreground">{item.text}</p>}<Meta facts={[["people", item.who]]} class="mt-2" /></div></li>)}</ol>
+</Side>

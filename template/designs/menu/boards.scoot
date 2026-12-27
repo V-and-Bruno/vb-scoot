@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Order from "@/views/components/base/Order.scoot";
+const { id, title, text, groups, order, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <div class={`grid items-start gap-4 ${groups.length > 1 ? "md:grid-cols-2" : "mx-auto max-w-3xl"} ${groups.length === 3 || groups.length > 4 ? "lg:grid-cols-3" : ""}`}>{groups.map((g, n) => <div key={n} data-reveal class="min-w-0 rounded-xl p-6 on-deep md:p-8"><h3 class="mb-3 text-h3 break-words">{g.name}</h3><ul class="divide-y">{g.items.map((item, i) => <li key={i} class="flex items-baseline justify-between gap-6 py-3"><div class="min-w-0"><p class="font-semibold break-words">{item.name}</p>{item.text && <p class="text-small text-muted-foreground">{item.text}</p>}</div>{item.price && <p class="shrink-0 font-semibold text-link tabular-nums">{item.price}</p>}</li>)}</ul></div>)}</div><Order link={order} />
+</Band>

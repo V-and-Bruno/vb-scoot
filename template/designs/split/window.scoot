@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Media from "@/views/components/base/Media.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, points, image, action, side, seed, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div class="grid items-center gap-8 md:grid-cols-2 md:gap-16"><div data-reveal class={`min-w-0 ${side === "left" ? "" : "md:order-last"}`}><Media images={[image]} kind="arch" seed={seed} /></div><div data-reveal class="min-w-0"><Title data-title class="text-h2">{title}</Title><p class="mt-4 text-lead whitespace-pre-line text-muted-foreground">{text}</p><Points points={points} class="mt-6 grid gap-3" />{action && <div class="mt-8"><Action link={action} /></div>}</div></div>
+</Band>

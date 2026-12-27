@@ -57,8 +57,7 @@ ${Object.entries(MOODS).map(([m, says]) => `- ${m} (${says}): ${PALETTE_NAMES.fi
 What one looks like: vbs set palette`,
   mood: listed(MOODS),
   header: listed(HEADERS), footer: listed(FOOTERS), background: listed(BACKGROUNDS), motion: listed(MOTIONS),
-  hero: `The top of a page. Change it: vbs set hero:home cinema
-${HERO_NAMES.map((n) => `${n}: ${HEROES[n].says}`).join("\n")}`,
+  hero: `The top of a page (${HERO_NAMES.length} designs). Change it: vbs set hero:home cinema. See all descriptions: vbs set hero:home\nNames: ${HERO_NAMES.join(", ")}`,
   design: `One section, many designs. A design is how a section is arranged and how it moves. It never changes the words, so you can swap at any time.
 You need not choose: a new section gets a design that fits its words and its neighbours.
 - vbs set design: every section and the design it has now

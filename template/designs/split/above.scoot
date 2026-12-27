@@ -1,0 +1,11 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, points, image, action, seed, top, turn } = props;
+const Title = top ? "h1" : "h2";
+---
+<Band id={id} turn={turn}>
+  <div data-reveal><Photo image={image} seed={seed} class="aspect-[4/3] rounded-xl md:aspect-[21/9]" sizes="100vw" /></div><div class="mt-8 grid gap-8 md:grid-cols-2 md:gap-16"><Title data-title class="text-h2">{title}</Title><div class="min-w-0"><p class="text-lead whitespace-pre-line text-muted-foreground">{text}</p><Points points={points} class="mt-6 grid gap-3" />{action && <div class="mt-8"><Action link={action} /></div>}</div></div>
+</Band>

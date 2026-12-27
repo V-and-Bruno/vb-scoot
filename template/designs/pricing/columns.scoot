@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Action from "@/views/components/base/Action.scoot";
+import Points from "@/views/components/base/Points.scoot";
+const { id, title, text, plans, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class={`grid gap-8 ${plans.length === 1 ? "max-w-xl" : plans.length === 2 ? "md:grid-cols-2" : "lg:grid-cols-3"}`}>{plans.map((plan, i) => <li key={i} data-reveal class="flex min-w-0 flex-col border-l-2 border-primary/40 pl-6"><h3 class="text-h3 break-words">{plan.name}</h3><p class="mt-4"><strong class="text-h1 break-words">{plan.price}</strong>{plan.per && <span class="text-muted-foreground"> {plan.per}</span>}</p><Points points={plan.points} class="mt-6 mb-8 grid gap-3" /><div class="mt-auto"><Action link={plan.action} variant="outline" /></div></li>)}</ul>
+</Band>

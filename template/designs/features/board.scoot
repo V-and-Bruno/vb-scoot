@@ -1,0 +1,8 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class={`grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 ${items.length === 4 ? "" : "lg:grid-cols-3"}`}>{items.map((item, i) => <li key={i} data-reveal class={`min-w-0 bg-card p-6 md:p-8 ${i === items.length - 1 && items.length === 5 ? "lg:col-span-2" : ""} ${i === items.length - 1 && items.length % 2 === 1 ? "sm:max-lg:col-span-2" : ""}`}><span class="text-link [&_svg]:size-8"><Icon name={item.icon} /></span><h3 class="mt-6 text-h3 break-words">{item.title}</h3><p class="mt-2 text-muted-foreground">{item.text}</p></li>)}</ul>
+</Band>

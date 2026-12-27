@@ -1,0 +1,9 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import More from "@/views/components/base/More.scoot";
+import Photo from "@/views/components/base/Photo.scoot";
+const { id, title, text, items, seed, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="grid gap-x-8 gap-y-8 md:grid-cols-6 md:gap-y-16">{items.map((item, i) => <li key={i} data-reveal class={`min-w-0 ${i === items.length - 1 && i % 2 === 0 ? "md:col-span-6" : i % 4 === 0 || i % 4 === 3 ? "md:col-span-4" : "md:col-span-2"}`}><Photo image={item.image} seed={seed + i} at={`items.${i}.image`} class="h-64 rounded-xl md:h-96" sizes="(min-width: 768px) 66vw, 100vw" /><div class="mt-4"><h3 class="text-h3 break-words">{item.name}</h3>{(item.kind || item.year) && <p class="mt-1 text-small text-muted-foreground">{[item.kind, item.year].filter(Boolean).join(", ")}</p>}<More link={item.action} /></div></li>)}</ul>
+</Band>

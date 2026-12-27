@@ -1,0 +1,8 @@
+---
+import Side from "@/views/components/base/Side.scoot";
+import Icon from "@/views/components/base/Icon.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Side id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="border-b">{items.map((item, i) => <li key={i} data-reveal class="min-w-0"><a href={item.action.to} data-event={item.action.event} class="group flex items-center gap-6 border-t py-6"><Icon name={item.icon} box /><span class="min-w-0 flex-1"><strong class="block text-h3 break-words">{item.title}</strong><span class="text-muted-foreground">{item.text}</span><span class="block font-semibold text-link">{item.action.label}</span></span><span class="text-h3 text-link transition-transform group-hover:translate-x-1" aria-hidden="true">→</span></a></li>)}</ul>
+</Side>

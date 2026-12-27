@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Meta from "@/views/components/base/Meta.scoot";
+import Points from "@/views/components/base/Points.scoot";
+import Sheet from "@/views/components/base/Sheet.scoot";
+const { id, title, text, serves, long, needs, steps, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn} center>
+  <Sheet><Meta facts={[["people", serves], ["clock", long]]} class="mb-6" /><Points points={needs} icon="leaf" class="grid gap-3 border-b pb-8 sm:grid-cols-2" /><ol class="mt-8 grid gap-6">{steps.map((s, i) => <li key={i} class="grid grid-cols-[2rem_1fr] gap-4"><span class="text-h3 text-link" aria-hidden="true">{i + 1}</span><p class="min-w-0 break-words">{s}</p></li>)}</ol></Sheet>
+</Band>

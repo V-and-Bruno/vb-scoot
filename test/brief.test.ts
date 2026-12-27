@@ -8,7 +8,8 @@ import { PALETTES, colorsOf, kindOf, paletteFromNotes } from "../catalog/index.t
 import { buildSite } from "../src/build.ts";
 import { Guide } from "../src/guide.ts";
 import { wantsOnePage } from "../src/guide/content.ts";
-import { checkFacts } from "../src/guide/facts.ts";
+import { doctor } from "../src/doctor.ts";
+import { apart, checkFacts } from "../src/guide/facts.ts";
 import { newProject } from "../src/new.ts";
 import { must, place } from "./help.ts";
 
@@ -119,4 +120,48 @@ test("a mark that is laid over its box belongs to one kind of section, so it can
     const kinds = new Set(files.filter((f) => new RegExp(`\\b${mark}(?![\\w-])`).test(readFileSync(`template/designs/${f}`, "utf8"))).map((f) => f.split(/[\\/]/)[0]));
     assert.ok(kinds.size <= 1, `${mark} is used in ${[...kinds].join(", ")}`);
   }
+});
+
+test("two places are not one address, and one address stays whole", () => {
+  assert.equal(apart("Our stands are at Harbour Village and Plum Garden City.", "Harbour Village, Plum Garden City"), "Harbour Village / Plum Garden City");
+  assert.equal(apart("Visit us:\n- Harbour Village\n- Plum Garden City", "Harbour Village and Plum Garden City"), "Harbour Village / Plum Garden City");
+  assert.equal(apart("We are at Park Street 4, Ajman.", "Park Street 4, Ajman"), "Park Street 4, Ajman");
+  assert.equal(apart("We are in Ajman. The house is Park Street 4.", "Park Street 4, Ajman"), "Park Street 4, Ajman");
+  assert.equal(apart("Find us in the Hill and Sons building.", "Hill and Sons building"), "Hill and Sons building");
+});
+
+test("the smallest order is not the price of a thing", () => {
+  const notes = "Orders start from AED 200. Delivery is AED 15. Party boxes cost AED 205. Soup is AED 30.";
+  const say = (text: string) => code(() => checkFacts(notes, "features", { title: "Party boxes", text }, "features"));
+  assert.equal(say("Party boxes from 200 AED."), "price.from");
+  assert.equal(say("Party boxes from AED 15."), "price.from");
+  assert.equal(say("Party boxes from AED 205."), undefined);
+  assert.equal(say("Orders from AED 200."), undefined);
+});
+
+test("the number opens the chat, the menu has a button, and each place has its own map", async (t) => {
+  const page = async (said: string): Promise<string> => {
+    const g = shop(t, said);
+    g.p.savePage({ ...g.p.page("home")!, sections: [{ id: "menu", section: "menu" }, { id: "contact", section: "contact" }] });
+    g.p.save("src/data/home/menu.json", { title: "Food", groups: [{ name: "Soups", items: [{ name: "Garden soup" }] }] });
+    g.p.save("src/data/home/contact.json", { title: "Find us", phone: "+971 50 765 4321", address: "Harbour Village / Plum Garden City" });
+    await buildSite(g.p);
+    return g.p.text("dist/client/index.html");
+  };
+  const chat = await page(SAID), main = chat.slice(chat.indexOf('id="menu"'), chat.indexOf("<footer"));
+  assert.match(main.slice(0, main.indexOf('id="contact"')), /href="https:\/\/wa\.me\/971507654321"[^>]*>Order on WhatsApp/);
+  assert.match(main.slice(main.indexOf('id="contact"')), /href="https:\/\/wa\.me\/971507654321"[^>]*>\+971 50 765 4321/);
+  assert.equal((main.match(/query=(?:Harbour%20Village|Plum%20Garden%20City)"/g) ?? []).length, 2);
+});
+
+test("the doctor names a section that only repeats another one, and prices that got lost", (t) => {
+  const g = shop(t, "The shop is Plum Lane. Build one page. Garden soup costs AED 30. Harbour pie costs AED 45. Call +971 50 765 4321.");
+  const items = [["Garden soup", "Cooked slowly every morning, AED 30."], ["Fresh herbs", "Picked behind the kitchen window."], ["Warm bread", "Baked before anyone wakes up."]].map(([title, text]) => ({ icon: "leaf", title, text }));
+  g.p.savePage({ ...g.p.page("home")!, sections: [{ id: "features", section: "features" }, { id: "steps", section: "steps" }, { id: "text", section: "text" }] });
+  g.p.save("src/data/home/features.json", { title: "Our kitchen", items });
+  g.p.save("src/data/home/steps.json", { title: "Kitchen", items: items.map(({ title, text }) => ({ title, text })) });
+  g.p.save("src/data/home/text.json", { title: "Our beginning", body: "Grandmother planted plums along the narrow lane, and neighbours came asking for lunch." });
+  const said = (c: string) => doctor(g.p).filter((x) => x.code === c).map((x) => x.what);
+  assert.deepEqual(said("section.repeat").map((x) => /^"([^"]+)"/.exec(x)![1]), ["steps"]);
+  assert.match(said("price.lost")[0]!, /Harbour pie costs AED 45/); assert.doesNotMatch(said("price.lost")[0]!, /Garden soup/);
 });

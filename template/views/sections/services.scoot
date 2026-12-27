@@ -1,0 +1,10 @@
+---
+import Band from "@/views/components/base/Band.scoot";
+import Meta from "@/views/components/base/Meta.scoot";
+import More from "@/views/components/base/More.scoot";
+import Price from "@/views/components/base/Price.scoot";
+const { id, title, text, items, top, turn } = props;
+---
+<Band id={id} title={title} text={text} top={top} turn={turn}>
+  <ul class="border-b">{items.map((item, i) => <li key={i} data-reveal class="grid gap-x-8 gap-y-3 border-t py-6 md:grid-cols-[1fr_auto] md:items-center"><div class="min-w-0"><h3 class="text-h3 break-words">{item.name}</h3>{item.text && <p class="mt-1 max-w-2xl text-muted-foreground">{item.text}</p>}<Meta facts={[["clock", item.long]]} class="mt-2" /></div><div class="flex flex-wrap items-center gap-x-6 gap-y-2 md:justify-end"><Price price={item.price} /><More link={item.action} /></div></li>)}</ul>
+</Band>

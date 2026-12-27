@@ -1,0 +1,7 @@
+---
+import Art from "@/views/components/base/Art.scoot";
+import Picture from "@/views/components/base/Picture.scoot";
+// A picture that fills its box. Without one, artwork takes its place, and `at` says where a picture can be put.
+const { image, seed = 1, at = "image", class: extra = "aspect-[4/3] rounded-xl", sizes = "(min-width: 768px) 33vw, 100vw" } = props;
+---
+<div class={`overflow-hidden ${extra}`}>{image ? <Picture image={image} class="size-full! rounded-none!" sizes={sizes} /> : <span class="block size-full" data-empty={at}><Art seed={seed} /></span>}</div>
