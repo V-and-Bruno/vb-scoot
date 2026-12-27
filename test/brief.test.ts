@@ -82,9 +82,9 @@ test("order buttons open the chat, and the contact section always has the number
 });
 
 test("a long price list goes on the site whole, a short one stays as it was chosen", (t) => {
-  const chosen = (said: string): string[] => { const g = shop(t, said); g.go("page:home"); must(g, "hero, contact"); return g.p.page("home")!.sections.map((s) => s.section); };
+  const chosen = (said: string, short = ""): string[] => { const g = shop(t, said); g.go("page:home"); must(g, `${short}hero, contact`); return g.p.page("home")!.sections.map((s) => s.section); };
   assert.deepEqual(chosen(SAID), ["hero", "menu", "contact"]);
-  assert.deepEqual(chosen("Plum Lane is one page. A cake costs 60 AED. WhatsApp +971 50 765 4321."), ["hero", "contact"]);
+  assert.deepEqual(chosen("Plum Lane is one page. A cake costs 60 AED. WhatsApp +971 50 765 4321.", "short "), ["hero", "contact"]);
 });
 
 test("words that only say nothing is there are not shown, and one sentence is not put under every dish", (t) => {

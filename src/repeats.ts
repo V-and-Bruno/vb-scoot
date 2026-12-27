@@ -30,6 +30,13 @@ export function repeats(p: Project, page: PageSpec, next?: { id: string; content
   return out;
 }
 
+/** What a list on a page shows from the first day: the rows the user named. */
+export function rowWords(p: Project, content: unknown): string {
+  if (!isObject(content) || typeof content["table"] !== "string" || !Array.isArray(content["columns"]) || content["button"] !== undefined) return "";
+  const columns = content["columns"] as string[];
+  return p.json<Record<string, unknown>[]>(`context/rows/${content["table"]}.json`, []).map((row) => columns.map((c) => row[c]).filter((x) => x !== null && x !== undefined).map((x) => String(x)).join(" ")).join(". ");
+}
+
 /** Up to three things the user said that this page does not say yet; what fits the page comes first. */
 export function unsaid(p: Project, page: PageSpec, next: unknown): string[] {
   const here = facts([...page.sections.map((s) => wordsIn(p.content(page.name, s.id) ?? {})), wordsIn(next)].join(" ")), about = page.name.slice(0, 5);
@@ -41,6 +48,6 @@ export const PRICE = /(?:[$€£₹]|\b(?:AED|USD|EUR|GBP|SAR|INR|Dhs?)\.?)\s?(\
 /** Sentences of the user with a price that stands nowhere on the site. */
 export function lostPrices(p: Project): string[] {
   const bare = (x: string): string => x.replace(/,(?=\d{3})/g, "");
-  const site = bare(p.pages.flatMap((page) => page.sections.map((s) => wordsIn(p.content(page.name, s.id) ?? {}))).join(" "));
+  const site = bare(p.pages.flatMap((page) => page.sections.map((s) => `${wordsIn(p.content(page.name, s.id) ?? {})} ${rowWords(p, p.content(page.name, s.id))}`)).join(" "));
   return p.notes.split(/(?<=[.!?])\s+(?=\p{Lu})|\n/u).filter((text) => [...text.matchAll(PRICE)].some(([, a, b]) => !new RegExp(`(?<![\\d.])${bare((a ?? b)!).replace(/\./g, "\\.")}(?!\\d)`).test(site))).map((x) => x.trim());
 }

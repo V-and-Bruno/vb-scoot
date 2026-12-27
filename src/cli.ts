@@ -211,8 +211,8 @@ const COMMANDS: Record<string, () => Promise<number | void> | number | void> = {
     const what = choose(words[0] ?? "", ["skeleton", "controller"] as const, "thing to make");
     const p = here();
     if (what === "skeleton") { skeleton(p, need(words[1], "The name", "vbs make skeleton PriceList")); return say("Made."); }
-    const { file, address } = controller(p, need(words[1], "The name", "vbs make controller hours"));
-    say(`Made ${file}, and gave it a route: ${address}\nWrite what it should answer in that file.`);
+    const { file, address, layer } = controller(p, need(words[1], "The name", "vbs make controller hours"));
+    say(`Made ${file}, and gave it a route: ${address}\nWrite what it should answer in that file.\nOnly people who sign in may open it (${layer}). To open it for everyone, write .access("guest") in src/routes.custom.ts.`);
   },
   history() { const list = new History(here().root).list(Number(flags.get("last") ?? 20)); list.forEach((s, i) => say(`${String(i + 1).padStart(3)}  ${s.when.padEnd(16)} ${s.what}`)); say("\nGo back to one: vbs undo <number>. You can always come back."); },
   undo() { const p = here(); const s = new History(p.root).back(words[0] === undefined ? null : Number(words[0])); say(`Back at "${s.what}" (${s.when}). To return: vbs undo`); },

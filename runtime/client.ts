@@ -41,7 +41,11 @@ document.addEventListener("submit", async (e) => {
   const button = form.querySelector<HTMLButtonElement>("[type=submit]")!;
   const to = form.dataset["send"];
   const data = new FormData(form);
-  const written = (): [string, string][] => [...form.querySelectorAll<HTMLInputElement>("[name]:not([type=hidden]):not([name=website_url])")].filter((x) => x.value.trim() !== "").map((x) => [form.querySelector(`label[for="${x.id}"]`)?.firstChild?.textContent ?? x.name, x.value.trim()]);
+  const written = (): [string, string][] => [...form.querySelectorAll<HTMLInputElement>("[name]:not([type=hidden]):not([name=website_url])")].filter((x) => x.value.trim() !== "" && (!/^(?:radio|checkbox)$/.test(x.type) || x.checked)).map((x) => {
+    // One of a few is read by its question and its words, a tick by its own words.
+    const near = x.closest("label")?.textContent?.trim();
+    return x.type === "radio" ? [x.closest("fieldset")?.querySelector("legend")?.firstChild?.textContent ?? x.name, near ?? x.value] : x.type === "checkbox" ? [near ?? x.name, "Yes"] : [form.querySelector(`label[for="${x.id}"]`)?.firstChild?.textContent ?? x.name, x.value.trim()];
+  });
   if (to === "whatsapp") {
     // The visitor's own WhatsApp opens with everything written out. Nothing is sent before they press send there.
     const lines = written().map(([name, value]) => `*${name}:* ${value}`);

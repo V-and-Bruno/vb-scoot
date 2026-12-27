@@ -3,8 +3,9 @@
 
 import { isObject } from "../schema.ts";
 import type { Project } from "../project.ts";
-import { PRICE, wordsIn } from "../repeats.ts";
+import { PRICE, rowWords, wordsIn } from "../repeats.ts";
 import { singular, type PageSpec } from "../spec.ts";
+import { answersFor, withoutAnswers } from "./ask.ts";
 import { datesIn } from "./facts.ts";
 
 // Prices, dates and class times the user gave, and the page each of them belongs to.
@@ -28,7 +29,7 @@ export function factsByPage(p: Project): Fact[] {
   if (old?.key === key) return old.facts;
   const about = pages.map((x) => ({ name: x.name, own: stems(x.name.replaceAll("-", " ")), more: stems(x.description), says: x.description }));
   const out: Fact[] = [];
-  for (const block of p.notes.split(/\n\s*\n/)) {
+  for (const block of withoutAnswers(p.notes).split(/\n\s*\n/)) {
     const said: { text: string; line: string }[] = [];
     for (const line of block.split("\n")) for (const text of line.split(/(?<=[\p{L}\d)"][.!?])\s+(?=[\p{Lu}"])/u)) said.push({ text: text.trim(), line });
     said.forEach(({ text, line }, i) => {
@@ -40,6 +41,8 @@ export function factsByPage(p: Project): Fact[] {
       if (best !== undefined && best.by >= 2) out.push({ text, page: best.name });
     });
   }
+  // What the user answered for a page belongs on that page.
+  for (const x of pages) for (const [ask, answer] of answersFor(p.notes, x.name)) out.push({ text: `${ask} ${answer}`, page: x.name });
   read.set(p, { key, facts: out });
   return out;
 }
@@ -48,13 +51,16 @@ export function factsByPage(p: Project): Fact[] {
 export function missingOn(p: Project, page: PageSpec, without?: string, next?: unknown): string[] {
   const all = factsByPage(p).filter((x) => x.page === page.name);
   if (all.length === 0) return [];
-  const here = bare(page.sections.filter((s) => s.id !== without).map((s) => wordsIn(p.content(page.name, s.id) ?? {})).concat(wordsIn(next)).join(" "));
-  const entries = [...page.sections.filter((s) => s.id !== without).map((s) => p.content(page.name, s.id)), next].flatMap((c) => (isObject(c) ? [...(Array.isArray(c["items"]) ? c["items"] : []), Object.fromEntries(Object.entries(c).filter(([k]) => k !== "items"))] : [])).map((x) => wordsIn(x).toLowerCase());
+  const here = bare(page.sections.filter((s) => s.id !== without).map((s) => `${wordsIn(p.content(page.name, s.id) ?? {})} ${rowWords(p, p.content(page.name, s.id))}`).concat(wordsIn(next)).join(" "));
+  const entries = [...page.sections.filter((s) => s.id !== without).map((s) => p.content(page.name, s.id)), next].flatMap((c) => (isObject(c) ? [...(Array.isArray(c["items"]) ? c["items"] : []), Object.fromEntries(Object.entries(c).filter(([k]) => k !== "items"))] : [])).map((x) => wordsIn(x).toLowerCase()).concat(page.sections.flatMap((s) => rowWords(p, p.content(page.name, s.id)).toLowerCase().split(". ")));
+  const everywhere = p.pages.filter((x) => x.access === "guest").map((x) => x.sections.map((s) => wordsIn(p.content(x.name, s.id) ?? {})).join(" ")).join(" ");
   const known = new Set(facts(here)), dates = datesIn(here);
   // Another page that names the price, and what it is for, says it already.
   const others = p.pages.filter((x) => x.name !== page.name && x.access === "guest").map((x) => { const text = bare(x.sections.map((s) => wordsIn(p.content(x.name, s.id) ?? {})).join(" ")); return { prices: prices(text), stems: stems(text) }; });
   return all.map((x) => x.text).filter((text) => {
     const numbers = prices(text), mine = facts(text);
+    // The opening hours stand on the site once. No other page has to repeat them.
+    if (numbers.length === 0 && /\b(?:open|opening|closed|hours)\b/i.test(text)) { const at = text.match(/\d{1,2}(?::\d\d)?/g) ?? []; if (at.length > 0 && at.every((n) => everywhere.includes(n))) return false; }
     if (numbers.length > 0 && !isTime(text) && others.some((x) => numbers.every((n) => x.prices.includes(n)) && [...stems(text)].filter((w) => x.stems.has(w)).length * 2 >= stems(text).size)) return false;
     // A class is on the page when its day and its time are, in the same entry.
     if (isTime(text)) { const day = DAY.exec(text)![0].toLowerCase().replace(/s$/, ""), at = /\d{1,2}:\d\d/.exec(text)![0], names = [...stems(text.replace(/^[^:]{0,20}:\s/, "").split(/\s(?:is|are|on|starts?|runs?)\s/)[0]!)]; return !entries.some((x) => x.includes(day) && x.includes(at) && names.some((n) => x.includes(n))); }

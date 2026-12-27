@@ -8,8 +8,13 @@ import { wholeTexts } from "../src/schema.ts";
 import { doctor } from "../src/doctor.ts";
 import { Guide } from "../src/guide.ts";
 import { checkFacts, together } from "../src/guide/facts.ts";
+import { placeRows, readRows, rowsOf } from "../src/guide/rows.ts";
+import { migrate } from "../src/tables.ts";
+import { DatabaseSync } from "node:sqlite";
 import { missingOn } from "../src/guide/missing.ts";
-import { offered, takenOn, takes } from "../src/guide/tables.ts";
+import { opens } from "../src/guide/content.ts";
+import type { Json } from "../src/schema.ts";
+import { offered, takenOn, takes, titleOf } from "../src/guide/tables.ts";
 import { newProject } from "../src/new.ts";
 import type { TableSpec } from "../src/spec.ts";
 import { must, place } from "./help.ts";
@@ -42,8 +47,10 @@ test("a page where people come to send something gets the form for it, each page
 test("a visitor is never asked for the state of their own request, and machines have names", (t) => {
   const g = yard(t);
   g.go("table:repairs");
-  must(g, { fields: [{ name: "name", type: "string", required: true }, { name: "email", type: "email", required: true }, { name: "state", type: "choice", values: ["new", "fixed"], required: true }] });
-  assert.equal(g.p.table("repairs")!.fields.find((f) => f.name === "state")!.required, false);
+  must(g, { fields: [{ name: "name", type: "string", required: true }, { name: "email", type: "email", required: true }, { name: "state", type: "choice", values: ["new", "fixed"], required: true }, { name: "price", type: "decimal", required: true }, { name: "ready_by", type: "date", required: true }] });
+  for (const name of ["state", "price", "ready_by"]) assert.equal(g.p.table("repairs")!.fields.find((f) => f.name === name)!.required, false, name);
+  g.go("page:machines"); must(g, "hero, form, steps"); g.go("section:machines/form"); must(g, { title: "What is broken?", table: "repairs", columns: ["name", "email", "price", "ready_by"], button: "Send", thanks: "Thank you." });
+  assert.deepEqual((g.p.content("machines", "form")!["columns"] as string[]).filter((x) => /state|price|ready/.test(x)), [], "a visitor does not know the price");
   g.go("table:machines");
   must(g, { fields: [{ name: "area", type: "string", required: true }] });
   assert.deepEqual(g.p.table("machines")!.fields.map((f) => f.name), ["name", "area"]);
@@ -93,7 +100,7 @@ test("a form fills the list its page is about, and steps are numbered once", (t)
   const form = (table: string): object => ({ title: "Something is broken", table, columns: ["name"], button: "Tell us", thanks: "Thank you for telling us." });
   const wrong = g.answer(JSON.stringify(form("machines")));
   assert.ok(!wrong.ok); assert.match(wrong.text, /form\.table[\s\S]*"repairs"/);
-  g.go("page:book"); must(g, "hero, form"); g.go("section:book/form");
+  g.go("page:book"); must(g, "short hero, form"); g.go("section:book/form");
   assert.ok(!g.answer(JSON.stringify(form("repairs"))).ok); must(g, form("bookings"));
   g.go("section:machines/steps"); must(g, { title: "How a visit goes", items: [{ title: "1. Send a booking", text: "Tell us the day." }, { title: "Step 2: Build with Omar", text: "Bring your idea." }] });
   assert.deepEqual((g.p.content("machines", "steps")!["items"] as { title: string }[]).map((x) => x.title), ["Send a booking", "Build with Omar"]);
@@ -187,10 +194,105 @@ test("people choose the class they sign up for, and only that", (t) => {
   const classes = save("classes", "A class with a teacher.", []), camps = save("camp_signups", "A child who comes to the camp.", ["classes"]), signups = save("class_signups", "A class signup with the name, email and which class.", ["classes"]);
   assert.equal(offered(signups, classes), true); assert.equal(offered(camps, classes), false);
   assert.equal(offered({ ...camps, says: "A signup of which member." }, { ...classes, name: "members" }), false, "never names of people");
-  g.go("page:classes"); must(g, "hero, form"); g.go("section:classes/form");
+  g.go("page:classes"); must(g, "hero, form, steps"); g.go("section:classes/form");
   assert.match(must(g, { title: "Come and build", table: "class_signups", columns: ["title", "email"], button: "Sign up", thanks: "Thank you. We write back soon." }), /People choose the class by name/);
   assert.deepEqual(g.p.content("classes", "form")!["columns"], ["title", "email", "class_id"]);
   assert.equal(g.p.table("classes")!.public, "nothing", "the list itself stays closed");
+});
+
+const LISTS = "Oak Yard is a shared workshop in Ajman. Guests can send a class signup.\n\nClasses: First Stool is a class for beginners on Saturday at 10:00, 4 hours, 8 places, AED 220, with Huda. Box Making is on Thursday at 18:00, 2 hours, 6 places, AED 150, with Omar.\n\nMachines: The table saw is AED 40 an hour, the lathe AED 35 an hour. The kiln is AED 90 an hour and needs a safety class.";
+test("a list starts with what the user named, and nothing is made up", (t) => {
+  const g = new Guide(newProject(place(t), "web", false));
+  must(g, LISTS);
+  const table = (name: string, says: string): void => g.p.save(`context/db/${name}.json`, { name, says, fields: [], belongsTo: [], public: "nothing", employees: "edit" });
+  table("classes", "A class with a teacher."); table("machines", "A machine people can use."); table("class_signups", "Which class somebody wants."); table("members", "A person who comes often.");
+  g.go("table:classes");
+  assert.match(must(g, { fields: [{ name: "title", type: "string", required: true }, { name: "teacher", type: "string", required: true }, { name: "day", type: "date", required: true }, { name: "start_time", type: "string", required: true }, { name: "duration", type: "integer", required: true }, { name: "number_of_places", type: "integer", required: true }, { name: "price", type: "decimal", required: true }, { name: "level", type: "string", required: true }] }), /"day" is a day of the week/);
+  assert.equal(g.p.table("classes")!.fields.find((f) => f.name === "day")!.type, "choice");
+  g.go("table:machines"); must(g, { fields: [{ name: "name", type: "string", required: true }, { name: "hourly_price", type: "decimal", required: true }, { name: "safety_class", type: "boolean", required: true }] });
+  const ids = g.steps.map((s) => s.id);
+  assert.ok(ids.includes("rows:classes") && ids.includes("rows:machines")); assert.ok(!ids.includes("rows:class_signups") && !ids.includes("rows:members"), "never what visitors send, never people");
+  // The model mixes up two teachers, two prices and two numbers, and invents a class.
+  const text = (g.go("rows:classes"), must(g, { rows: [
+    { title: "First Stool", teacher: "Omar", day: "Saturday", start_time: "10:00", duration: 8, number_of_places: 4, price: 150, level: "beginners" },
+    { title: "Box Making", teacher: "Omar", day: "Monday", start_time: "18:00", duration: 2, number_of_places: 6, price: 150, level: "beginners" },
+    { title: "Glass Blowing", teacher: "Huda", day: "Friday", price: 90 }, { title: "box making", teacher: "Omar" }] }));
+  assert.match(text, /did not name it: Glass Blowing/);
+  assert.deepEqual(rowsOf(g.p, "classes"), [
+    { title: "First Stool", teacher: null, day: "Saturday", start_time: "10:00", duration: 4, number_of_places: 8, price: 220, level: "beginners" },
+    { title: "Box Making", teacher: "Omar", day: null, start_time: "18:00", duration: 2, number_of_places: 6, price: 150, level: null }]);
+  g.go("rows:machines"); must(g, { rows: [{ name: "Table saw", hourly_price: 35, safety_class: true }, { name: "Lathe", hourly_price: 40 }, { name: "Kiln", hourly_price: 90, safety_class: true }] });
+  assert.deepEqual(rowsOf(g.p, "machines").map((r) => [r["name"], r["hourly_price"], r["safety_class"]]), [["Table saw", 40, null], ["Lathe", 35, null], ["Kiln", 90, true]]);
+  assert.match((g.go("rows:machines"), must(g, "none")), /in the database already/); assert.equal(rowsOf(g.p, "machines").length, 3, "a second answer does not lose them");
+});
+
+test("the first rows go into the database once, and only into an empty list", (t) => {
+  const p = newProject(place(t), "web", false), spec: TableSpec = { name: "classes", says: "A class.", fields: [{ name: "title", type: "string", required: true }, { name: "price", type: "decimal", required: false }], belongsTo: [], public: "nothing", employees: "edit" };
+  p.save("context/db/classes.json", spec); p.save("context/rows/classes.json", [{ title: "Sam's \"first\"; stool", price: 220 }, { title: "Box Making", price: null }]);
+  const sql = p.text(migrate(p, "-- core")!), titles = (db: DatabaseSync): unknown[] => db.prepare("SELECT title, price FROM classes ORDER BY id").all().map((r) => [r["title"], r["price"]]);
+  const db = new DatabaseSync(":memory:"); db.exec(sql);
+  assert.deepEqual(titles(db), [["Sam's \"first\"; stool", 220], ["Box Making", null]]);
+  assert.equal(migrate(p, "-- core"), null, "once");
+  assert.deepEqual(placeRows(p, [spec]), []);
+  const own = new DatabaseSync(":memory:"); own.exec(sql.slice(0, sql.indexOf("INSERT INTO"))); own.exec("INSERT INTO classes (title) VALUES ('My own')"); own.exec(sql.slice(sql.indexOf("INSERT INTO")));
+  assert.deepEqual(titles(own), [["My own", null]], "what the team wrote stays as it is");
+  assert.deepEqual(readRows(p, spec, [{ title: "Unknown" }]).rows, []);
+});
+
+test("the notes of a customer stay, also when there is a list of notes", (t) => {
+  const g = new Guide(newProject(place(t), "web", false));
+  must(g, "Oak Yard repairs bikes in Ajman. We keep customers with a name and notes, and repair notes.");
+  for (const name of ["customers", "notes"]) g.p.save(`context/db/${name}.json`, { name, says: "A row.", fields: [], belongsTo: [], public: "nothing", employees: "edit" });
+  g.go("table:customers"); must(g, { fields: [{ name: "name", type: "string", required: true }, { name: "notes", type: "text" }] });
+  assert.deepEqual(g.p.table("customers")!.fields.map((f) => f.name), ["name", "notes"]);
+});
+
+const SHOP = "Oak Yard repairs bikes in Ajman. It is an app for the team.\n\nCustomers: name, phone, email and notes. Repairs: which customer, the kind of bike, what is wrong and the state. Parts: name and price.\n\nPages: repairs with a form for a repair request. A workshop page for the team with the open repairs and the parts.";
+const shop = (t: TestContext): Guide => {
+  const g = new Guide(newProject(place(t), "web", false)); must(g, SHOP);
+  const table = (name: string, says: string, fields: TableSpec["fields"], parent?: string): void => g.p.save(`context/db/${name}.json`, { name, says, fields, belongsTo: parent === undefined ? [] : [{ table: parent, field: `${parent.slice(0, -1)}_id` }], public: "nothing", employees: "edit" });
+  table("customers", "A customer.", [{ name: "name", type: "string", required: true }, { name: "phone", type: "phone", required: true }]); table("repairs", "A repair of a customer's bike.", [], "customers"); table("parts", "A part we have.", [{ name: "name", type: "string", required: true }]);
+  return g;
+};
+test("a request of a visitor says who is asking, and the team need not type it", (t) => {
+  const g = shop(t); g.go("table:repairs");
+  assert.match(must(g, { fields: [{ name: "bike_kind", type: "string", required: true }, { name: "problem", type: "text", required: true }] }), /so your team knows who is asking/);
+  const repairs = g.p.table("repairs")!;
+  assert.deepEqual(repairs.fields.map((f) => [f.name, f.required]), [["name", false], ["email", false], ["phone", false], ["bike_kind", true], ["problem", true]]);
+  const own = { bike_kind: "city", problem: "flat tyre" };
+  assert.throws(() => checkRecord(repairs, own, false, true), /Name is needed/, "a visitor says who they are");
+  assert.equal(checkRecord(repairs, { ...own, name: "Lina", email: "lina@mail.example" }, false, true)["customer_id"], null);
+  assert.equal(checkRecord(repairs, { ...own, customer_id: 3 })["name"], null, "the team only links the customer");
+  assert.throws(() => checkRecord(repairs, own), /Customer is needed/);
+  assert.equal(checkRecord(repairs, { ...own, name: "Lina", email: "lina@mail.example", customer_id: null })["customer_id"], null, "the request of a visitor can be changed before the customer is linked");
+  g.p.savePage({ name: "repairs", path: "/repairs", title: "Repairs", description: "Ask for a repair.", menu: "Repairs", access: "guest", brandOnly: false, sections: [{ id: "form", section: "form" }] });
+  const content: Json = { table: "repairs", columns: ["bike_kind", "problem"] }; opens(g.p, g.p.page("repairs")!, "form", content);
+  assert.deepEqual([...(content["columns"] as string[])].sort(), ["bike_kind", "email", "name", "phone", "problem"]);
+});
+
+test("a page for the team shows two lists when it speaks of two", (t) => {
+  const g = shop(t);
+  g.p.savePage({ name: "workshop", path: "/workshop", title: "Workshop", description: "The open repairs and the parts for the team.", menu: "Workshop", access: "employee", brandOnly: false, sections: [] });
+  g.go("page:workshop"); assert.match(must(g, "records"), /2 lists: repairs, parts/);
+  const ids = (): string[] => g.p.page("workshop")!.sections.map((s) => s.id);
+  assert.deepEqual(ids(), ["records", "records-2"]);
+  g.go("section:workshop/records"); must(g, { title: "Bikes to fix", table: "repairs", columns: ["customer_id"], empty: "All done." });
+  g.go("section:workshop/records-2"); assert.match(g.next(), /Tables: parts \(/, "the next list is another one");
+  assert.match(g.answer(JSON.stringify({ title: "More bikes", table: "repairs", columns: ["customer_id"], empty: "All done." })).text, /shows "repairs" already/);
+  must(g, { title: "On the shelf", table: "parts", columns: ["name"], empty: "No parts." });
+  g.go("page:workshop"); must(g, "records"); assert.deepEqual(ids(), ["records"], "a list that was taken off stays off");
+});
+
+test("a linked row is called by its person", () => {
+  const spec = (name: string, fields: TableSpec["fields"], parent?: string): TableSpec => ({ name, says: "", fields, belongsTo: parent === undefined ? [] : [{ table: parent, field: `${parent.slice(0, -1)}_id` }], public: "nothing", employees: "edit" });
+  const line = (name: string, type: TableSpec["fields"][number]["type"] = "string"): TableSpec["fields"][number] => ({ name, type, required: false });
+  const repairs = spec("repairs", [line("name"), line("email", "email"), line("bike_kind")], "customers"), names = { customer_id: { 4: "Omar" } };
+  assert.equal(titleOf(repairs, { id: 1, name: null, bike_kind: "city", customer_id: 4 }, names), "Omar, city");
+  assert.equal(titleOf(repairs, { id: 1, name: "Lina", bike_kind: "city", customer_id: null }, names), "Lina, city");
+  assert.equal(titleOf(repairs, { id: 7, name: null, bike_kind: null, customer_id: null }), "Repair 7");
+  assert.equal(titleOf(spec("repairs", [line("bike_kind")], "customers"), { id: 1, bike_kind: "city", customer_id: 4 }, names), "Omar, city");
+  assert.equal(titleOf(spec("pets", [line("name")], "customers"), { id: 1, name: "Rex", customer_id: 4 }, names), "Rex");
+  assert.equal(titleOf(spec("bikes", [line("name")]), { id: 1, name: "Pine" }), "Pine");
 });
 
 test("a fresh site has no wrong spaces", (t) => {

@@ -23,7 +23,7 @@ export interface TableSpec {
   /** what employees may do */
   employees: "nothing" | "read" | "edit";
 }
-export interface PageSpec { name: string; path: string; title: string; description: string; access: Layer; menu: string | null; brandOnly: boolean; sections: { id: string; section: string; /** the design of a hero */ design?: string }[] }
+export interface PageSpec { name: string; path: string; title: string; description: string; access: Layer; menu: string | null; /** its place in the menu, as the user named the pages */ order?: number; /** the user wants this page to say little */ short?: boolean; brandOnly: boolean; sections: { id: string; section: string; /** the design of a hero */ design?: string }[] }
 export interface Config {
   mode: "blank" | "static" | "web";
   stage: "development" | "production";
@@ -31,6 +31,8 @@ export interface Config {
   look: string; palette: string; header: string; footer: string; background: string; motion: string;
   /** small animated touches, see catalog/effects.ts */
   titles: string; cards: string; buttons: string; photos: string; extras: string;
+  /** how the fields of forms look, see catalog/fields.ts. null: what goes with the look */
+  dropdowns: string | null; choices: string | null; checks: string | null;
   /** the exact colour of the brand, when there is one; else the palette decides */
   accent: string | null;
   forms: FormsTo | null;

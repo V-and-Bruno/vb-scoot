@@ -1,0 +1,121 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright 2026 V and Bruno LLC */
+/* The fields of forms. See catalog/fields.ts. Every design uses the colours and the corners of the site and nothing else. */
+@layer components {
+  [data-dropdown] { position: relative; display: block; --mark: var(--foreground); }
+  [data-dropdown] select { appearance: none; width: 100%; height: 2.75rem; padding: 0 2.75rem 0 1rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.6); background: var(--card); color: var(--foreground); font: inherit; cursor: pointer; text-overflow: ellipsis; }
+  /* The arrow. It lies over the field and never catches the mouse. */
+  [data-dropdown]::after { content: ""; position: absolute; right: 1rem; top: 50%; width: 0.5rem; height: 0.5rem; margin-top: -0.375rem; border: solid var(--mark); border-width: 0 2px 2px 0; rotate: 45deg; pointer-events: none; }
+  [data-dropdown] select:hover { border-color: var(--foreground); }
+  [data-dropdown] select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  [data-dropdowns="line"] [data-dropdown] { & select { border-width: 0 0 2px; border-radius: 0; background: transparent; padding-left: 0; } &::after { right: 0.25rem; } }
+  [data-dropdowns="soft"] [data-dropdown] select { background: var(--muted); border-color: transparent; border-bottom-color: var(--input); }
+  [data-dropdowns="pill"] [data-dropdown] { & select { border-radius: 999px; padding-left: 1.25rem; } &::after { right: 1.25rem; } }
+  [data-dropdowns="split"] [data-dropdown] { --mark: var(--primary-foreground); & select { padding-right: 3.5rem; background: linear-gradient(var(--primary), var(--primary)) right / 2.75rem 100% no-repeat var(--card); } &::after { right: 1.125rem; } }
+  [data-dropdowns="badge"] [data-dropdown] { --mark: var(--primary-foreground); & select { padding-right: 3.25rem; background: radial-gradient(circle at calc(100% - 1.375rem) 50%, var(--primary) 0.8125rem, transparent 0.875rem) var(--card); } &::after { right: 1.125rem; } }
+  [data-dropdowns="block"] [data-dropdown] select { border: 2px solid var(--foreground); box-shadow: 4px 4px 0 var(--foreground); }
+  [data-dropdowns="tint"] [data-dropdown] { --mark: var(--primary); & select { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 8%, var(--card)); } }
+  [data-dropdowns="raised"] [data-dropdown] select { border-color: var(--border); box-shadow: 0 8px 20px -8px color-mix(in oklab, var(--foreground) 40%, transparent); }
+  [data-dropdowns="double"] [data-dropdown] select { border: 4px double var(--input); }
+  [data-dropdowns="inset"] [data-dropdown] select { background: var(--muted); box-shadow: inset 0 2px 4px color-mix(in oklab, var(--foreground) 22%, transparent); }
+  [data-dropdowns="edge"] [data-dropdown] select { border-left: 6px solid var(--primary); }
+  [data-dropdowns="corners"] [data-dropdown] select { border-radius: 1.25rem 0 1.25rem 0; }
+
+  /* The open list, where the browser lets a page style it. Elsewhere it is the list of the device, which works just as well. */
+  @supports (appearance: base-select) {
+    [data-dropdown] select, [data-dropdown] select::picker(select) { appearance: base-select; }
+    [data-dropdown] select { display: flex; align-items: center; }
+    [data-dropdown] select::picker-icon { display: none; }
+    [data-dropdown] select::picker(select) { margin-top: 0.5rem; padding: 0.25rem; border: 1px solid var(--border); border-radius: calc(var(--radius) * 0.8); background: var(--card); color: var(--foreground); box-shadow: 0 16px 40px -12px color-mix(in oklab, var(--foreground) 40%, transparent); }
+    [data-dropdown] option { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.5rem 0.75rem; border-radius: calc(var(--radius) * 0.5); cursor: pointer; }
+    [data-dropdown] option:is(:hover, :focus-visible) { background: var(--muted); outline: none; }
+    [data-dropdown] option:checked { background: var(--primary); color: var(--primary-foreground); }
+    [data-dropdown] option:checked:focus-visible { outline: 2px solid var(--ring); outline-offset: -4px; }
+    [data-dropdown] option::checkmark { order: 1; margin-left: auto; }
+    [data-dropdowns="pill"] [data-dropdown] { & option { border-radius: 999px; padding-inline: 1rem; } & select::picker(select) { border-radius: 1.5rem; padding: 0.375rem; } }
+    [data-dropdowns="block"] [data-dropdown] select::picker(select) { border: 2px solid var(--foreground); box-shadow: 4px 4px 0 var(--foreground); }
+    [data-dropdowns="line"] [data-dropdown] { & select::picker(select) { border-radius: 0; padding: 0; } & option { border-radius: 0; } }
+    [data-dropdowns="corners"] [data-dropdown] select::picker(select) { border-radius: 1.25rem 0 1.25rem 0; padding: 0.5rem; }
+    [data-dropdowns="edge"] [data-dropdown] { & select::picker(select) { border-left: 6px solid var(--primary); } }
+  }
+
+  /* One of a few. The circle is the browser's own radio button, drawn anew. */
+  [data-choice] { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  [data-choice] label, [data-check] { position: relative; display: inline-flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
+  [data-choice] input, [data-check] input { appearance: none; flex: none; position: relative; width: 1.25rem; height: 1.25rem; margin: 0; border: 2px solid var(--input); background: var(--card); cursor: pointer; }
+  [data-choice] input { border-radius: 50%; }
+  [data-choice] input:checked { border-color: var(--primary); }
+  [data-choice] input::after { content: ""; position: absolute; inset: 0.1875rem; border-radius: 50%; background: var(--primary); scale: 0; }
+  [data-choice] input:checked::after { scale: 1; }
+  [data-choices="dots"] [data-choice] { display: grid; gap: 0; }
+  [data-choices="rings"] [data-choice] { column-gap: 1.5rem; & input { width: 1.5rem; height: 1.5rem; } & input::after { display: none; } & input:checked { border-width: 7px; } }
+  :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"]) [data-choice] { 
+    & label { padding: 0.625rem 1rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.6); background: var(--card); }
+    & label:hover { border-color: var(--foreground); }
+    & label:has(:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: color-mix(in oklab, var(--primary) 6%, var(--card)); } }
+  /* Here the whole label shows what is chosen, so the circle itself is only there for the keyboard and for screen readers. */
+  :is([data-choices="tiles"], [data-choices="pills"], [data-choices="segments"], [data-choices="ticks"], [data-choices="tabs"]) [data-choice] {
+    & input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border-radius: 0; }
+    & label:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; } }
+  [data-choices="tiles"] [data-choice] label { justify-content: center; text-align: center; font-weight: 600; &:has(:checked) { background: var(--primary); color: var(--primary-foreground); } }
+  [data-choices="ticks"] [data-choice] label { padding-right: 2.5rem; &:has(:checked)::after { content: ""; position: absolute; right: 1.125rem; top: 50%; width: 0.4375rem; height: 0.8125rem; margin-top: -0.5625rem; border: solid var(--primary); border-width: 0 2.5px 2.5px 0; rotate: 45deg; } }
+  [data-choices="pills"] [data-choice] label { padding: 0.25rem 1.25rem; border: 1px solid var(--input); border-radius: 999px; background: var(--card); &:hover { border-color: var(--foreground); } &:has(:checked) { border-color: var(--primary); background: var(--primary); color: var(--primary-foreground); } }
+  [data-choices="segments"] [data-choice] { gap: 0.25rem; padding: 0.25rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.8); background: var(--muted); & label { flex: 1 1 auto; justify-content: center; padding: 0.25rem 1rem; border-radius: calc(var(--radius) * 0.6); text-align: center; } & label:has(:checked) { background: var(--primary); color: var(--primary-foreground); font-weight: 600; } }
+  [data-choices="tabs"] [data-choice] { gap: 0 1.5rem; border-bottom: 1px solid var(--border); & label { padding: 0.25rem 0; border-bottom: 3px solid transparent; margin-bottom: -1px; } & label:hover { border-color: var(--input); } & label:has(:checked) { border-color: var(--primary); font-weight: 600; } }
+
+  /* Choices stand side by side only when every one of them fits on one line. Otherwise each has a row of its own: no broken words
+     and no box left over. data-size is the step for the longest word (sizeOfChoices in catalog/fields.ts), data-count how many there are. */
+  [data-choice-room] { container-type: inline-size; }
+  :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice] { display: grid; grid-template-columns: minmax(0, 1fr); }
+  @container (min-width: 15rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="2"], [data-size="1"][data-count="4"], [data-size="1"][data-count="6"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 19rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="2"][data-count="2"], [data-size="2"][data-count="4"], [data-size="2"][data-count="6"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 22.75rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="3"], [data-size="1"][data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (min-width: 23.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="3"][data-count="2"], [data-size="3"][data-count="4"], [data-size="3"][data-count="6"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 28.75rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="2"][data-count="3"], [data-size="2"][data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (min-width: 29.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="4"][data-count="2"], [data-size="4"][data-count="4"], [data-size="4"][data-count="6"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (min-width: 30.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="4"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @container (min-width: 35.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="3"][data-count="3"], [data-size="3"][data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (min-width: 38.25rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="5"]) { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+  @container (min-width: 38.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="2"][data-count="4"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @container (min-width: 44.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="4"][data-count="3"], [data-size="4"][data-count="6"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container (min-width: 46rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="1"][data-count="6"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @container (min-width: 47.5rem) { :is([data-choices="cards"], [data-choices="ticks"], [data-choices="tiles"], [data-choices="segments"]) [data-choice]:is([data-size="3"][data-count="4"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* What a choice costs and when it is, at the end of its row. */
+  [data-choice] [data-detail] { margin-left: auto; padding-left: 1rem; text-align: right; font-size: 0.9375rem; font-weight: 400; color: var(--muted-foreground); }
+  :is([data-choices="tiles"], [data-choices="segments"], [data-choices="pills"]) [data-choice] label:has(:checked) [data-detail] { color: inherit; }
+  [data-choice]:has([data-detail]) label { justify-content: flex-start; text-align: left; }
+  :is([data-choices="pills"], [data-choices="tabs"], [data-choices="rings"]) [data-choice] label { white-space: nowrap; }
+  :is([data-choices="pills"], [data-choices="tabs"], [data-choices="rings"]) [data-choice][data-size="5"] { display: grid; & label { white-space: normal; } }
+  /* On a phone there is no room beside the name, so it goes under it, in line with the name. */
+  @container (max-width: 25.99rem) {
+    [data-choice] label:has([data-detail]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; align-content: center; padding-block: 0.5rem; }
+    [data-choice] [data-detail] { margin: 0; padding: 0; text-align: left; }
+    :is([data-choices="cards"], [data-choices="dots"], [data-choices="rings"]) [data-choice] label:has([data-detail]) { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; & input { grid-row: span 2; } & [data-detail] { grid-column: 2; } }
+  }
+
+  /* Yes or no. */
+  [data-check] input { border-radius: min(0.3125rem, var(--radius)); }
+  [data-check] input::after { content: ""; position: absolute; left: 0.3125rem; top: 0.0625rem; width: 0.375rem; height: 0.6875rem; border: solid var(--primary-foreground); border-width: 0 2.5px 2.5px 0; rotate: 45deg; scale: 0; }
+  [data-check] input:checked { border-color: var(--primary); background: var(--primary); }
+  [data-check] input:checked::after { scale: 1; }
+  [data-checks="round"] [data-check] input { width: 1.5rem; height: 1.5rem; border-radius: 50%; &::after { left: 0.4375rem; top: 0.1875rem; } }
+  [data-checks="square"] [data-check] input { background: var(--card); &::after { inset: 0.1875rem; width: auto; height: auto; border: 0; rotate: 0deg; background: var(--primary); border-radius: 1px; } }
+  [data-checks="outline"] [data-check] input { background: transparent; &:checked { border-color: var(--input); } &::after { left: 0.375rem; top: -0.25rem; width: 0.4375rem; height: 0.9375rem; border-color: var(--primary); } }
+  :is([data-checks="switch"], [data-checks="slim"]) [data-check] input { width: 2.75rem; height: 1.5rem; border-radius: 999px; &::after { left: 0.1875rem; top: 0.1875rem; width: 0.875rem; height: 0.875rem; border: 0; border-radius: 50%; rotate: 0deg; scale: 1; background: var(--input); } &:checked::after { translate: 1.25rem 0; background: var(--primary-foreground); } }
+  [data-checks="slim"] [data-check] input { height: 0.875rem; margin-block: 0.3125rem; border: 0; background: var(--input); &::after { left: 0; top: -0.3125rem; width: 1.5rem; height: 1.5rem; border: 2px solid var(--input); background: var(--card); } &:checked { background: color-mix(in oklab, var(--primary) 45%, var(--card)); } &:checked::after { border-color: var(--primary); background: var(--primary); } }
+  [data-checks="card"] [data-check] { display: flex; padding: 0.625rem 1rem; border: 1px solid var(--input); border-radius: calc(var(--radius) * 0.6); background: var(--card); &:hover { border-color: var(--foreground); } &:has(:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); background: color-mix(in oklab, var(--primary) 6%, var(--card)); } }
+
+  /* People who choose their own strong colours get the fields of their device. */
+  @media (forced-colors: active) {
+    [data-choice] input, [data-check] input { appearance: auto; opacity: 1; &::after { display: none; } }
+    [data-choice] input { position: static; width: 1.25rem; height: 1.25rem; }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="none"]) {
+    & [data-dropdown] select { transition: border-color 150ms ease-out, background-color 150ms ease-out; }
+    & [data-choice] label { transition: border-color 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out; }
+    & [data-choice] input { transition: border-width 150ms ease-out; }
+    & :is([data-choice], [data-check]) input::after { transition: scale 150ms cubic-bezier(0.34, 1.56, 0.64, 1), translate 200ms cubic-bezier(0.65, 0, 0.35, 1); }
+  }
+}

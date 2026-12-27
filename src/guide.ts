@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 V and Bruno LLC
 
-import { type HeroName, BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, picturesIn, paletteFromNotes, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
+import { lettersBeside, type HeroName, BACKGROUNDS, BACKGROUND_FOR, FOOTERS, HEADERS, HEROES, HERO_GROUPS, HERO_NAMES, LOOKS, MOODS, MOTIONS, PALETTES, SECTIONS, SECTION_NAMES, SENDS, designsOf, heroOf, kindOf, picturesIn, paletteFromNotes, palettesOf, sendingOf, touchesFor, type Hero, type MotionName, type Mood, type PaletteName, type SectionName, type Send } from "../catalog/index.ts";
 import { KINDS, LIKELY, MOST, type KindName } from "../catalog/kinds.ts";
 import { generate } from "./build.ts";
 import { decideDesign, missingForForms, setHero, setting } from "./settings.ts";
@@ -10,13 +10,15 @@ import { ScootError, choose, closest, tell } from "./errors.ts";
 import { webFiles } from "./new.ts";
 import type { Project } from "./project.ts";
 import { checkShape, wholeTexts, describe, isObject, readAnswer, toJsonSchema, type Field, type Json, type Shape } from "./schema.ts";
-import { FIELD_TYPES, columnsOf, label, singular, type FieldType, type Layer, type PageSpec, type TableSpec, snake } from "./spec.ts";
+import { FIELD_TYPES, columnsOf, label, nameColumn, singular, type FieldType, type Layer, type PageSpec, type TableSpec, snake } from "./spec.ts";
 import { inOrder } from "./tables.ts";
 import { apart, checkFacts, counts, datesIn, ownPrices, oneAlphabet, plainLetters, together } from "./guide/facts.ts";
 import { repeats, unsaid } from "./repeats.ts";
 import { an, listOf, listSchema, menu, pick, short } from "./guide/schema.ts";
-import { ALIAS, FIRST_CONTACT, HAPPENS, PEOPLE, RESERVED, forTeam, inboxes, isPrivate, plural, takenOn, takes } from "./guide/tables.ts";
+import { ALIAS, FIRST_CONTACT, HAPPENS, PEOPLE, RESERVED, forTeam, fromVisitors, inboxes, isPrivate, personOf, plural, spokenOf, takenOn, takes } from "./guide/tables.ts";
 import { SAYS, missingOn, placeFor, toSay } from "./guide/missing.ts";
+import { LEAST, answersFor, kindOfPage, openQuestions, saveAnswers, telling } from "./guide/ask.ts";
+import { MOST_ROWS, WEEK, isPlaced, mayStart, readRows, rowsOf, saveRows, weekly } from "./guide/rows.ts";
 import { NO_FORM, anchors, checkTitle, fits, opens, wantsOnePage } from "./guide/content.ts";
 
 export { checkFacts, counts, datesIn, ownPrices } from "./guide/facts.ts";
@@ -29,7 +31,7 @@ export interface Step { id: string; title: string; ask: () => string; take: (ans
 export interface Turn { ok: boolean; text: string }
 
 /** Sections a page can have twice: another list of offers, another text with a picture. */
-const REPEAT = new Set(["split", "features"]);
+const REPEAT = new Set(["split", "features", "records"]);
 /** Room for what the user said where words are written, so that the whole question fits a small memory. A price list gets more: it has to be whole. */
 const ENOUGH = 2800, PLENTY = 5000;
 /** What matters for one section: the words of its page and of its kind come before the rest. */
@@ -78,11 +80,11 @@ export class Guide {
       let tables = p.tables;
       try { tables = inOrder(tables); } catch { /* the doctor reports it */ }
       out.push(...p.tables.flatMap((t) => (this.#parents(t).length === 0 ? [] : [this.#link(t)])));
-      out.push(...tables.flatMap((t) => [this.#table(t), ...(t.fields.length === 0 || isPrivate(t) ? [] : [this.#see(t)])]));
+      out.push(...tables.flatMap((t) => [this.#table(t), ...(t.fields.length === 0 || isPrivate(t) ? [] : [this.#see(t)]), ...(mayStart(p, t) ? [this.#rows(t)] : [])]));
     }
     if (p.config.mode !== "blank") {
       const onePage = wantsOnePage(p.notes) && p.pages.length <= 1;
-      out.push(this.#pictures(), ...(onePage ? [] : [this.#pages()]));
+      out.push(this.#pictures(), ...(onePage ? [] : [this.#pages()]), ...(p.pages.length > 0 && (this.state.done.includes("details") || openQuestions(p).length > 0) ? [this.#details()] : []));
       for (const page of p.pages) out.push(this.#page(page), ...(page.sections.some((s) => s.section === "hero") ? [this.#hero(page)] : []), ...page.sections.map((s) => this.#section(page, s)));
       out.push(this.#logo());
     }
@@ -273,6 +275,49 @@ export class Guide {
     const count = Object.keys(this.p.images).length;
     return { id: "pictures", title: "Real pictures", ask: () => `${count > 0 ? `There are ${count} pictures: ${Object.values(this.p.images).map((x) => x.alt).join("; ")}.\nAsk the user if they have more.` : "Pictures make a site far better than words do. Ask the user:"}\n"Do you have 3 to 8 good photos: the place, the people, what you make? Photos from your phone are fine. Put them in one folder and name each file after what it shows, such as fresh-bread-on-a-table.jpg."\n\nIf yes, run: vbs image <folder>\nWhen that is done, or if they have none, answer: done`, take: () => (Object.keys(this.p.images).length === 0 ? ["There are no pictures yet, so the framework draws artwork in the colours of the site. Pictures can be added at any time: vbs image <folder>"] : []) };
   }
+  /** What visitors want to know and the user did not say. Asked once, for all pages together. */
+  #details(): Step {
+    const plainly = (x: string): boolean => /^\W*(?:none|no|n\/?a|unknown|not sure|later|skip|\?+|-+)\W*$/i.test(x);
+    return { id: "details", title: "What the pages still need from the user", ask: () => {
+      const open = openQuestions(this.p);
+      if (open.length === 0) return "The user has answered everything the pages need. Answer: none";
+      return `${this.#facts(700)}\n\nVisitors will want to know more than this. Ask the user these ${open.length === 1 ? "one question" : `${open.length} questions`} in one message, and wait for the answers:\n${open.map((x, i) => `${i + 1}. (${x.page === "home" ? "Home" : label(x.page.replaceAll("-", "_"))}) ${x.ask}`).join("\n")}\n\nThen send the answers in the user's own words, one line for each number, such as:\n1: …\n2: …\nWhat the user told you earlier counts: write it down here and do not ask again. Never make up an answer. Leave out what they do not know. If there are no answers at all: none`;
+    }, take: (a) => {
+      const open = openQuestions(this.p);
+      if (plainly(a) || open.length === 0) return open.length === 0 ? [] : ["Nothing is made up instead, so these pages say less. Ask later with: vbs go details"];
+      // An answer meant for the next question is not something the user said.
+      if (a.split(/[\s,;]+/).filter((x) => x !== "").every((x) => /^\d+$/.test(x) || (SECTION_NAMES as string[]).includes(x.toLowerCase()))) throw new ScootError("details.other", "These are sections, not answers of the user.", "First this question: send what the user said, or: none");
+      const got = [...a.matchAll(/^\s*["{]*\s*(\d+)["\s]*[:.)–-]\s*(.+?)\s*$/gm)].map((m) => ({ n: Number(m[1]), answer: m[2]!.replace(/^"|"?[,}]*$/g, "").replace(/\s+/g, " ").trim() }));
+      const all = got.length === 0 && open.length === 1 ? [{ n: 1, answer: a.replace(/\s+/g, " ").trim() }] : got;
+      if (all.length === 0) throw new ScootError("details.shape", "The answers have no numbers.", "Write one line for each answer, such as 1: We call you the same day. If the user has no answers: none");
+      const wrong = all.find((x) => open[x.n - 1] === undefined);
+      if (wrong !== undefined) throw new ScootError("details.number", `There is no question ${wrong.n}.`, `Use numbers from 1 to ${open.length}.`);
+      const real = all.filter((x) => !plainly(x.answer) && x.answer.length > 1).map((x) => ({ ...open[x.n - 1]!, answer: x.answer.slice(0, 500) }));
+      if (real.length > 0) saveAnswers(this.p, real);
+      return [`${real.length} of ${open.length} answered. They are used on: ${[...new Set(real.map((x) => x.page))].join(", ") || "no page yet"}.`];
+    } };
+  }
+  /** The lists visitors may see on this page. A page about courses never shows the bikes. */
+  #fitting(page: PageSpec): TableSpec[] {
+    const open = this.p.tables.filter((t) => t.public === "read"), said = spokenOf(this.p, `${page.name} ${page.title} ${page.description}`), inbox = takenOn(this.p, page.name, page.description);
+    // A page with a list of its own name is about that one, even when it mentions a bike.
+    const own = this.p.tables.find((t) => t.name === page.name.replaceAll("-", "_"));
+    return page.name === "home" ? open : open.filter((t) => (own === undefined ? said.includes(t.name) : t.name === own.name) || inbox?.belongsTo.some((b) => b.table === t.name));
+  }
+  /** Sections that make a good page of this kind, from what the user really said. A model may take them as they are. */
+  #plan(page: PageSpec, can: string[]): string[] {
+    const p = this.p, kind = kindOfPage(p, page);
+    if (kind === "team") return Array.from({ length: Math.max(1, Math.min(3, spokenOf(p, page.description).length)) }, () => "records");
+    const missing = missingOn(p, page), fits = missing.length === 0 ? undefined : placeFor(missing, can, []), told = answersFor(p.notes, page.name), inbox = takenOn(p, page.name, page.description);
+    // Bikes help who asks for a rental; who brings one for repair does not need the list of bikes to rent.
+    const list = this.#fitting(page).some((t) => inbox === undefined || page.name.startsWith(singular(t.name).slice(0, 6)) || inbox.belongsTo.some((b) => b.table === t.name)) ? ["records"] : [];
+    const steps = told.some(([q]) => q.startsWith("What happens after")) ? ["steps"] : [];
+    const want = kind === "home" ? ["hero", "features", "pricing", "products", "testimonials", "hours", ...(wantsOnePage(p.notes) ? ["message", "contact"] : ["cta"])]
+      : kind === "contact" ? [can.includes("message") ? "message" : "form", "contact", "hours"]
+      : kind === "form" ? [...list, "form", ...steps, ...(fits === undefined ? [] : [fits]), ...(told.length > 1 ? ["faq"] : []), "features"].slice(0, 4 + list.length)
+      : ["hero", ...list, ...(fits === undefined ? [] : [fits]), "features", "cta"];
+    return [...new Set(want)].filter((s) => can.includes(s));
+  }
   /** The design of the top of a page. Only designs that work with what is there are offered. */
   #hero(page: PageSpec): Step {
     const pictures = Object.keys(this.p.images).length > 0, home = page.path === "/";
@@ -299,6 +344,7 @@ export class Guide {
         if (name === "s" || name === "") throw new ScootError("table.name", "A table has no name.", 'Give each one a "name", such as "members".');
         if (RESERVED.has(name)) throw new ScootError("table.reserved", `"${name}" is already used by the framework.`, name.startsWith("user") || name.startsWith("account") ? "People who sign in are taken care of. For customers or members, use \"customers\" or \"members\"." : `Choose another name, such as "my_${name}".`);
         if (name !== String(x["name"])) notes.push(`"${String(x["name"])}" is called "${name}" here.`);
+        if (/booking|rental|reservation|appointment/.test(name) && !notes.some((n) => n.startsWith("Visitors can ask"))) notes.push(`Visitors can ask for a ${label(singular(name)).toLowerCase()} and your team confirms it. The site does not check by itself whether something is still free. Tell the user.`);
         const says = String(x["says"] ?? x["description"] ?? "").trim().slice(0, 160) || `One of the ${label(name).toLowerCase()}.`;
         return { name, says };
       }), now.map((t) => t.name), notes).filter((x, i, all) => all.findIndex((y) => y.name === x.name) === i && !now.some((t) => t.name === x.name)).filter((x) => {
@@ -333,9 +379,21 @@ export class Guide {
       return [];
     } };
   }
+  /** What the user named already belongs in the list. Nobody wants to type it a second time. */
+  #rows(t: TableSpec): Step {
+    const all = label(t.name).toLowerCase(), one = label(singular(t.name)).toLowerCase(), stem = singular(t.name).split("_").at(-1)!.slice(0, 6);
+    const kind = (f: TableSpec["fields"][number]): Json => (f.type === "integer" ? { type: "integer" } : f.type === "decimal" ? { type: "number" } : f.type === "boolean" ? { type: "boolean" } : f.type === "choice" ? { type: "string", enum: [...f.values!, ""] } : { type: "string", maxLength: f.type === "text" ? 300 : 120 });
+    const now = rowsOf(this.p, t.name);
+    return { id: `rows:${t.name}`, title: `The first ${all}`, schema: () => ({ type: "object", properties: { rows: { type: "array", minItems: 0, maxItems: MOST_ROWS, items: { type: "object", properties: Object.fromEntries(t.fields.map((f) => [f.name, kind(f)])), required: [nameColumn(t)], additionalProperties: false } } }, required: ["rows"], additionalProperties: false }), ask: () => `${this.#facts(ENOUGH, new RegExp(`\\b${stem}`, "i"))}\n\nThe list "${t.name}": ${t.says}\nWhich ${all} did the user name? They go into the list, so nobody has to type them again.\n\nEach ${one} has:\n${t.fields.map((f) => `- "${f.name}": ${f.type === "choice" ? `one of ${f.values!.join(", ")}` : f.type}`).join("\n")}\n${now.length > 0 ? `\nThere now: ${now.map((r) => String(r[nameColumn(t)])).join(", ")}.\n` : ""}\nAnswer with JSON: {"rows": [{ … }]}, one object for each ${one}. Take every fact from the sentence about that ${one}. Leave a field out when the user did not say it.\nIf the user named none, answer: none`, take: (a) => {
+      if (isPlaced(this.p, t.name)) return [`The first ${all} are in the database already. Change them in the panel, under Records. Right after the answer you can also take it back with: vbs undo`];
+      const { rows, notes } = /^\W*none\W*$/i.test(a) ? { rows: [], notes: [] } : readRows(this.p, t, listOf(a, "rows"));
+      saveRows(this.p, t.name, rows);
+      return [...notes, rows.length === 0 ? `The list of ${all} starts empty.` : `${rows.length} ${rows.length === 1 ? one : all} will be in the list: ${rows.map((r) => String(r[nameColumn(t)])).join(", ")}.`];
+    } };
+  }
   #see(t: TableSpec): Step {
-    const all = label(t.name).toLowerCase();
-    return this.#choice(`see:${t.name}`, `Who can see the ${all}`, `May everyone on the internet see ALL ${all}? When in doubt, take the first.`, { no: "only people who sign in", yes: `everyone, for example as a list on a page` }, (x) => {
+    const all = label(t.name).toLowerCase(), wanted = !HAPPENS.test(t.name) && !PEOPLE.test(t.name) && this.p.notes.split(/(?<=[.!?])\s+|\n/).some((x) => /\bpublic pages?\b|\bvisitors (?:can |may )?see\b/i.test(x) && !/\bnever\b|\bnot\b/i.test(x) && new RegExp(`\\b${singular(t.name).replaceAll("_", " ").slice(0, -1)}`, "i").test(x));
+    return this.#choice(`see:${t.name}`, `Who can see the ${all}`, `May everyone on the internet see ALL ${all}? ${wanted ? `The user wants a public page about them, so yes (2) fits.` : "When in doubt, take the first."}`, { no: "only people who sign in", yes: `everyone, for example as a list on a page` }, (x) => {
       const now = this.p.table(t.name)!;
       this.p.save(`context/db/${t.name}.json`, { ...now, public: x === "yes" ? "read" : now.public === "add" ? "add" : "nothing" });
     });
@@ -345,7 +403,8 @@ export class Guide {
     const three = p.config.layers === 3;
     const one = label(singular(t.name)).toLowerCase();
     const mine = t.belongsTo.map((b) => b.table);
-    return { id: `table:${t.name}`, title: `What ${an(one)} has`, schema: () => ({ type: "object", properties: { fields: { type: "array", minItems: 1, maxItems: FIRST_CONTACT.test(t.name) ? 5 : 10, items: { type: "object", properties: { name: short(30, 2), type: { type: "string", enum: FIELD_TYPES }, required: { type: "boolean" }, values: { type: "array", items: short(24), minItems: 2, maxItems: 8 } }, required: ["name", "type", "required"], additionalProperties: false } }, ...(three ? { employees: { type: "string", enum: ["nothing", "read", "edit"] } } : {}) }, required: ["fields", ...(three ? ["employees"] : [])], additionalProperties: false }), ask: () => `${this.#facts(1000)}\n\nTable "${t.name}": ${t.says}${mine.length === 0 ? "" : `\nEach ${one} already knows its ${mine.map((x) => label(singular(x)).toLowerCase()).join(" and ")}. Do not list that again, nor its email or phone.`}${FIRST_CONTACT.test(t.name) ? `\nA visitor types this into a form. Keep to 3 to 5 things a stranger can answer, such as name, phone and message.` : ""}\n\nAnswer with JSON:\n- "fields": 1 to 12 objects {"name", "type", "required": true or false, "values": only for type "choice", one or two words each}\n  types: ${FIELD_TYPES.join(", ")} (string is one short line, text is long)${three ? `\n- "employees": "nothing", "read" or "edit"` : ""}\n\nDo not list id or dates of creation: they are automatic.\nExample for loans in a library:\n{"fields": [{"name": "due_on", "type": "date", "required": true}, {"name": "state", "type": "choice", "values": ["open", "returned"], "required": true}]${three ? ', "employees": "edit"' : ""}}`, take: (a) => {
+    const asks = personOf(t) !== undefined && fromVisitors(p, t);
+    return { id: `table:${t.name}`, title: `What ${an(one)} has`, schema: () => ({ type: "object", properties: { fields: { type: "array", minItems: 1, maxItems: FIRST_CONTACT.test(t.name) ? 5 : 10, items: { type: "object", properties: { name: short(30, 2), type: { type: "string", enum: FIELD_TYPES }, required: { type: "boolean" }, values: { type: "array", items: short(24), minItems: 2, maxItems: 8 } }, required: ["name", "type", "required"], additionalProperties: false } }, ...(three ? { employees: { type: "string", enum: ["nothing", "read", "edit"] } } : {}) }, required: ["fields", ...(three ? ["employees"] : [])], additionalProperties: false }), ask: () => `${this.#facts(1000)}\n\nTable "${t.name}": ${t.says}${mine.length === 0 ? "" : `\nEach ${one} already knows its ${mine.map((x) => label(singular(x)).toLowerCase()).join(" and ")}. Do not list that again, nor its email or phone.${asks ? " A name and an email for visitors are added by themselves." : ""}`}${FIRST_CONTACT.test(t.name) ? `\nA visitor types this into a form. Keep to 3 to 5 things a stranger can answer, such as name, phone and message.` : ""}\n\nAnswer with JSON:\n- "fields": 1 to 12 objects {"name", "type", "required": true or false, "values": only for type "choice", one to three words each}\n  types: ${FIELD_TYPES.join(", ")} (string is one short line, text is long)${three ? `\n- "employees": "nothing", "read" or "edit"` : ""}\n\nDo not list id or dates of creation: they are automatic.\nExample for loans in a library:\n{"fields": [{"name": "due_on", "type": "date", "required": true}, {"name": "state", "type": "choice", "values": ["open", "returned"], "required": true}]${three ? ', "employees": "edit"' : ""}}`, take: (a) => {
       const v = readAnswer(a);
       if (!isObject(v)) throw new ScootError("answer.shape", "The answer must be one JSON object.", 'Send {"fields": […]}.');
       const notes: string[] = [];
@@ -362,7 +421,8 @@ export class Guide {
         if (name === "") throw new ScootError("field.name", "A field has no name.", 'Give it a "name", such as "due_on".', { where: at });
         if (["id", "created_at", "updated_at", "created", "updated"].includes(name)) { notes.push(`"${name}" was left out: it is automatic.`); continue; }
         // "member" or "member_id" is a row of another table, not a word to type.
-        const parent = parentOf(name);
+        // A long text is never a link: the "notes" of a customer stay, also when there is a list of notes.
+        const parent = f["type"] === "text" ? undefined : parentOf(name);
         if (parent !== undefined && (parent !== t.name || /_ids?$/.test(name))) {
           if (parents.has(parent) || !open.includes(parent)) notes.push(`"${name}" was left out: ${parents.has(parent) ? "that relation is already there" : "it belongs to the other table"}.`);
           else { parents.add(parent); notes.push(`"${name}" became "belongs to ${parent}".`); }
@@ -378,17 +438,32 @@ export class Guide {
         if (type === "choice" && values.length < 2) { if (values.length === 0 && ALIAS[said] === "choice" && said === "status") type = "string"; else throw new ScootError("field.values", `The choice "${name}" needs at least two values.`, 'Add them: "values": ["open", "closed"].', { where: at }); }
         const long = values.find((y) => y.length > 24 || y.split(/\s+/).length > 3);
         if (type === "choice" && long !== undefined) throw new ScootError("field.values", `${JSON.stringify(long)} is too long for a choice.`, 'Use one to three words for each value, such as ["open", "closed"]. If people type it themselves, use the type "string".', { where: at });
+        // "Every Saturday" is not a date.
+        if (type === "date" && /^(?:week_?)?day$/.test(name) && weekly(p.notes, t.name)) { type = "choice"; values.splice(0, values.length, ...WEEK); notes.push(`"${name}" is a day of the week, because these come back every week.`); }
         fields.push({ name, type, required: f["required"] === true || f["required"] === "true", ...(type === "choice" ? { values } : {}) });
       }
       if (fields.length === 0) throw new ScootError("table.fields", "No field is left.", "Name at least one real field.");
       if (fields.length > 12) throw new ScootError("table.wide", `There are ${fields.length} fields; 12 is the most.`, "Keep the ones the user really needs.");
       if (takes(p).some((x) => x.name === t.name) || FIRST_CONTACT.test(t.name)) for (const f of fields) if (f.required && forTeam({ ...t, fields }, f.name)) { f.required = false; notes.push(`"${f.name}" is not required: a visitor cannot know it. Your team fills it in.`); }
+      // Short names stand side by side in the form. Nothing breaks when they are longer, but the model should know.
+      if (takes(p).some((x) => x.name === t.name)) for (const f of fields) {
+        const values = f.values ?? [], longest = [...values].sort((a, b) => b.length - a.length)[0] ?? "", room = lettersBeside(values.length);
+        if (values.length >= 2 && values.length <= 5 && longest.length > room && !forTeam({ ...t, fields }, f.name)) notes.push(`"${longest}" has ${longest.length} letters. With ${values.length} choices, up to ${room} letters fit side by side in the form, so now each choice gets a row of its own. Shorter words look calmer, if the user agrees.`);
+      }
       // A list of machines without their names helps nobody.
       if (!HAPPENS.test(t.name) && !takes(p).some((x) => x.name === t.name) && fields.length < 12 && !fields.some((f) => /name|title|subject|label|heading|question|number|code/.test(f.name))) { fields.unshift({ name: "name", type: "string", required: true }); notes.push(`"name" was added, so people can tell one ${label(singular(t.name)).toLowerCase()} from another.`); }
       // A request nobody can answer helps nobody either.
       if (takes(p).some((x) => x.name === t.name) && fields.length < 11 && !fields.some((f) => f.type === "email" || f.type === "phone") && ![...parents, ...fields.map((f) => f.name)].some((m) => PEOPLE.test(m))) {
         fields.unshift(...(fields.some((f) => /name|who/.test(f.name)) ? [] : [{ name: "name", type: "string" as const, required: true }]), { name: "email", type: "email", required: true });
         notes.push("A name and an email address were added, so your team can answer.");
+      }
+      // A visitor cannot say which customer they are. Their request says who they are, and the team links the customer later.
+      const person = [...parents].find((m) => PEOPLE.test(m));
+      if (person !== undefined && fields.length < 10 && !fields.some((f) => f.type === "email") && fromVisitors(p, t)) {
+        const phone = p.table(person)?.fields.some((f) => f.type === "phone") === true && !fields.some((f) => f.type === "phone");
+        fields.unshift(...(fields.some((f) => f.name === "name") ? [] : [{ name: "name", type: "string" as const, required: false }]), { name: "email", type: "email", required: false }, ...(phone ? [{ name: "phone", type: "phone" as const, required: false }] : []));
+        for (const f of fields) if (f.name === "name") f.required = false;
+        notes.push(`A name${phone ? ", an email address and a phone number" : " and an email address"} were added for what visitors send, so your team knows who is asking. The team can link the ${label(singular(person)).toLowerCase()} later.`);
       }
       if (!fields.some((f) => f.required)) { fields[0]!.required = true; notes.push(`"${fields[0]!.name}" is now required: a row must hold something.`); }
       const next: TableSpec = { name: t.name, says: t.says, fields, belongsTo: [...parents].map((table) => ({ table, field: `${singular(table)}_id` })), public: t.public, employees: three ? choose(v["employees"] ?? "edit", ["nothing", "read", "edit"] as const, "choice", "employees") : "edit" };
@@ -423,7 +498,7 @@ export class Guide {
         checkFacts(this.p.notes, "page", words, `pages[${i}]`);
         const access = web ? choose(x["access"] ?? "guest", layers, "choice", `pages[${i}].access`) as Layer : "guest";
         const old = this.p.page(name);
-        return { name, path: name === "home" ? "/" : `/${name}`, title: String(words["title"]), description: String(words["description"]), access, menu: label(name.replaceAll("-", "_")), brandOnly: old?.brandOnly ?? false, sections: old?.sections ?? [] };
+        return { name, path: name === "home" ? "/" : `/${name}`, title: String(words["title"]), description: String(words["description"]), access, menu: label(name.replaceAll("-", "_")), order: old?.order ?? (/^(?:contact|find-us)$/.test(name) ? 90 : Math.max(-1, ...this.p.pages.map((y) => y.order ?? 0).filter((n) => n < 90)) + 1 + i), ...(old?.short === true ? { short: true } : {}), brandOnly: old?.brandOnly ?? false, sections: old?.sections ?? [] };
       }), this.p.pages.map((x) => x.name), notes);
       const names = new Set([...this.p.pages.map((x) => x.name), ...made.map((x) => x.name)]);
       if (!names.has("home")) throw new ScootError("page.home", 'There is no page "home".', 'The first page must have the name "home".');
@@ -435,10 +510,10 @@ export class Guide {
   }
   /** Sections that say the same thing twice belong on one page only: a page with that name gets it first. */
   #elsewhere(page: PageSpec): Map<string, string> {
-    const out = new Map<string, string>();
+    const out = new Map<string, string>(), pages = this.p.pages;
     for (const s of ["pricing", "team", "testimonials", "stats", "gallery", "faq", "contact", "message", "hours", "menu", "timeline", "partners", ...Object.keys(KINDS).filter((k) => k !== "tabs" && k !== "countdown")]) {
       if (page.name === s) continue;
-      const home = this.p.pages.find((x) => x.name === s) ?? this.p.pages.find((x) => x.name !== page.name && x.sections.some((y) => y.section === s));
+      const home = pages.find((x) => x.name === s) ?? pages.find((x) => x.name !== page.name && x.sections.some((y) => y.section === s));
       if (home !== undefined) out.set(s, home.path);
     }
     return out;
@@ -465,14 +540,17 @@ export class Guide {
     return new Set(all.sort((a, b) => (a.times === b.times ? 0 : b.times - a.times)).slice(0, MOST).map((x) => x.k));
   }
   #offered(page: PageSpec): Record<string, string> {
-    const elsewhere = this.#elsewhere(page);
+    const elsewhere = this.#elsewhere(page), notes = this.p.notes;
     const tables = this.p.tables.length > 0 && this.p.config.mode === "web", likely = this.#likely(page);
-    return Object.fromEntries(SECTION_NAMES.filter((s) => (!Object.hasOwn(KINDS, s) || likely.has(s)) && (s !== "stats" || counts(this.p.notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(this.p.notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(this.p.notes)) && !elsewhere.has(s) && (s !== "message" || (inboxes(this.p).length === 0 && this.#canSend)) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(this.p.notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(this.p.notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
+    return Object.fromEntries(SECTION_NAMES.filter((s) => (s !== "records" || page.access !== "guest" || page.sections.some((x) => x.section === "records") || this.#fitting(page).length > 0) && (!Object.hasOwn(KINDS, s) || likely.has(s)) && (s !== "stats" || counts(notes) >= 2) && (s !== "team" || /\b(?:team|founder|founded|owner|owned|run by|my name|our (?:chef|coach|doctor|trainer))\b/i.test(notes)) && (s !== "testimonials" || /["“”]|review|testimonial|quote|\bsa(?:id|ys)\b/i.test(notes)) && !elsewhere.has(s) && (s !== "message" || (inboxes(this.p).length === 0 && this.#canSend)) && (s !== "hours" || /\bopen|\bhours?\b|\bclosed\b/i.test(notes)) && (s !== "partners" || /partner|client|brand|supplier/i.test(notes)) && (kindOf(s).web ? tables : true) && (s !== "gallery" || Object.keys(this.p.images).length > 1)).map((s) => [s, `${kindOf(s).says}${kindOf(s).facts ? " (only when the user gave the facts)" : ""}`]));
   }
   #page(page: PageSpec): Step {
-    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => `${this.#facts(1500, /\bpages?\b|\bshow\b|\bsections?\b|top to bottom|\bwant\b/i)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => s.section).join(", ")}.\n` : ""}Choose 2 to 7 sections, from top to bottom.\n\n${menu(this.#offered(page))}${this.#elsewhere(page).size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...this.#elsewhere(page)].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\nAnswer with the numbers in order. Example: 1, 2, 3`, take: (a) => {
+    return { id: `page:${page.name}`, title: `The sections of "${page.name}"`, ask: () => { const offered = this.#offered(page), elsewhere = this.#elsewhere(page), names = Object.keys(offered), plan = this.#plan(page, names); return `${this.#facts(1500, /\bpages?\b|\bshow\b|\bsections?\b|top to bottom|\bwant\b/i)}\n\nPage "${page.name}": ${page.description}\n${page.sections.length > 0 ? `Now: ${page.sections.map((s) => { const title = this.p.content(page.name, s.id)?.["title"]; return typeof title === "string" ? `${s.section} (${JSON.stringify(title.slice(0, 40))})` : s.section; }).join(", ")}.\n` : ""}Choose ${page.access === "guest" ? 2 : 1} to 7 sections, from top to bottom.\n\n${menu(offered)}${elsewhere.size === 0 ? "" : `\n\nOn a page of their own, so not here: ${[...elsewhere].map(([s, path]) => `${s} (${path})`).join(", ")}. Links can lead there.`}\n\n${plan.length === 0 ? "" : `A good plan for this page: ${plan.map((s) => names.indexOf(s) + 1).join(", ")} (${plan.join(", ")}). Take it when in doubt.\n`}Answer with the numbers in order.`; }, take: (a) => {
+      // The user may want a page that says almost nothing. Then they, or their agent, say so.
+      const brief = /^\W*short\b\W*/i.test(a);
+      a = a.replace(/^\W*short\b\W*/i, "");
       const all = Object.keys(this.#offered(page));
-      const parts = /[a-z]/i.test(a.replace(/\band\b|sections?|"/gi, "")) ? all.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(a)).sort((x, y) => a.toLowerCase().search(new RegExp(`\\b${x}\\b`)) - a.toLowerCase().search(new RegExp(`\\b${y}\\b`))) : (a.match(/\d+/g) ?? []).map((n) => { const s = all[Number(n) - 1]; if (s === undefined) throw new ScootError("choice.unknown", `There is no number ${n} in the list.`, `Use numbers from 1 to ${all.length}.`); return s; });
+      const parts = /[a-z]/i.test(a.replace(/\band\b|sections?|"/gi, "")) ? all.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(a)).flatMap((s) => (s === "records" ? Array.from({ length: a.match(/\brecords\b/gi)!.length }, () => s) : [s])).sort((x, y) => a.toLowerCase().search(new RegExp(`\\b${x}\\b`)) - a.toLowerCase().search(new RegExp(`\\b${y}\\b`))) : (a.match(/\d+/g) ?? []).map((n) => { const s = all[Number(n) - 1]; if (s === undefined) throw new ScootError("choice.unknown", `There is no number ${n} in the list.`, `Use numbers from 1 to ${all.length}.`); return s; });
       if (parts.length === 0) throw new ScootError("choice.unknown", "No section was chosen.", `Answer with numbers from 1 to ${all.length}, such as: 1, 2, 3`);
       if (parts.length > 9) throw new ScootError("page.long", "That is a very long page.", "Choose at most 7 sections.");
       const notes: string[] = [];
@@ -490,14 +568,26 @@ export class Guide {
         parts.splice(after >= 0 ? after + 1 : parts[0] === "hero" ? 1 : 0, 0, "menu");
         notes.push("The full price list was added, because the user gave many prices.");
       }
+      // "The open repairs and the parts" are two lists. Only on the first answer, so a list that was taken off stays off.
+      const lists = page.access === "guest" || page.sections.length > 0 || !parts.includes("records") ? [] : spokenOf(this.p, page.description).slice(0, 3);
+      for (let n = parts.filter((s) => s === "records").length; n < lists.length; n += 1) { parts.splice(parts.lastIndexOf("records") + 1, 0, "records"); if (n === lists.length - 1) notes.push(`This page gets ${lists.length} lists: ${lists.join(", ")}.`); }
+      const extra = parts.filter((s, i) => !REPEAT.has(s) && parts.indexOf(s) !== i);
+      if (extra.length > 0) notes.push(`Only one ${[...new Set(extra)].join(" and one ")} fits on a page, so it is there once.`);
+      // Two forms on one page leave people wondering which one is theirs.
+      if (page.access === "guest" && parts.includes("form") && parts.includes("message")) { const out = inbox === undefined ? "form" : "message"; parts.splice(parts.indexOf(out), 1); notes.push(`One form is enough on a page, so "${out}" was left out.`); }
+      const least = LEAST[kindOfPage(this.p, { ...page, sections: parts.map((s) => ({ id: s, section: s })) })];
+      if (!brief && page.short !== true && (telling(parts) < least.sections || (page.name === "home" && parts.length < 3))) {
+        const more = this.#plan(page, all).filter((s) => telling([s]) === 1 && !parts.includes(s)), rest = more.length > 0 ? more : all.filter((s) => telling([s]) === 1 && !parts.includes(s)).slice(0, 4);
+        throw new ScootError("page.thin", `This page would say almost nothing: ${parts.join(", ")}.`, `Add a section that tells visitors something, such as ${rest.map((s) => `${all.indexOf(s) + 1} (${s})`).join(" or ")}. Only if the user wants the page this short, answer: short ${parts.map((s) => all.indexOf(s) + 1).join(", ")}`);
+      }
       const used = new Set<string>();
-      const sections = parts.filter((s, i) => (REPEAT.has(s) ? s !== parts[i - 1] : parts.indexOf(s) === i)).map((section) => { let id = section; for (let n = 2; used.has(id); n += 1) id = `${section}-${n}`; used.add(id); const design = page.sections.find((x) => x.id === id)?.design; return { id, section, ...(section === "hero" && design !== undefined ? { design } : {}) }; });
+      const sections = parts.filter((s, i) => (REPEAT.has(s) ? s === "records" || s !== parts[i - 1] : parts.indexOf(s) === i)).map((section) => { let id = section; for (let n = 2; used.has(id); n += 1) id = `${section}-${n}`; used.add(id); const design = page.sections.find((x) => x.id === id)?.design; return { id, section, ...(section === "hero" && design !== undefined ? { design } : {}) }; });
       // The words of a section that is left out stay in its file, so choosing it again brings them back.
       const words = (id: string): boolean => this.p.content(page.name, id) !== null;
       const out = page.sections.filter((s) => !used.has(s.id) && words(s.id)).map((s) => s.id), back = sections.filter((s) => !page.sections.some((x) => x.id === s.id) && words(s.id)).map((s) => s.id);
       if (out.length > 0) notes.push(`No longer on the page: ${out.join(", ")}. The words are kept: choose ${out.length === 1 ? "it" : "them"} again (vbs go page:${page.name}), or take this back with: vbs undo`);
       if (back.length > 0) notes.push(`Back with the words from before: ${back.join(", ")}.`);
-      this.p.savePage({ ...page, sections });
+      this.p.savePage({ ...page, sections, ...(brief ? { short: true } : {}) });
       const state = this.state;
       this.#keep({ ...state, done: [...state.done, ...back.map((id) => `section:${page.name}/${id}`)].filter((id) => !id.startsWith(`section:${page.name}/`) || this.p.content(page.name, id.split("/")[1]!) !== null) });
       return notes;
@@ -558,7 +648,13 @@ export class Guide {
     return out;
   }
   /** The tables a form on this page can fill. A stranger never writes into the list of machines, and a page for memberships takes memberships. */
-  #open(page: PageSpec, section: string): TableSpec[] {
+  #open(page: PageSpec, section: string, id = ""): TableSpec[] {
+    if (section === "records") {
+      // Two lists on one page show two different things. What the page speaks of comes first.
+      const shown = page.sections.filter((x) => x.section === "records" && x.id !== id).map((x) => this.p.content(page.name, x.id)?.["table"]);
+      const fit = page.access === "guest" ? this.#fitting(page) : [], free = (page.access !== "guest" ? this.p.tables : fit.length > 0 ? fit : this.p.tables.filter((t) => t.public === "read")).filter((t) => !shown.includes(t.name)), first = spokenOf(this.p, `${page.name} ${page.title} ${page.description}`);
+      return free.length === 0 ? this.p.tables : [...first.flatMap((n) => free.filter((t) => t.name === n)), ...free.filter((t) => !first.includes(t.name))];
+    }
     if (section !== "form" || page.access !== "guest") return this.p.tables;
     const own = takenOn(this.p, page.name, page.description), all = takes(this.p);
     if (own !== undefined && !page.sections.some((x) => x.section === "form" && this.p.content(page.name, x.id)?.["table"] === own.name)) return [own];
@@ -567,20 +663,23 @@ export class Guide {
   #section(page: PageSpec, s: { id: string; section: string; design?: string }): Step {
     const p = this.p;
     const kind = Object.hasOwn(SECTIONS, s.section) ? { ...kindOf(s.section as SectionName), shape: this.#shape(s) } : null;
-    return { id: `section:${page.name}/${s.id}`, title: `The words of "${s.id}" on "${page.name}"`, ...(kind === null ? {} : { schema: () => toJsonSchema(kind.shape, { ...p.known, images: this.#pictureNames(s.section), links: this.#links(page, s.id), ...(s.section === "form" ? { tables: Object.fromEntries(this.#open(page, s.section).map((x) => [x.name, columnsOf(x)])) } : {}) }) }), ask: () => {
+    return { id: `section:${page.name}/${s.id}`, title: `The words of "${s.id}" on "${page.name}"`, ...(kind === null ? {} : { schema: () => toJsonSchema(kind.shape, { ...p.known, images: this.#pictureNames(s.section), links: this.#links(page, s.id), ...(s.section === "form" || s.section === "records" ? { tables: Object.fromEntries(this.#open(page, s.section).map((x) => [x.name, columnsOf(x)])) } : {}) }) }), ask: () => {
       if (kind === null) return `This section is not known. Choose the sections again: vbs go page:${page.name}`;
       const mine = this.#pictureNames(s.section), pictures = Object.entries(p.images).filter(([n]) => mine.includes(n));
       const uses = JSON.stringify(kind.shape);
       const now = p.content(page.name, s.id);
       let left = "";
-      if (SAYS.has(s.section) && page.access === "guest") for (const x of toSay(p, page, s)) if (left.length + x.length < 700) left += `\n- ${x}`;
-      return `${this.#facts((s.section === "menu" ? PLENTY : ENOUGH) - left.length, about(page.name, s.section))}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.${left === "" ? "" : `\n${s.section === "classes" || s.section === "events" ? "All of these belong into this list, each with its price, day and time" : "This page does not say these yet. Put what fits into this section, with its price, day and date"}:${left}`}\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${s.section === "form" && takenOn(p, page.name) !== undefined ? `\nThis form is for: ${takenOn(p, page.name)!.name}.` : ""}${uses.includes('"table"') ? `\nTables: ${this.#open(page, s.section).map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\nWrite simply and warmly, for the people who use the site. Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
+      if ((SAYS.has(s.section) || s.section === "form") && page.access === "guest") for (const x of toSay(p, page, s)) if (left.length + x.length < 700) left += `\n- ${x}`;
+      const others = page.access !== "guest" || page.name === "home" || kindOfPage(p, page) === "contact" ? [] : p.pages.filter((x) => x.access === "guest" && x.name !== "home" && x.name !== page.name && kindOfPage(p, x) !== "contact").map((x) => label(x.name.replaceAll("-", "_")));
+      // Small models like to take the big title once more.
+      const titles = page.sections.filter((x) => x.id !== s.id).map((x) => p.content(page.name, x.id)?.["title"]).filter((x) => typeof x === "string" && x !== "");
+      return `${this.#facts((s.section === "menu" ? PLENTY : ENOUGH) - left.length, about(page.name, s.section))}\n\nPage "${page.name}": ${page.description}\nSection "${s.section}": ${kind.says}.${left === "" ? "" : `\n${s.section === "classes" || s.section === "events" ? "All of these belong into this list, each with its price, day and time" : "This page does not say these yet. Put what fits into this section, with its price, day and date"}:${left}`}\n\nAnswer with JSON:\n${describe(kind.shape)}\n${uses.includes('"link"') ? `\nLinks can lead to: ${this.#links(page, s.id).join(", ") || page.path}` : ""}${uses.includes('"image"') ? `\nImages: ${pictures.length === 0 ? "none yet, leave image out." : pictures.map(([n, i]) => `${n} (${i.alt})`).join("; ")}` : ""}${s.section === "form" && takenOn(p, page.name) !== undefined ? `\nThis form is for: ${takenOn(p, page.name)!.name}.` : ""}${uses.includes('"table"') ? `\nTables: ${this.#open(page, s.section, s.id).map((t) => `${t.name} (${columnsOf(t).join(", ")})`).join("; ")}` : ""}${now === null ? "" : `\nNow it says: ${JSON.stringify(now)}`}\n\n${titles.length === 0 ? "" : `Titles that are taken: ${titles.map((x) => JSON.stringify(x)).join(", ")}. Write a new one that says what THIS section is about.\n`}${others.length === 0 ? "" : `This page is only about ${label(page.name.replaceAll("-", "_")).toLowerCase()}. ${others.join(", ")} ${others.length === 1 ? "has a page of its own" : "have pages of their own"}: do not write about ${others.length === 1 ? "it" : "them"} here.\n`}Write simply and warmly, for the people who use the site.${page.access === "guest" && p.tables.length > 0 ? " Say nothing about how the team works inside, such as its lists, its stock or the state of a request." : ""} Use only facts from above: no invented numbers, names or prices.\nIf this section does not fit after all, answer: drop`;
     }, take: (a) => {
       if (/^\W*drop\W*$/i.test(a)) {
         if (page.sections.length < 2) throw new ScootError("page.empty", "This is the only section of the page.", "Write its words, or choose other sections first.", { run: `vbs go page:${page.name}` });
         p.remove(`src/data/${page.name}/${s.id}.json`);
         p.savePage({ ...page, sections: page.sections.filter((x) => x.id !== s.id) });
-        const said = [`The section "${s.id}" was removed.`];
+        const said = [`The section "${s.id}" was removed. Take it back with: vbs undo`];
         this.#place(page.name, s, said);
         return said;
       }
@@ -590,6 +689,8 @@ export class Guide {
       if (s.section === "steps") for (const x of content["items"] as Json[]) x["title"] = String(x["title"]).replace(/^(?:step\s*)?\d+\s*[.:)–-]\s*(?=\S)/i, "");
       checkFacts(p.notes, s.section, content, s.id);
       together(p.notes, content, s.id);
+      // "Rent a bike - Oak Yard Ajman": the name of the business stands at the top of every page already.
+      if (typeof content["title"] === "string") { const cut = content["title"].replace(new RegExp(`\\s+[-–—|]\\s+${p.brand.name.replace(/[^\p{L}\p{N} ]/gu, ".")}(?:\\W+\\p{L}+)?\\s*$`, "iu"), ""); if (cut.trim().split(/\s+/).length >= 2) content["title"] = cut.trim(); }
       checkTitle(content["title"], p.brand.name, page, s, kind!.says);
       // The same class or dish twice is one too many.
       if (Array.isArray(content["items"]) && (content["items"] as unknown[]).every(isObject)) {
@@ -597,9 +698,15 @@ export class Guide {
         const items = (content["items"] as Json[]).filter((x) => { const k = key(x), fresh = !/[a-z]/.test(k) || !seen.has(k); seen.add(k); return fresh; });
         if (items.length < (content["items"] as Json[]).length) { content["items"] = items; checkShape(content, kind!.shape, s.id, p.known); notes0.push("What stood there twice was taken out."); }
       }
+      // What only the team works with is nothing visitors should read about: "Parts: we keep track of the stock".
+      if (page.access === "guest" && s.section !== "form" && Array.isArray(content["items"]) && (content["items"] as unknown[]).every(isObject)) {
+        const inside = p.tables.filter((t) => t.public === "nothing" && !takes(p).some((x) => x.name === t.name) && !p.pages.some((x) => x.access === "guest" && singular(x.name) === singular(t.name))).map((t) => singular(label(t.name).toLowerCase()));
+        const items = content["items"] as Json[], out = items.filter((x) => inside.some((n) => singular(String(x["title"] ?? "").toLowerCase().trim()) === n) || /\blowest number\b|\bwe want to have\b|\bwe keep track\b|\bstock levels?\b/i.test(JSON.stringify(x)));
+        if (out.length > 0 && items.length - out.length >= 2) { content["items"] = items.filter((x) => !out.includes(x)); notes0.push(`Left out, because only your team works with it: ${out.map((x) => String(x["title"] ?? x["question"])).join(", ")}.`); }
+      }
       const plain = (x: unknown): string => String(x ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const twin = page.sections.find((x) => x.id !== s.id && plain(content["title"]) !== "" && plain(p.content(page.name, x.id)?.["title"]) === plain(content["title"]));
-      if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Write a different visitor-facing heading about the business (not a section description).`, { where: `${s.id}.title` });
+      if (twin !== undefined) throw new ScootError("title.same", `The section "${twin.id}" on this page already has the title ${JSON.stringify(content["title"])}.`, `Keep the rest of your answer and change only "title": say what THIS section is about, in words for visitors.`, { where: `${s.id}.title` });
       const notes = [...notes0, ...anchors(p, page, content), ...this.#orders(content)];
       // A contact section without the number or the address the user gave helps nobody.
       if (s.section === "contact") for (const way of ["phone", "email"] as const) if (content[way] === undefined && p.brand[way] !== null) { content[way] = p.brand[way]; notes.push(`The ${way} was added: ${p.brand[way]}.`); }
@@ -613,7 +720,9 @@ export class Guide {
         if (same.size > 0) notes.push("A sentence that stood under many items was taken off.");
       }
       fits(p, s.section, content, s.id);
-      const open = this.#open(page, s.section).map((t) => t.name);
+      const open = this.#open(page, s.section, s.id).map((t) => t.name);
+      const twinList = s.section !== "records" ? undefined : page.sections.find((x) => x.section === "records" && x.id !== s.id && p.content(page.name, x.id)?.["table"] === content["table"]);
+      if (twinList !== undefined && !open.includes(String(content["table"]))) throw new ScootError("records.twice", `The list "${twinList.id}" on this page shows "${String(content["table"])}" already.`, `Use another table: ${open.join(", ")}. If one list is enough, answer: drop`, { where: `${s.id}.table` });
       if (s.section === "form" && !open.includes(String(content["table"])) && String(content["table"]) !== p.content(page.name, s.id)?.["table"]) throw new ScootError("form.table", `This form cannot fill "${String(content["table"])}".`, `Use ${open.map((x) => `"${x}" (${columnsOf(p.table(x)!).join(", ")})`).join(" or ")}. If none of them fits, answer: drop`, { where: `${s.id}.table` });
       if (s.section === "form" || s.section === "records") notes.push(...opens(p, page, s.section, content));
       let again = repeats(p, page, { id: s.id, content }).find((x) => x.id === s.id || x.of === s.id);

@@ -8,7 +8,7 @@ import { build as bundle, context, type BuildContext, type BuildFailure, type Bu
 import { SECTION_NAMES, designsOf, mayGoTo, sendingOf } from "../catalog/index.ts";
 import { adminCss, buildImages, ogImage, packageFile, siteCss } from "./assets.ts";
 import { ScootError, type Problem } from "./errors.ts";
-import { chatButton } from "./facts.ts";
+import { chatButton, currencyOf } from "./facts.ts";
 import { HOME, hash, type Project } from "./project.ts";
 import { llms, robots, seoOf, sitemap } from "./seo.ts";
 import { camel } from "./spec.ts";
@@ -155,7 +155,7 @@ ${shown.map((d, i) => `import D${i} from ${JSON.stringify(fileOf(d))};`).join("\
 ${pages.map((x, i) => `import P${i} from "@/views/pages/${x.name}.scoot";\nimport E${i} from "@/seo/generated/${camel(x.name)}SEO";`).join("\n")}
 ${web ? 'import router from "@/routes";\nimport * as schema from "@/db/schema";' : "const router = null, schema = {};"}
 ${own ? 'import before from "@/middleware/custom";' : "const before = null;"}
-export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, chat: ${JSON.stringify(chatButton(p.notes, brand.phone))}, tables: ${JSON.stringify(web ? tables : [])}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},
+export const site = createSite({ router, schema, before, config: ${JSON.stringify(config)}, brand: ${JSON.stringify(brand)}, chat: ${JSON.stringify(chatButton(p.notes, brand.phone))}, currency: ${JSON.stringify(currencyOf(p.notes))}, tables: ${JSON.stringify(web ? tables : [])}, images: ${JSON.stringify(images)}, logo: ${JSON.stringify(logo)}, events: ${JSON.stringify(p.events)}, files: ${JSON.stringify(urls)}, docs: ${JSON.stringify(web ? docs : "")},
   sections: { ${used.map((s) => `${JSON.stringify(s)}: S_${s}`).join(", ")} },
   designs: { ${shown.map((d, i) => `${JSON.stringify(d)}: D${i}`).join(", ")} },
   pages: { ${pages.map((x, i) => `${JSON.stringify(x.name)}: { view: P${i}, seo: E${i}, spec: ${JSON.stringify(x)}, contents: ${JSON.stringify(Object.fromEntries(x.sections.map((s) => [s.id, p.content(x.name, s.id)])))} }`).join(",\n    ")} } } as any);

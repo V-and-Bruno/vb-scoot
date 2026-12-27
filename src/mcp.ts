@@ -12,12 +12,12 @@ import { ITEMS, chunks, help } from "./manual.ts";
 import { Project, VERSION } from "./project.ts";
 import { isObject } from "./schema.ts";
 import { SETTINGS, setting, settingHelp } from "./settings.ts";
-import { EFFECT_KINDS } from "../catalog/index.ts";
+import { EFFECT_KINDS, FIELD_KINDS } from "../catalog/index.ts";
 
 // The tools a model gets. There is none for reading files, running commands or seeing secrets: it can only answer questions.
 
 /** What a model may set: how the site looks. Who can see what, where forms go and what is online stay with the user. */
-const LOOKS = ["palette", "accent", "look", "header", "footer", "background", "motion", ...EFFECT_KINDS];
+const LOOKS = ["palette", "accent", "look", "header", "footer", "background", "motion", ...EFFECT_KINDS, ...FIELD_KINDS];
 const text = (description: string) => ({ type: "string", description });
 const TOOLS = [
   { name: "scoot_next", description: "Show the ONE question to answer now. Start here, and come back here when you are lost.", properties: {}, required: [] },

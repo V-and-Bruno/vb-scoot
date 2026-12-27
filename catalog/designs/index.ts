@@ -51,6 +51,10 @@ export function designFor(section: string, content: Record<string, unknown>, see
   const pinned = around.page.filter((s) => s.fit.move === "scroll").length;
   const fit = names.filter((n) => {
     const own = fitOf(section, n);
+    // A phone number is not step two of anything.
+    if (section === "split" && n === "stay" && /@|\+?\d[\d ()-]{6,}\d/.test(JSON.stringify(content["points"] ?? ""))) return false;
+    // Numbers say "first this, then that". What a business offers has no such order; a person can still choose it.
+    if (section === "features" && n === "numbers" && names.length > 1) return false;
     return suits(DESIGNS[section]![n]!, content, around.pictures) && !(around.still && own.move !== "still" && own.move !== "swipe") && !(own.move === "scroll" && pinned >= 1)
       && (around.above === undefined || clash(around.above, own) === null) && (around.below === undefined || clash(own, around.below) === null);
   });

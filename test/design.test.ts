@@ -150,14 +150,15 @@ test("the guide asks for the look in small steps", (t) => {
   must(g, "1");
   assert.match(must(g, "done"), /vbs image <folder>/);
   must(g, { pages: [{ name: "home", title: "Blue Shelf library", description: "A small library in Ajman where everyone can borrow a book and ask us anything." }, { name: "contact", title: "Ask Blue Shelf", description: "Write to our small library in Ajman, call us or come by and take a book home." }] });
-  must(g, "hero, hours");
+  if (g.current?.id === "details") must(g, "none");
+  must(g, "short hero, hours");
   assert.ok(!/cinema/.test(g.next()), "a design that needs a photo is not offered without one");
   must(g, "marquee");
   assert.match(g.next(), /"points"/);
   must(g, { title: "Books for everyone", text: "Come in and take a story home.", action: { label: "Ask us", to: "/contact" }, points: ["Many books", "Kind people", "Near you"] });
   assert.equal(g.p.content("home", "hero")!["style"], "marquee");
   must(g, { title: "Come by", items: [{ day: "Every day", time: "9:00 to 18:00" }] });
-  assert.match(must(g, "hero, cta"), /ready-made form was added/);
+  assert.match(must(g, "short hero, cta"), /ready-made form was added/);
 });
 
 test("settings explain themselves, and publishing is never far away", (t) => {

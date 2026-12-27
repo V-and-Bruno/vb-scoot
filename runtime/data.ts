@@ -3,7 +3,7 @@
 
 import { and, asc, count, desc, eq, inArray, like, or, type SQL } from "drizzle-orm";
 import type { Db } from "./auth.ts";
-import { forTeam, offered } from "../src/guide/tables.ts";
+import { askerOf, forTeam, offered, personOf, titleOf } from "../src/guide/tables.ts";
 import { columnsOf, label, nameColumn, singular, type TableSpec } from "../src/spec.ts";
 
 /** A mistake the person can fix: it says which field and what to do. */
@@ -25,12 +25,13 @@ export function fromVisitor(spec: TableSpec, input: Record<string, unknown>): Re
 export function checkRecord(spec: TableSpec, input: Record<string, unknown>, partial = false, visitor = false): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const wrong: Record<string, string> = {};
-  for (const f of [...spec.fields, ...spec.belongsTo.map((b) => ({ name: b.field, type: "integer" as const, required: !visitor, values: undefined }))]) {
+  const asker = askerOf(spec), person = personOf(spec)?.field, known = asker.length > 0 && String(input["name"] ?? input["email"] ?? "").trim() !== "";
+  for (const f of [...spec.fields, ...spec.belongsTo.map((b) => ({ name: b.field, type: "integer" as const, required: !visitor && !(known && b.field === person), values: undefined }))]) {
     if (partial && !(f.name in input)) continue;
     const raw = typeof input[f.name] === "string" ? (input[f.name] as string).trim() : input[f.name];
     if (f.type === "boolean") { out[f.name] = raw === true || raw === "true" || raw === 1 || raw === "on"; continue; }
     if (raw === undefined || raw === null || raw === "") {
-      if (f.required) wrong[f.name] = `${label(f.name)} is needed.`;
+      if (f.required || (visitor && asker.includes(f.name))) wrong[f.name] = `${label(f.name)} is needed.`;
       else out[f.name] = null;
       continue;
     }
@@ -60,7 +61,7 @@ async function checkParents(db: Db, t: Table, values: Record<string, unknown>): 
     if (hit === undefined) throw new Refused(400, `There is no such ${singular(b.table).replaceAll("_", " ")}.`, { [b.field]: "Choose one from the list." });
   }
 }
-export interface Ask { q?: string | undefined; sort?: string | undefined; down?: boolean; page?: number; size?: number }
+export interface Ask { q?: string | undefined; sort?: string | undefined; down?: boolean; page?: number; size?: number; may?: ((t: TableSpec) => boolean) | undefined }
 
 /** The ready-made functions of one table. src/helpers/functions/server/ gives them names such as addMember. */
 export const crud = (t: Table) => {
@@ -87,7 +88,15 @@ export const crud = (t: Table) => {
         const ids = [...new Set(rows.map((row) => row[b.field] as number | null).filter((id) => id !== null))];
         const parent = t.all()[b.table]!;
         const found = ids.length === 0 ? [] : ((await db.select().from(parent.table).where(inArray(parent.table.id, ids))) as Row[]);
-        names[b.field] = Object.fromEntries(found.map((row) => [row.id, String(row[nameColumn(parent.spec)] ?? row.id)]));
+        // Names are only for those who may read that list. A bike everyone can see does not say whose it is.
+        if (ask.may !== undefined && !ask.may(parent.spec)) continue;
+        // A repair is easier to recognise by its customer, one step further.
+        const person = personOf(parent.spec), far: Record<string, Record<number, string>> = {};
+        if (person !== undefined && ask.may?.(t.all()[person.table]!.spec) === true) {
+          const people = t.all()[person.table]!, who = [...new Set(found.map((row) => row[person.field] as number | null).filter((id) => id !== null))];
+          far[person.field] = who.length === 0 ? {} : Object.fromEntries(((await db.select().from(people.table).where(inArray(people.table.id, who))) as Row[]).map((row) => [row.id, String(row[nameColumn(people.spec)] ?? row.id)]));
+        }
+        names[b.field] = Object.fromEntries(found.map((row) => [row.id, titleOf(parent.spec, row, far)]));
       }
       return { rows, total: total?.n ?? 0, names };
     },

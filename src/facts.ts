@@ -42,6 +42,11 @@ export function chatButton(notes: string, phone: string | null): { label: string
   const to = chatOf(notes, phone);
   return to === null || CALLS.test(notes) ? null : { label: /\border/i.test(notes) ? "Order on WhatsApp" : "Chat on WhatsApp", to };
 }
+/** The money the user speaks of: "AED" or "$". A price in a list is shown with it. */
+export function currencyOf(notes: string): string | null {
+  const found = /[$€£₹](?=\s?\d)|\b(?:AED|USD|EUR|GBP|SAR|INR)\b(?=\.?\s?\d)|(?<=\d\s?)(?:[$€£₹]|(?:AED|USD|EUR|GBP|SAR|INR)\b)/.exec(notes)?.[0];
+  return found ?? (/\b(?:Dhs?|dirhams?)\b/i.test(notes) ? "AED" : null);
+}
 /** The notes in at most `max` characters: how to reach the business first, then what this question wants, then prices and hours, then the rest. */
 export function digest(notes: string, max: number, want?: RegExp): string {
   const text = notes.trim();
