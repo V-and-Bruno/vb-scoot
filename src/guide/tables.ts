@@ -50,8 +50,8 @@ export function titleOf(t: TableSpec, row: Record<string, unknown>, names: Recor
   return [who, about].filter((x) => x !== "").join(", ") || `${label(singular(t.name))} ${String(row["id"])}`;
 }
 const stem = (word: string): string => singular(word).replace(/(?:ing|s)$/, "").slice(0, 8);
-/** What people came to a page to send: "book" is for bookings, "classes" for class signups. */
+/** What people came to a page to send: "book" is for bookings, "classes" for class signups, "courses" for what belongs to a course. */
 export function takenOn(p: Project, page: string, says = ""): TableSpec | undefined {
   const all = takes(p), words = page.replaceAll("-", "_").split("_").map(stem).filter((w) => w.length > 2);
-  return all.find((t) => [t.name, singular(t.name)].includes(page.replaceAll("-", "_"))) ?? all.find((t) => words.some((w) => t.name.startsWith(w))) ?? (page !== "home" && /\bform\b/i.test(says) ? all.find((t) => new RegExp(`\\b${singular(t.name).split("_").at(-1)!.slice(0, 6)}`, "i").test(says)) : undefined) ?? (page === "contact" ? inboxes(p)[0] : undefined);
+  return all.find((t) => [t.name, singular(t.name)].includes(page.replaceAll("-", "_"))) ?? all.find((t) => words.some((w) => t.name.startsWith(w))) ?? (page === "home" ? undefined : all.find((t) => t.belongsTo.some((b) => b.table === page.replaceAll("-", "_") && !PEOPLE.test(b.table)))) ?? (page !== "home" && /\bform\b/i.test(says) ? all.find((t) => new RegExp(`\\b${singular(t.name).split("_").at(-1)!.slice(0, 6)}`, "i").test(says)) : undefined) ?? (page === "contact" ? inboxes(p)[0] : undefined);
 }

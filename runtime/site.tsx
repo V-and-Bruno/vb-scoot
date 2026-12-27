@@ -131,7 +131,7 @@ export function createSite(site: Site) {
       const parent = spec.belongsTo.find((b) => b.field === column)!.table;
       // Names of other records are only offered to people who may read them, or when the form is for choosing one.
       const options = mayRead(tables[parent]!.spec, person) || offered(spec, tables[parent]!.spec) ? await cruds[parent]!.list(db, { size: 100, may: (t) => mayRead(t, person) }) : { rows: [], names: {} };
-      return { name: column, label: label(column), type: "choice", required: person !== null || tables[parent]!.spec.public !== "read", options: options.rows.map((row) => ({ value: String(row.id), label: titleOf(tables[parent]!.spec, row, options.names) })) };
+      return { name: column, label: label(column), type: "choice", required: person !== null || tables[parent]!.spec.public !== "read", options: [...options.rows].sort((a, b) => Number(a.id) - Number(b.id)).map((row) => ({ value: String(row.id), label: titleOf(tables[parent]!.spec, row, options.names) })) };
     }))).filter((x) => person !== null || x.type !== "choice" || (x.options ?? []).length > 0);
     return { ...out, inputs, ways: site.pages[page]?.spec.access === "guest" ? ways() : [] };
   }

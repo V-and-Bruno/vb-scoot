@@ -91,7 +91,6 @@ export type Touch = { [K in EffectKind]: keyof (typeof EFFECTS)[K]["all"] };
 export const PLAIN_TOUCHES: Touch = { titles: "none", cards: "lift", buttons: "arrow", photos: "none", extras: "none" };
 /** What goes with each way to move. Never more than two that are not plain: calm sites look better. */
 export const EFFECTS_FOR: Record<MotionName, Touch> = {
-  none: { ...PLAIN_TOUCHES, cards: "none", buttons: "none" },
   light: { ...PLAIN_TOUCHES, photos: "zoom" },
   quick: { ...PLAIN_TOUCHES, cards: "frame", buttons: "swap" },
   premium: { ...PLAIN_TOUCHES, titles: "words", photos: "zoom" },
@@ -102,6 +101,7 @@ export const EFFECTS_FOR: Record<MotionName, Touch> = {
   zoom: { ...PLAIN_TOUCHES, titles: "stamp", photos: "zoom" },
   drift: { ...PLAIN_TOUCHES, buttons: "swap", photos: "depth" },
   focus: { ...PLAIN_TOUCHES, titles: "blur", photos: "sharp" },
+  none: { ...PLAIN_TOUCHES, cards: "none", buttons: "none" },
 };
 /** The touches to go with a new way to move. What a person chose by hand stays. */
 export function touchesFor(motion: MotionName, now: Record<EffectKind | "motion", string>): Partial<Touch> {

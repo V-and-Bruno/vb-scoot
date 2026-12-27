@@ -77,7 +77,6 @@ export const LOOKS = {
 export type LookName = keyof typeof LOOKS;
 
 export const MOTIONS = {
-  none: "nothing moves",
   light: "things fade in softly; hardly noticed, always safe",
   quick: "short and snappy; feels fast",
   premium: "slow and smooth, rising a little; feels expensive",
@@ -88,6 +87,7 @@ export const MOTIONS = {
   zoom: "grows from slightly smaller; draws attention",
   drift: "comes in from the side; good for steps and stories",
   focus: "goes from blurred to clear; for photography and products",
+  none: "nothing moves",
 } as const;
 export type MotionName = keyof typeof MOTIONS;
 

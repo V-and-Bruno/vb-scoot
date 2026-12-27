@@ -31,6 +31,9 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 - A menu with very many pages stays behind the menu button, also on a computer. It used to run off the screen.
 - **The guide asks for the content a page needs.** What happens after a request, what to bring, why people choose you: what you did not say yet is asked once, for all pages together. The answers are used on the page they belong to. Nothing is made up when there is no answer.
 - **No more empty pages.** Every page for visitors says something: a home page more, a contact or a form page less, but never only a title and a form. The guide proposes a plan for each page and refuses a page that would say almost nothing. If you want it short: `vbs set short:contact yes`.
+- A page is about its own subject: the guide says which subjects have a page of their own, and an entry about what only your team works with, such as parts in stock, is left out.
+- People sign up on the page of the thing they sign up for: "courses" gets the form for its signups. A page has one form, not two.
+- Things you offer are no longer numbered like steps, and a list closed to visitors is not proposed for their pages.
 - **Forms have a look of their own.** 13 drop-downs, 8 ways to pick one of a few and 7 checkboxes, in the colours and corners of the site. Each look brings what fits; `vbs set dropdowns`, `choices` and `checks` change it. A question with up to 5 short answers now shows them all at once.
 - A form stands next to a few words and the ways to reach you, not next to an empty half. Without them it stands in the middle.
 - Lists begin with the name, show prices with their currency, and make the price stand out. For the team they are a table.
