@@ -84,7 +84,10 @@ export function checkFacts(notes: string, section: string, content: unknown, whe
     const named = NAMED[section]?.[field], odd = named === undefined ? [] : strange(v, plain);
     if (odd.length > 0 && (named === "all" || odd.length * 2 > (v.match(/\p{L}{4,}/gu) ?? []).length)) invented(v);
     if (section === "owner" && field === "quote") for (const x of v.split(/(?<=[.!?])\s+/)) if (!letters(notes).includes(letters(x))) invented(x);
-    if (["team", "owner", "experts"].includes(section) && field === "name" && !new RegExp(`(?<!\\w)${v.replace(/[^\w\s]/g, "\\$&")}(?!\\w)`).test(notes)) invented(v);
+    if (["team", "owner", "experts"].includes(section) && field === "name") {
+      const esc = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (!new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "iu").test(notes)) invented(v);
+    }
     if (["testimonials", "team", "press", "rating"].includes(section) && ["name", "quote"].includes(field) && !plain.includes(v.toLowerCase().slice(0, 40).replace(/[."“”]+$/, ""))) invented(v);
   };
   walk(content, where, "");
