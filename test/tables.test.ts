@@ -616,6 +616,14 @@ test("runtime: table routes, check, change, undo, stale views and relations", as
   const stamp14 = await stampOf();
   const childDraft = draft({ label: "Ratings", fields: [draftField("Stars", "integer", { required: true })], belongsTo: [parent("notes", null as unknown as string, { required: true })] });
   assert.equal((await change(stamp14, save(childDraft))).status, 200);
+  // a list made here that visitors may read does not tell them what a closed list says
+  const openDraft = draft({ label: "Praises", public: "read", fields: [draftField("Stars", "integer", { required: true })], belongsTo: [parent("notes", null as unknown as string, { required: true })] });
+  assert.equal((await change(await stampOf(), save(openDraft))).status, 200);
+  const hidden = (await admin("/api/notes")).json().rows[0];
+  assert.equal((await admin("/api/praises", "POST", { stars: 5, note_id: hidden.id })).status, 200);
+  assert.deepEqual((await visitor("/api/praises")).json().names, {});
+  assert.ok(Object.keys((await admin("/api/praises")).json().names).includes("note_id"));
+  assert.equal((await admin(`/api/praises/${(await admin("/api/praises")).json().rows[0].id}`, "DELETE")).status, 200);
   const stamp15 = await stampOf();
   const rating = await admin("/api/ratings", "POST", { stars: 5, note_id: visitors.rows[0].id + 1000 });
   assert.equal(rating.status, 400);

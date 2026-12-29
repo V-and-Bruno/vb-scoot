@@ -4,6 +4,7 @@ Versions follow [semver](https://semver.org): before 1.0.0 the middle number goe
 
 ## 0.6.3
 
+- Fixed: a list made in the panel could show visitors or employees the names of records from a list they may not read. Lists written at build time were not affected.
 - Each page card in the panel has a three-dot menu to change the page's name, title or address. The old address forwards to the new one.
 - The panel has a new guidebook under "How it works", with drawings, a copy-as-prompt button and a printable handbook. It opens after the first sign-in.
 - Pages in the panel show a small picture of each page, and "Add a section" shows sections in groups with a drawing of each.
