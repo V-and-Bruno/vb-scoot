@@ -517,7 +517,7 @@ export function createSite(site: Site) {
       return answer(c, layerOf(tables[name]!.spec, method), false, async ({ db, body, person }) => {
         const q = c.req.query();
         switch (does) {
-          case "index": return one.list(db, { q: q["q"], sort: q["sort"], down: q["order"] !== "asc", page: Number(q["page"] ?? 1), size: Number(q["size"] ?? 50) });
+          case "index": return one.list(db, { q: q["q"], sort: q["sort"], down: q["order"] !== "asc", page: Number(q["page"] ?? 1), size: Number(q["size"] ?? 50), may: (t) => mayRead(t, person) });
           case "show": return one.get(db, Number(id));
           case "store": return one.add(db, await body(), person === null);
           case "update": return one.edit(db, Number(id), await body());
