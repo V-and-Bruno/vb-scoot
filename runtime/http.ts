@@ -43,7 +43,11 @@ export class Router {
   url(name: string, params: Record<string, string | number> = {}): string {
     const route = this.routes.find((r) => r.name === name);
     if (route === undefined) throw new Error(`There is no route named "${name}".`);
-    return route.path.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(String(params[key])));
+    return route.path.replace(/:(\w+)/g, (_, key: string) => {
+      const value = params[key];
+      if (value === undefined) throw new Error(`Route "${name}" needs parameter "${key}".`);
+      return encodeURIComponent(String(value));
+    });
   }
 }
 export { mayRead } from "../src/guide/tables.ts";
