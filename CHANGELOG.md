@@ -2,8 +2,20 @@
 
 Versions follow [semver](https://semver.org): before 1.0.0 the middle number goes up when something new arrives or changes how you work, and the last one for repairs. See yours with `vbs --version`.
 
+## 0.6.4
+
+- Fixed: a yes/no field sent as "yes" or "1" was saved as no, and a yes or an empty list could be saved as a number.
+- Fixed: a damaged cookie choice counted as an answer. The visitor is now asked again.
+- Fixed: comments in the secrets file were read as secrets, and a name with a space before the "=" was added twice instead of replaced.
+- Fixed: the year 0000 in an imported list became 2000. Such a date is now refused.
+- Fixed: a drawing written as `<svg/>` made the accessibility check read the rest of the page wrongly.
+- Fixed: an address with a missing part now stops with a clear error instead of containing the word "undefined".
+- Fixed: a model's answer with a note in brackets after it is read correctly.
+- Fixed: a person's name is recognised in your notes in capital or small letters, and with accents.
+
 ## 0.6.3
 
+- Fixed: a list made in the panel could show visitors or employees the names of records from a list they may not read. Lists written at build time were not affected.
 - Each page card in the panel has a three-dot menu to change the page's name, title or address. The old address forwards to the new one.
 - The panel has a new guidebook under "How it works", with drawings, a copy-as-prompt button and a printable handbook. It opens after the first sign-in.
 - Pages in the panel show a small picture of each page, and "Add a section" shows sections in groups with a drawing of each.

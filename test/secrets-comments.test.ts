@@ -18,6 +18,7 @@ test("secrets ignores comments and replaces keys with whitespace around equals",
     setSecret(p, "MAIL_KEY", "newval");
     assert.deepEqual(readSecrets(p), { MAIL_KEY: "newval" });
     assert.deepEqual(secretNames(p), ["MAIL_KEY"]);
+    assert.match(p.text(".dev.vars"), /^# local vars$/m, "comments stay in the file");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

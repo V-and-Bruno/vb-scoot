@@ -41,17 +41,17 @@ export type DateStyle = "day" | "month";
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 export function dateOf(said: string, style: DateStyle): string | null {
   const t = said.trim().replace(/[ T]\d{1,2}:\d\d(?::\d\d(?:\.\d+)?)?Z?$/, "");
-  const made = (y: number, m: number, d: number): string | null => { const full = y < 100 ? y + (y < 70 ? 2000 : 1900) : y; const x = new Date(Date.UTC(full, m - 1, d)); return x.getUTCFullYear() === full && x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : null; };
+  const made = (y: string, m: number, d: number): string | null => { const full = y.length === 2 ? +y + (+y < 70 ? 2000 : 1900) : +y; const x = new Date(Date.UTC(full, m - 1, d)); return x.getUTCFullYear() === full && x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : null; };
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(t);
-  if (m) return made(+m[1]!, +m[2]!, +m[3]!);
+  if (m) return made(m[1]!, +m[2]!, +m[3]!);
   m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d\d)$/.exec(t);
   // Only slashes are written with the month first; 03.04.2026 always starts with the day.
-  if (m) return style === "month" && t.includes("/") ? made(+m[3]!, +m[1]!, +m[2]!) : made(+m[3]!, +m[2]!, +m[1]!);
+  if (m) return style === "month" && t.includes("/") ? made(m[3]!, +m[1]!, +m[2]!) : made(m[3]!, +m[2]!, +m[1]!);
   const month = (w: string): number => MONTHS.indexOf(w.slice(0, 3).toLowerCase()) + 1;
   m = /^(\d{1,2})[ -]([A-Za-z]{3,9})\.?,?[ -](\d{4}|\d\d)$/.exec(t);
-  if (m && month(m[2]!) > 0) return made(+m[3]!, month(m[2]!), +m[1]!);
+  if (m && month(m[2]!) > 0) return made(m[3]!, month(m[2]!), +m[1]!);
   m = /^([A-Za-z]{3,9})\.? (\d{1,2}),? (\d{4})$/.exec(t);
-  return m && month(m[1]!) > 0 ? made(+m[3]!, month(m[1]!), +m[2]!) : null;
+  return m && month(m[1]!) > 0 ? made(m[3]!, month(m[1]!), +m[2]!) : null;
 }
 /** @returns the way dates are written here; "both" when nobody can tell from the list alone */
 export function dateStyle(values: string[]): DateStyle | "both" {

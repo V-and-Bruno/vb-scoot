@@ -8,7 +8,7 @@ const NAME = "site_consent", MONTHS = 6;
 /** What people allow, or null when they have not been asked yet, or something new was added since. */
 export function readChoice(cookies: string, version: string): string[] | null {
   const [v, , uses] = (new RegExp(`(?:^|;\\s*)${NAME}=([^;]*)`).exec(cookies)?.[1] ?? "").split(".");
-  return v !== version || uses === undefined ? null : uses === "none" ? [] : uses.split("-");
+  return v !== version || !uses ? null : uses === "none" ? [] : uses.split("-");
 }
 export const writeChoice = (uses: string[], version: string, safe: boolean, now = new Date()): string => `${NAME}=${version}.${now.toISOString().slice(0, 10)}.${uses.length === 0 ? "none" : uses.join("-")}; path=/; max-age=${MONTHS * 30 * 86400}; samesite=lax${safe ? "; secure" : ""}`;
 /** The names Google gives to these uses (consent mode, version 2). */
