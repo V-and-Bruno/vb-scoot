@@ -25,7 +25,7 @@ export function readHtml(html: string): Tag {
       const at = Object.fromEntries([...attributes.matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)].map((a) => [a[1]!.toLowerCase(), plain(a[2] ?? a[3] ?? a[4] ?? "")]));
       const tag: Tag = { name: name.toLowerCase(), at, kids: [], up: now, text: "" };
       now.kids.push(tag);
-      if (!VOID.has(tag.name) && !(closed === "/" && now.name === "svg")) now = tag;
+      if (!VOID.has(tag.name) && !(closed === "/" && (tag.name === "svg" || inside(tag, "svg") !== null))) now = tag;
     } else if (!all.startsWith("<")) now.kids.push({ name: "#text", at: {}, kids: [], up: now, text: plain(all) });
   }
   return root;

@@ -34,10 +34,11 @@ function renamed(spec: TableSpec, input: Record<string, unknown>): Record<string
   for (const f of spec.fields) if (!(f.name in out)) { const old = f.was?.findLast((w) => w in out); if (old !== undefined) out[f.name] = plain(f.type, out[old]); }
   return out;
 }
+const YES = /^(?:1|yes|true|on)$/i;
 const plain = (to: FieldType, v: unknown): unknown => {
   if (typeof v !== "string") return typeof v === "boolean" && to !== "boolean" ? (v ? "Yes" : "No") : v;
   if (to === "decimal") return v.trim().replace(/,(?=\d{1,2}$)/, ".");
-  if (to === "boolean") return /^(?:1|yes|true|on)$/i.test(v.trim());
+  if (to === "boolean") return YES.test(v.trim());
   if (to === "date") return v.trim().replace(/^(\d\d)\.(\d\d)\.(\d{4})$/, "$3-$2-$1");
   return v;
 };
@@ -63,14 +64,14 @@ export function checkRecord(spec: TableSpec, input: Record<string, unknown>, par
   for (const f of [...spec.fields, ...spec.belongsTo.map((b) => ({ name: b.field, type: "integer" as const, required: !visitor && b.optional !== true && !(known && b.field === person), values: undefined }))]) {
     if (partial && !(f.name in input)) continue;
     const raw = typeof input[f.name] === "string" ? (input[f.name] as string).trim() : input[f.name];
-    if (f.type === "boolean") { out[f.name] = raw === true || raw === "true" || raw === 1 || raw === "on"; continue; }
+    if (f.type === "boolean") { out[f.name] = raw === true || raw === 1 || (typeof raw === "string" && YES.test(raw)); continue; }
     if (raw === undefined || raw === null || raw === "") {
       if ((f.required || (visitor && asker.includes(f.name))) && !(raw === undefined && fresh.has(f.name))) wrong[f.name] = `${columnName(spec, f.name, [])} is needed.`;
       else out[f.name] = null;
       continue;
     }
     if (f.type === "integer" || f.type === "decimal") {
-      const n = Number(raw);
+      const n = typeof raw === "string" || typeof raw === "number" ? Number(raw) : NaN;
       if (!Number.isFinite(n) || (f.type === "integer" && !Number.isSafeInteger(n))) wrong[f.name] = f.type === "integer" ? "Write a whole number, like 12." : "Write a number, like 12.50.";
       out[f.name] = n;
       continue;

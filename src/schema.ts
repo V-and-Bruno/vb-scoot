@@ -25,7 +25,9 @@ export const isObject = (v: unknown): v is Json => typeof v === "object" && v !=
 export function readAnswer(text: string): unknown {
   const inside = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1] ?? text;
   const from = inside.search(/[[{]/);
-  const cut = from < 0 ? inside : inside.slice(from, Math.max(inside.lastIndexOf("}"), inside.lastIndexOf("]")) + 1);
+  const close = from >= 0 && inside[from] === "[" ? "]" : "}";
+  const to = from < 0 ? -1 : inside.lastIndexOf(close);
+  const cut = from < 0 || to < from ? inside : inside.slice(from, to + 1);
   for (const attempt of [inside, cut, cut.replace(/,\s*([}\]])/g, "$1")]) {
     try {
       return JSON.parse(attempt);
