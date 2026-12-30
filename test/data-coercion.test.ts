@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkRecord } from "../runtime/data.ts";
-import type { TableSpec } from "../src/guide/tables.ts";
+import type { TableSpec } from "../src/spec.ts";
 
 const spec: TableSpec = {
-  name: "items",
+  name: "items", says: "name", employees: "nothing",
   public: "read",
   belongsTo: [],
   fields: [
